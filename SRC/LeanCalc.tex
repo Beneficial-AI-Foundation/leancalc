@@ -1,0 +1,1896 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=0.85in,headheight=15pt]{geometry}
+\usepackage{mathpazo,microtype,booktabs,longtable,array,enumitem,xcolor}
+\usepackage{fancyhdr,lastpage,needspace}
+\usepackage[colorlinks=true,linkcolor=teal!65!black,urlcolor=blue!55!black,bookmarksopen=true]{hyperref}
+\hypersetup{pdftitle={A spreadsheet tool written in Lean},pdfauthor={LeanCalc project}}
+\definecolor{ink}{HTML}{183546}
+\definecolor{pale}{HTML}{EFF5F7}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\setlist{leftmargin=1.5em,itemsep=3pt,topsep=3pt}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\note}[1]{\par\smallskip\noindent\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep}{#1}}\par\smallskip}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\textcolor{ink}{LeanCalc | Spreadsheet guide}}
+\fancyhead[R]{\small User guide and development road map}
+\fancyfoot[L]{\small 27 November 2026}
+\fancyfoot[R]{\small\thepage\ / \pageref*{LastPage}}
+\setcounter{tocdepth}{1}
+\begin{document}
+\thispagestyle{empty}
+{\small\sffamily\color{teal!65!black} PRODUCTIVITY TOOLS / LEANCALC\par}
+\vspace{18pt}
+{\LARGE\bfseries\color{ink} A spreadsheet tool written in Lean\par}
+\vspace{9pt}
+{\large Sparse sheets, workbook objects, and OpenDocument interchange\par}
+\vspace{8pt}
+LeanCalc 0.6.2 \quad | \quad Lean 4.35.0-rc3 \quad | \quad Updated 27 November 2026
+\vspace{14pt}\hrule\vspace{12pt}
+\note{\textbf{Version 0.6.2.} Multiple named sheets, cross-sheet and
+anchored references, formula range picking, worksheet tabs, CSV, 81 function names,
+incremental recalculation, a formatting toolbar, 1,000-row sheets, XLSX, CSV/TSV, direct PDF export, and a limited ODS adapter. Numbers/XLS conversion uses Apple Numbers. The engine and application commands are written in Lean, compiled to C,
+and linked into a native macOS app. All \textbf{593 automated checks pass}.}
+\vspace{10pt}
+\tableofcontents
+\vfill
+The table of contents is clickable. Section 3 distinguishes existing proof evidence from proposed verification work.
+The user confirmed that Phase 1 navigation became quick after the grid-rendering
+fix; that fix is retained. Phase 2's desktop controls still need acceptance testing.
+
+\small Run \code{python3 SRC/build_document.py} to check the test catalogues
+and compile this manual and the current-turn conversation record. Rebuild the app
+first whenever Lean or bridge source changes.
+\clearpage
+
+\section{User guide}
+\subsection{Start and try a workbook}
+Open \code{dist/LeanCalc.app}. Save work and quit an older running copy first;
+the new window title says \code{LeanCalc 0.6.2}. The app targets Apple silicon on
+macOS 14 or later and includes its runtime. Python and Lean are build tools only.
+The diagnostic launcher, \code{dist/Diagnose LeanCalc.command}, starts this exact
+bundle and records startup information.
+
+The selected column-chart artwork is the app icon. Open or drop one
+\code{.lcalc}, \code{.xlsx}, \code{.numbers}, \code{.ods}, \code{.csv},
+\code{.tsv}, \code{.txt}, or legacy \code{.xls} file onto LeanCalc in Finder or the Dock.
+File $>$ Open uses one combined format filter. Files dropped during startup are
+queued until the interface is ready. Multiple-file drops are rejected.
+
+\textbf{Save keeps the current filename and format.} Cmd+S overwrites the opened
+CSV, XLSX, Numbers, ODS or native file; it does not redirect to a native Save As.
+Save As chooses a different filename or format, determined by its extension.
+Legacy XLS is input-only: its first Save offers an XLSX filename.
+Before replacing an existing XLSX or Numbers file without LeanCalc's creation
+marker, a warning explains that Excel/Numbers information may be lost and recommends
+Save As with a new filename. The default is No. A foreign file remains marked as
+foreign after a confirmed overwrite. The marker is provenance metadata, not a
+cryptographic signature or a guarantee that a workbook has never been edited elsewhere.
+
+\textbf{Numbers dependency.} Opening/saving modern single-file Numbers documents,
+and opening XLS, requires Apple Numbers in \code{/Applications/Numbers.app}.
+Conversion runs on a private temporary copy, closes only that converted document,
+and may request macOS Automation permission. Existing open Numbers documents are
+not used as conversion targets. XLSX works without Numbers. Old directory-package
+Numbers documents must first be saved as a modern single-file document in Numbers.
+The Numbers/XLS adapter is implemented but its live round trip could not be
+validated here: LaunchServices returns error $-10822$ in this restricted session.
+
+The implementation uses \href{https://www.tcl-lang.org/man/tcl9.1/TkCmd/tk_mac.html}{Tk's macOS OpenDocument event}
+and \href{https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html}{Apple's document-type registration}.
+The handler and startup queue are regression-tested headlessly. End-to-end Finder
+and Dock gestures still need a desktop check in this environment.
+
+
+\begin{enumerate}
+\item Choose File $>$ Open and select
+\code{SRC/examples/Phase2-workbook.lcalc}. It contains an Inputs sheet and
+a Summary sheet demonstrating cross-sheet formulas, aggregates, IF, and an
+absolute tax-rate reference.
+\item Choose Inputs by clicking its tab below the grid. Change B2 to
+\code{20}, then press Enter. Choose Summary to see the new totals.
+\item Choose Sheet $>$ Add sheet, or click \textbf{+}. Names are unique
+without regard to case, 1--31 characters, with no leading/trailing whitespace,
+control characters, or \code{[]:*?/} or a backslash. Spaces and apostrophes are allowed.
+\item Enter \code{=Inputs!D2} in a cell. For a sheet name with spaces, use
+\code{='Annual total'!A1}. Double an apostrophe inside a quoted sheet name:
+\code{='Bob''s data'!A1}.
+\item Save as a native \code{.lcalc} workbook. All sheets are saved together.
+The active sheet at the last explicit save is retained on reopening.
+\end{enumerate}
+
+A workbook contains 1--32 sheets, initially 100 rows and columns A through Z.
+Sheet $>$ Expand to 1,000 rows grows the active sheet. Native version 3 saves
+nonempty cells compactly; version 4 also stores workbook objects. Working sheets and display caches now store only populated entries. Thin gray grid lines and the
+green active-cell outline remain. The long image strips introduced in 0.1.4
+avoid expensive one-pixel tiling on repaint.
+
+\textbf{Worksheet tabs.} Named tabs sit along the bottom of the grid. Click a
+tab to switch sheets; the active tab has a green underline. Double-click a tab
+to rename its sheet, or use the Sheet menu. The small \textbf{+} adds a sheet.
+The arrow buttons scroll the tab strip when many sheets are open; switching
+sheets automatically reveals the active tab. The name box, compact formula bar,
+and quiet status line keep the main window uncluttered.
+
+\clearpage
+\subsection{Functions and presentation}
+\textbf{Math.} There are 81 supported function names, including aliases. Names
+are case-insensitive. Try \code{=SIN(PI()/2)}, \code{=ABS(-3)},
+\code{=SQRT(81)}, \code{=ROUND(2.675,2)}, or \code{=AVERAGE(A1:A10)}.
+\code{SAVERAGE} is an alias for \code{AVERAGE}. Dragging ranges still works.
+
+\begingroup\small
+\begin{longtable}{@{}P{0.20\linewidth}P{0.74\linewidth}@{}}
+\toprule Family & Supported names\\\midrule
+Arithmetic & ABS, SIGN, INT, TRUNC, MOD, QUOTIENT, POWER, SQRT, SQRTPI\\
+Rounding & ROUND, ROUNDUP, ROUNDDOWN, FLOOR, CEILING, EVEN, ODD\\
+Trigonometry & SIN, COS, TAN, ASIN, ACOS, ATAN, ATAN2; SINH, COSH, TANH, ASINH, ACOSH, ATANH\\
+Constants and logs & PI, EXP, LN, LOG, LOG10, LOG2, RADIANS, DEGREES\\
+Combinatorics & FACT, COMBIN, GCD, LCM\\
+Aggregates & SUM, MIN, MAX, AVERAGE, SAVERAGE, COUNT, PRODUCT, SUMSQ, MEDIAN\\
+Statistics & VAR, VAR.S, VAR.P, STDEV, STDEV.S, STDEV.P\\
+Logic & IF, IFERROR, AND, OR, NOT\\
+Criteria & COUNTIF, SUMIF, AVERAGEIF, SUMPRODUCT\\
+Lookups & INDEX, MATCH, VLOOKUP (exact matches)\\
+Text & LEN, LEFT, RIGHT, MID, UPPER, LOWER, TRIM, CONCATENATE, SUBSTITUTE\\
+Dates & DATE, YEAR, MONTH, DAY\\\bottomrule
+\end{longtable}
+\endgroup
+Angles are radians. Trigonometry, logarithms, roots, and noninteger powers use
+binary64 math rounded to 15 significant decimal digits. Ordinary decimal and
+integer arithmetic remains exact rational. ROUND rounds halfway away from zero;
+INT floors, while TRUNC moves toward zero. VAR/STDEV and their .S aliases use
+sample statistics; .P uses population statistics. ATAN2 takes $(x,y)$, as in Excel.
+Invalid domains and overflow return \texttt{\#NUM!}; scalar text or wrong arity
+returns \texttt{\#VALUE!}. Existing IF arity errors retain \texttt{\#PARSE!}.
+
+The operators \code{^} and postfix \texttt{\%} are supported, along with scientific
+literals such as \code{1e-3}. Power associates left, and unary minus binds before
+power, matching Excel. Aggregate ranges skip blank/text cells. Scalar functions
+such as ABS reject a rectangle; use a single cell or aggregate it first.
+This is a declared function set, not a claim of complete Excel formula coverage.
+Open \code{SRC/examples/Math-gallery.lcalc} for 61 example formulas.
+
+\textbf{Data menu.} Find (Cmd+F) and Find next (Cmd+G) search the active sheet's
+raw and displayed text, case-insensitively, wrapping at the end. Select at least
+two data rows, excluding headers, to sort. The active cell's column supplies the
+sort key. Equal keys keep their order, and blank cells sort last. Sorting moves
+only the selected rectangle and is one undo step; moved formulas adjust relative
+row references. References outside the rectangle continue to refer to coordinates.
+Filter matches displayed text in the active column. Clear filter restores all rows.
+Filtering is a temporary view and does not remove data from exports.
+
+\textbf{Formatting toolbar.} Choose an installed font, size (6--96), bold,
+italic, underline, strikethrough, text/fill color, number format, or column
+alignment. Cmd+B, Cmd+I and Cmd+U apply emphasis to the selected cell or rectangle;
+the same actions remain in Format. Controls reflect the active cell. Changes are
+undoable and persist in native files; old native styles load with defaults for
+new fields. Copy/fill retain character formatting. Column alignment applies to
+selected columns without changing their widths. Number/currency/percent use two
+decimals without changing the value; currency uses dollars. Mouse-dragged widths
+remain temporary; use Format $>$ Column width to save a width. Row heights remain
+fixed, so large fonts may be clipped in the grid.
+
+\textbf{PDF export.} File $>$ Export PDF (Cmd+P) directly saves the active sheet's
+used rectangle, displayed values, fonts and colors. Pages are landscape letter
+with automatic horizontal/vertical pagination, sheet title, cell coordinates and
+page number. Long text is clipped to its cell. Charts/images and workbook objects
+are not included; use Export HTML to retain their printable views. Paper size, margins, scope and print scaling are not configurable.
+
+\textbf{Measured scale.} A 1,000-row by 26-column fixture with 500 formulas
+referencing A1 measured 4 ms initial display, 4 ms after editing A1, and 40 MiB
+peak resident memory on this host. Only 501 cells were recalculated. This native
+headless benchmark excludes desktop events and repainting. The target for this
+fixture is under 250 ms per edit and under 256 MiB peak memory. Forty edit
+sequences are checked against a full-calculation oracle.
+
+\subsection{OpenDocument subset: Phase 4 preview}
+File $>$ Open reads the supported ODS subset; ordinary Save writes back to
+that ODS filename. Save As can choose ODS for all sheets. Save \code{.lcalc} to
+retain exact rational values and all native details. The supplied
+\code{SRC/examples/Interoperability.ods} exercises two sheets, references,
+math, Unicode and styles.
+
+Supported interchange includes numeric/text/boolean cells, the implemented
+formula set and references, two-decimal number/currency/percent formats,
+fraction styles, bold/italic/underline/strikethrough, font family/size, RGB text/fill colors, and column widths/alignment.
+Numeric values export at 15 significant digits; raw numeric spelling and exact
+rational identity are intentional conversions. Installed font families are retained; unavailable fonts may substitute on the receiving computer. ODS does not preserve LeanCalc undo history.
+
+Merged cells, unsupported formulas, detected drawings, validation, named
+expressions, annotations, and unsupported style properties are rejected.
+Complex layout and styles defined only in a separate \code{styles.xml} are
+outside this initial subset. The reader limits XML size and repeated cells and
+rejects DTD/entity declarations. The app does not support arbitrary ODS files.
+The package and formula conversion follow the
+\href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part2-packages.html}{OASIS package specification} and
+\href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part3-schema.html}{ODF schema}.
+
+\textbf{Acceptance status.} Generated ODS round trips and validation against the OASIS ODF 1.3 XML schema
+pass, but comparison with
+Apache OpenOffice/LibreOffice has not been performed here. Phase 4 is a preview;
+XLSX has a separate reader/writer; executable macros are not implemented. Native Phase 5 features are
+described below; their desktop acceptance remains pending.
+Desktop appearance/dialog acceptance also remains pending because Tk cannot
+start inside this sandbox. These gates are not counted as passing tests.
+
+\subsection{Workbook objects and advanced functions}
+Select a rectangle before using the Insert or Data menus. Save as \code{.lcalc}
+to retain objects. Open \code{SRC/examples/Features-gallery.lcalc} for names,
+a custom function, a conditional format, a chart and an embedded PNG; open
+\code{Pivot-gallery.lcalc} for a refreshable summary. Insert $>$ Sheet objects
+shows the current sheet's objects in a separate tabbed window. Insert $>$ Remove
+object removes the numbered definition; Undo restores it. Chart views refresh
+when reopened. These windows keep the main cell grid uncluttered.
+
+\begin{longtable}{@{}P{0.22\linewidth}P{0.72\linewidth}@{}}
+\toprule Feature & Operation and declared limits\\\midrule
+Named ranges & Insert $>$ Named range. Names use letters/underscores, are globally
+unique without case, and cannot shadow built-ins. Use \code{=SUM(Revenue)} or a
+single-cell name in arithmetic. Names track sheet renames, row/column edits and
+complete-range cuts. A cut splitting a named range is rejected.\\
+Validation & Data $>$ Validation. Enter \code{number,0,100}, \code{whole,0,100}, or
+\code{list,Apple,pear}. Blanks are allowed; lists match exact displayed strings.
+Invalid edits, dependent recalculations, paste, fill, CSV replacement and sort are
+rejected atomically. Escape cancels an invalid pending draft. Removing a rule is undoable.\\
+Conditional formatting & Data $>$ Conditional format. Enter \code{>,15,green}.
+Comparisons are \code{< > = <= >= <>}; colors are red, green, yellow or blue.
+Rules use evaluated numbers, skip blanks/text, and the last matching rule wins.
+Colors appear in the grid and printable HTML.\\
+Charts & Insert $>$ Chart; choose bar or line. Up to 200 selected rows; first
+column supplies labels and second supplies values, or one column supplies values
+with row-number labels. Blank/text values are skipped, errors reported. Charts
+appear in the objects window and as SVG in printable HTML.\\
+Images & Insert $>$ PNG image embeds the file, anchored at the selected cell.
+Maximum 1.4 MB compressed, 4 million pixels, 4,096 pixels per side. The objects
+window scales the preview; printable HTML embeds it. Native save retains the
+original PNG; no external file is needed on reopening.\\
+Pivot tables & Select a range including one header row; Insert $>$ Pivot table.
+Choose a new sheet name and, for example, \code{A,B,SUM}. One grouping column and
+one value column; SUM, COUNT (nonempty values), AVERAGE, MIN or MAX. Blank groups
+are skipped; numeric aggregates ignore text. Data $>$ Refresh pivot table updates
+the active summary in one undo step and replaces its output cells. Source sheet
+renames and structural edits update its definition.\\
+Extensibility & Insert $>$ Custom function: \code{DOUBLE(X)=X*2}. Parameters are
+letters/underscores, at most 16; functions may use other formulas/names. The usual
+length/depth/work limits apply, including to recursive definitions. Data exports
+and imports versioned JSON function packs. They contain expressions, with no
+shell, file, network, plugin-loading or macro execution.\\\bottomrule
+\end{longtable}
+Up to 128 objects per sheet. Copy/fill copy cell values and basic cell styles;
+they do not duplicate globally named objects. Range objects stay at coordinates
+when sorting. Complete cuts move local objects; partial cuts that would split
+objects are rejected. Deleting an entire named range removes its definition.
+Pivot headers and key/value columns cannot be structurally deleted while the
+pivot definition exists. Deleting its source sheet leaves a definition whose
+refresh reports the missing source. Preview windows show a snapshot; reopen to
+see edits. The native workbook remains the source of truth.
+
+\textbf{Conditional aggregates and lookup.} COUNTIF, SUMIF and AVERAGEIF accept
+one rectangular criterion range and an optional matching sum/average range.
+Numeric comparisons and case-insensitive literal text are supported; wildcards
+are literal characters. SUMPRODUCT accepts two equally shaped ranges and ignores
+text. INDEX uses one-based row/column positions. MATCH requires an explicit zero
+match mode and a single row or column. VLOOKUP requires the fourth argument
+FALSE/zero; approximate modes return \texttt{\#N/A}. Missing exact matches return
+\texttt{\#N/A}; invalid positions return \texttt{\#REF!}.
+
+\textbf{Text and dates.} Text functions count Unicode code points; LEFT/RIGHT
+without a count return one character. MID uses a one-based start. SUBSTITUTE
+replaces all literal occurrences; its optional occurrence selector is outside
+this subset. TRIM collapses ordinary spaces. Dates use the Gregorian calendar,
+an epoch of 1899-12-30, and the supported interval 1900-01-01 through 9999-12-31.
+DATE requires valid year/month/day integers and rejects rollover dates and the
+fictitious 1900-02-29. YEAR/MONTH/DAY require integral serials. Format $>$ Date
+shows YYYY-MM-DD without changing the stored number. These explicit limits are
+narrower than Excel's coercion and rollover behavior. The epoch follows the
+\href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part4-formula.html}{OASIS OpenFormula date model}.
+
+\textbf{Interchange policy.} ODS export refuses workbooks with native objects or
+date formatting until those objects/styles have a tested ODS mapping. It does not
+silently discard them. CSV remains an explicit values-only export. Page setup,
+view preferences and application metadata are outside the declared ODS subset;
+unsupported workbook content is rejected and the original file is never replaced.
+See \code{SRC/phase-completion.txt} for the remaining acceptance gates.
+
+\subsection{Editing and rectangular selection}
+Click a cell and type to replace it. Double-click, click the active cell, or press
+F2 to edit its existing value with a caret. The formula bar and cell editor share
+one pending draft. Enter commits and moves down; Shift+Enter moves up. Tab and
+Shift+Tab commit and move forward/backward, including across row boundaries.
+Apply commits without moving. Escape cancels the draft. Arrows navigate cells
+when not editing and move the caret while editing.
+
+Use Shift-click, Shift-arrow keys, or drag from a newly clicked cell to extend a
+rectangular selection. The selected rectangle is shaded and its address appears
+at the top. A plain click or arrow returns to one cell. Typing starts a new edit
+in the active cell and clears the rectangular selection. The cell editor follows
+scrolling and hides when its cell is outside the viewport.
+
+\textbf{Pick a range while entering a formula.} In an empty result cell, type
+\code{=sum(}. Drag across a rectangle of numbers on the current sheet, release
+the mouse, type \code{)}, and press Return. For example, dragging A1 through B3
+inserts \code{A1:B3}, so the result cell receives \code{=sum(A1:B3)}. The referenced
+rectangle is highlighted while the draft stays in the original cell. Dragging
+changes only the draft; Return or Apply commits it, and Escape cancels it.
+
+This also works from the formula bar, after an operator or comma, and before an
+existing closing parenthesis. Selecting an existing reference inside the formula
+lets a drag replace that text. A single picked cell inserts just its address.
+Dragging in the opposite direction gives the same normalized rectangle. After
+release, continue typing to finish the expression or add another argument.
+
+\textbf{Copy and paste.} Cmd+C copies the selected rectangle. Select the top-left
+destination and press Cmd+V, or select a larger rectangle to fill it. A single
+copied cell fills the entire selection; larger copied blocks repeat when the
+selection's dimensions are exact multiples of the block. Other dimensions are
+rejected without changing the workbook. A copy within this app carries the
+original coordinates, so relative references adjust separately for each copy,
+absolute references stay fixed, and cell formatting repeats with the data. External tab-separated clipboard text is parsed as a table;
+formulas in it are used as supplied. Quoted fields preserve tabs, newlines, and
+quotes. Uneven rows and out-of-bounds pastes are rejected before any pasted data
+is written. A successful paste is one undo step.
+
+\textbf{Cut and paste.} Cmd+X prepares a move; source cells remain until Paste.
+The complete move is one undo step, including any references updated elsewhere.
+Changing workbook content after Cut invalidates that pending move; select and Cut
+again. Merely switching the active sheet does not invalidate it. Overlapping
+moves use the original cells. A move that would split a referenced range is
+rejected: copy instead, or move the entire referenced range.
+
+\textbf{Fill.} Select a rectangle and use Edit $>$ Fill Down (Cmd+D) to copy its
+first row downward, or Fill Right (Cmd+R) to copy its first column rightward.
+Formulas adjust just as on Copy. Edit $>$ Clear cells, Delete, or Backspace clears
+the rectangle. Each operation is undoable as a whole.
+
+\subsection{References, structural edits, and undo}
+Reference behavior was specified before implementation in
+\code{SRC/phase2-reference-rules.txt}.
+
+\begin{center}\small
+\begin{tabular}{@{}lll@{}}
+\toprule\textbf{Reference} & \textbf{Copy behavior} & \textbf{Example: one row/right}\\\midrule
+\code{A1} & Row and column move & \code{B2}\\
+\code{$A$1} & Both stay fixed & \code{$A$1}\\
+\code{A$1} & Column moves & \code{B$1}\\
+\code{$A1} & Row moves & \code{$A2}\\
+\code{Other!A1} & Same sheet; both coordinates move & \code{Other!B2}\\
+\bottomrule
+\end{tabular}\end{center}
+Unqualified references use the formula's destination sheet after Copy. Explicit
+sheet qualifiers stay explicit. References shifted outside A1:Z100 become
+\texttt{\#REF!}. Rewriting may normalize capitalization, remove formula whitespace,
+and quote sheet names; quoted string contents are preserved.
+
+Cut moves cell identities: references to moved cells follow them, even if they
+have dollar anchors. A moved formula retains its references to cells outside the
+block; a cross-sheet move adds the original sheet qualifier when needed. The
+range-splitting restriction above prevents an ambiguous partial range move.
+
+The Sheet menu inserts or deletes one row/column at the selection's top/left
+edge. Every sheet's references follow the structural change, regardless of dollar
+anchors. Deleted single-cell targets become \texttt{\#REF!}. Ranges shrink on deletion,
+expand when insertion is inside the range, and become \texttt{\#REF!} if no cells
+remain. Insertion before the first range cell shifts the whole range. The grid
+size stays fixed: insertion is refused if it would discard nonempty edge cells;
+deletion adds an empty row or column at the far edge.
+
+Renaming a sheet rewrites qualified references throughout the workbook. Deleting
+a sheet invalidates references to it; at least one sheet must remain. Both can be
+undone. Cmd+Z and Shift+Cmd+Z undo/redo workbook changes across sheets and restore
+the relevant active sheet. Up to 100 snapshots are retained. Navigation alone is
+not an undo step. Editing after undo clears redo history.
+
+\subsection{Values and formulas}
+Cells hold text, decimal numbers, or formulas beginning with \code{=}. A leading
+apostrophe makes literal text: \code{'=1+2} displays \code{=1+2}. Cells have a
+4096-character limit and cannot contain NUL. Arithmetic uses exact rational
+numbers; \code{0.1+0.2} is exactly \code{0.3}. Terminating results with up to ten
+decimal places display as decimals; other results display as fractions.
+
+Arithmetic supports \code{+ - * /}, unary signs and parentheses. Comparisons
+\code{= <> < <= > >=} return 1 or 0; arithmetic has higher precedence. Equality
+can compare text; ordered comparisons require numeric values. TRUE and FALSE
+are 1 and 0. A blank reference is zero in arithmetic; text is a value error.
+
+\begin{center}\small
+\begin{tabular}{@{}P{0.25\linewidth}P{0.66\linewidth}@{}}
+\toprule\textbf{Function} & \textbf{Behavior}\\\midrule
+\code{SUM(...)} & Add scalar expressions and rectangular ranges.\\
+\code{MIN(...)} / \code{MAX(...)} & Smallest/largest numeric value; zero if none.\\
+\code{AVERAGE(...)} & Numeric mean; division error if no numeric values.\\
+\code{COUNT(...)} & Number of numeric values; blank/text references are skipped.\\
+\code{IF(test,yes,no)} & Exactly three arguments; numeric zero chooses no. Only the chosen branch is evaluated. Branches may return text.\\
+\bottomrule
+\end{tabular}\end{center}
+Aggregates skip blank/text cells and propagate formula errors. They accept multiple
+arguments, for example \code{=SUM(A1:B3,5,Other!C1)}. Range endpoints can be reversed;
+in \code{Other!A1:B3}, the second endpoint inherits Other. A range cannot span
+sheets. Example: \code{=IF(SUM(A1:A5)>100,"Over budget","OK")}. Double double-quotes
+inside a string to quote a double-quote. Unsupported functions produce a name error.
+
+\subsection{Errors and calculation limits}
+\begin{center}\small
+\begin{tabular}{@{}ll@{}}
+\toprule\textbf{Error} & \textbf{Meaning}\\\midrule
+\texttt{\#DIV/0!} & Division by zero or an average with no numeric values.\\
+\texttt{\#CYCLE!} & Circular reference, including across sheets.\\
+\texttt{\#VALUE!} & Text in numeric arithmetic or an unsupported range context.\\
+\texttt{\#REF!} & Missing sheet, deleted target, or out-of-grid reference.\\
+\texttt{\#NAME?} & Unsupported name or function.\\
+\texttt{\#PARSE!} & Invalid formula syntax.\\
+\texttt{\#LIMIT!} & Formula length, depth or work budget exceeded.\\
+\bottomrule
+\end{tabular}\end{center}
+Formulas have a 512-character limit, parser/evaluation depth budgets of 128, and
+20,000 evaluation steps per result. IF does not evaluate its unused branch, so an
+error or cycle there does not affect the result. Recalculation after edits remains
+synchronous; complex workbooks can take time to recalculate. Navigation reuses
+cached display values. Changes in another sheet invalidate dependent displayed
+results when that sheet is viewed. Named ranges participate in dependency tracking.
+Workbooks containing custom functions conservatively clear the result cache after
+an edit. Executable macros are not implemented; function packs contain expressions only.
+
+\subsection{CSV, TSV and text files}
+Open CSV through the ordinary Open command. LeanCalc compares comma and semicolon
+parses, respecting quoted fields, and remembers the detected delimiter for Save.
+A UTF-8 BOM and initial \code{sep=,} or \code{sep=;} directive are accepted;
+the directive is not emitted on save. Ambiguous one-column data defaults to comma.
+New CSV files use comma unless the current document was opened with semicolons.
+TSV and tab-delimited TXT always use tabs. All text formats use UTF-8 and CRLF on save.
+
+Quoted delimiters, escaped double-quotes and embedded line breaks are preserved.
+Opening creates a single-sheet workbook with up to 1,000 rows and 26 columns;
+shorter rows are padded. Malformed quotes, NUL, oversized fields and out-of-bounds
+data are rejected. Formula-looking fields are literal text, never executed.
+Saving writes the active sheet's evaluated values, using the existing numeric
+text representation, from the smallest A1-anchored rectangle containing raw data.
+
+A warning, default No, precedes saving a workbook with formulas, multiple sheets,
+formatting or objects to a text format. Confirming accepts those losses, records
+that filename as the current document and allows save-before-close to proceed.
+The in-memory workbook is retained until it is closed; reopening the text file
+restores only its values. Use \code{.lcalc} to retain the whole workbook.
+
+\subsection{XLSX interchange}
+XLSX import/export supports multiple sheets, formula text and cached results,
+shared and inline strings, shared formulas, literal Unicode text, supported
+number formats, fonts/emphasis/colors and column widths/alignment. Import
+recalculates with LeanCalc's function set; unsupported formulas can show an error.
+The writer uses 15 significant digits for numeric interchange. Exact rational
+identity, original numeric spelling and arbitrary Excel number-format patterns
+are not preserved. Early-1900 and 1904 date systems are converted; Excel's
+fictitious 1900-02-29 is explicitly rejected. ISO-date cells require conversion
+in the source app. Data beyond A1:Z1000 and more than 32 sheets are rejected.
+
+The adapter does not retain every Excel feature: merged layouts, charts, images,
+comments, themes, protection, external links, named ranges, validation and other
+unmodeled metadata may be lost. Saving native workbook objects to XLSX/Numbers
+requires a separate loss confirmation. A new native copy is the safest way to
+retain LeanCalc objects. Password-encrypted documents are not supported; no
+external relationship is fetched. XML/ZIP bounds and DTD/entity rejection also
+apply to XLSX. Structure follows Microsoft's
+\href{https://learn.microsoft.com/en-us/office/open-xml/spreadsheet/structure-of-a-spreadsheetml-document}{SpreadsheetML documentation}.
+
+\subsection{Native files and migration}
+\code{LeanCalc-2} files store all sheet names, raw cell contents, and the active
+sheet as UTF-8 JSON. Existing \code{LeanCalc-1} files open as a workbook containing
+Sheet1. Formatting or expanding a sheet writes version 3. Workbook objects write version 4.
+This build reads versions 1--4; older builds cannot read version 4.
+Use Save As if a separate old-format original is needed. Undo history, pending
+clipboard moves, and the cell selection are session state.
+
+Native Save now verifies its own encoded bytes with the actual decoder and
+compares every persisted field before writing. A failed check leaves the target
+untouched and reports a save verification error. This extra work happens on Save,
+not arrow-key navigation.
+
+Save commits a pending draft and compares the file with the bytes last read or
+saved. Conflicts are reported instead of overwritten. Save As can preserve both
+versions. The C bridge writes a temporary file beside the target, synchronizes it,
+and atomically renames it. This is not a file lock; a concurrent writer can race
+the comparison and rename. Save resolves symlinks before replacement.
+
+\clearpage
+\subsection{Menus and shortcuts}
+\begingroup\small
+\begin{longtable}{@{}P{0.30\linewidth}P{0.64\linewidth}@{}}
+\toprule\textbf{Action} & \textbf{Behavior / shortcut}\\\midrule\endhead
+File: New / Open & New workbook / open any supported spreadsheet. Cmd+N / Cmd+O; offer to save changes.\\
+File: Save / Save As & Save in the current format or choose another filename/format. Cmd+S / Shift+Cmd+S.\\
+File: Close / Quit & Save/discard/cancel prompt. Cmd+W closes the document window; Cmd+Q quits. Open, New or the Dock icon restores a closed window.\\
+Edit: Undo / Redo & Workbook-wide history. Cmd+Z / Cmd+Y or Shift+Cmd+Z.\\
+Edit: Cut / Copy / Paste cells & Rectangular clipboard. Cmd+X / Cmd+C / Cmd+V.\\
+Edit: Clear cells & Clear the selection. Delete or Backspace when navigating.\\
+Edit: Fill Down / Right & Repeat first row/column with adjusted references. Cmd+D / Cmd+R.\\
+Sheet: Add / Rename / Delete & Manage named sheets; all undoable. The + button adds a sheet.\\
+Sheet: Insert/Delete row/column & One structural change at the selection's top/left edge.\\
+Insert & Names, charts, PNG images, pivot tables, custom functions and object management.\\
+Data & Validation, conditional formats, pivot refresh, function packs, find, sort and filter.\\
+Format & Numeric/date display, fonts, column widths and alignment.\\
+Toolbar / Format & Fonts, colors, bold/italic/underline (Cmd+B/I/U) and number format.\\
+File: Export PDF & Active sheet to PDF. Cmd+P.\\
+Go To & Ctrl+G or F5 selects an address or range on the active sheet.\\
+Navigation & Cmd+arrows jump to data edges; add Shift to extend. Home moves to the row start; Ctrl+Home/End to the sheet start/last used cell. Page Up/Down moves by the visible page.\\
+Selection & Cmd+A selects all; Shift+Space selects rows; Ctrl+Space selects columns. Cmd+Return fills the selection with the current entry.\\
+Sheets & Ctrl+Page Up/Down or Option+Left/Right switches sheets; Shift+F11 inserts a named sheet immediately.\\
+Format Cells & Cmd+1 opens formatting controls. Shift+Cmd+X toggles strikethrough; Ctrl+Shift+1/3/4/5/6 applies number/date/currency/percent/scientific formatting.\\
+Help & F1 or Cmd+/ opens the compact guide. F9 recalculates; F12 opens Save As.\\
+\bottomrule
+\end{longtable}\endgroup
+Common Command shortcuts also have Control aliases, with Mac exceptions:
+Ctrl+U edits the active cell, Cmd+U underlines, Ctrl+G opens Go To, and Cmd+G
+finds the next match. These bindings follow the
+\href{https://support.microsoft.com/en-us/accessibility/excel/keyboard-shortcuts-in-excel?ad=us&rs=en-us&ui=en-us}{Excel for Mac shortcut reference}
+for supported operations. This is not complete Excel shortcut parity: features
+LeanCalc does not have (such as macros, a ribbon, Paste Special, borders, and
+threaded comments) do not acquire shortcuts. Cmd+P remains LeanCalc's PDF export;
+number formats use LeanCalc's existing display conventions. Clipboard shortcuts act on selected
+text while editing in the formula bar or cell editor, and on cells while navigating.
+The Edit menu's cell clipboard commands always operate on cells. Shift-click and
+Shift-arrows extend the selection; Enter/Tab commit and move; Escape cancels; F2 or Ctrl+U edits.
+
+\subsection{Build and validation}
+The compatibility engine is in \code{LeanCalcCore.lean}; the new workbook engine
+is in \code{Phase2.lean}. Tests are in \code{Phase2Tests.lean}, and the desktop
+application and integration checks are in \code{LeanCalc.lean}. The builder compiles
+the Lean modules to C and links them with the Tcl/Tk, filesystem, ZIP and XML
+bridges. The installed macOS XML/archive libraries and zip utility handle ODS.
+It regenerates both PDFs, signs the app locally, and packages the ZIP.
+
+\begin{quote}\small\ttfamily
+python3 lean\_calc/build.py\\
+dist/LeanCalc.app/Contents/MacOS/LeanCalc --gui-self-test\\
+python3 lean\_calc/build\_document.py
+\end{quote}
+The toolchain is Lean 4.35.0-rc3, Apple command-line tools, Python 3.9+, Homebrew
+static GMP/libuv, Tcl/Tk 9.0.4, and LaTeX/latexmk. The supplied runtime path can be
+overridden. Keep generated C files unedited.
+
+\textbf{Status.} All 593 automated checks pass and the app signature verifies.
+The user accepted Phase 1's responsiveness. The Phase 2 desktop suite still aborts
+at macOS GUI initialization in this sandbox, so new controls, dialogs, visual
+selection, and Finder activation need desktop acceptance. Headless tests exercise
+real Lean handlers and Tcl translation, but substitute widget/dialog adapters.
+The navigation benchmark still performs zero grid-row writes for unchanged cells;
+it excludes painting. \code{--gui-render-benchmark} measures real Tk keyboard and
+painting work on a desktop and writes \code{dist/LeanCalc-render-benchmark.log}.
+
+\section{Unit tests}
+There are \textbf{593 named automated checks}: the original 61 baseline
+checks, 17 editing-interaction checks, 12 display-cache checks, 87 Phase 2 engine
+checks, 23 Phase 2 command-handler checks, 25 formula-picking checks, 19 saving/tab
+checks, 82 math checks, 30 Phase 3 checks, 15 ODS checks, 8 Phase 3 interaction checks, 81 Phase 5 checks, and 13 Phase 5
+interaction checks, 17 document-open checks, 33 file/formatting checks, 16 independent XLSX checks, 15 checked-persistence checks, 34 range/shortcut checks, and 5 screenshot-reconstruction round-trip checks. A named check can contain several
+assertions. One differential check compares the new engine with the original
+arithmetic engine across 308 inputs. These are finite tests, not formal proofs.
+
+The document builder verifies the baseline names against \code{tests.json} and
+regenerates the catalogues below from executable results. The separate desktop
+GUI suite is excluded from the passing count. The original 61-check baseline retains its names; save/import expectations now follow the requested direct-save behavior.
+Legacy single-sheet encoding tests cover the Phase 1 migration input format.
+Workbook-format and migration tests cover the new active format.
+
+\subsection{Original 61-check baseline}
+\begin{longtable}{@{}P{0.07\linewidth}P{0.87\linewidth}@{}}
+\toprule\textbf{No.} & \textbf{What the test checks}\\\midrule\endfirsthead
+\toprule\textbf{No.} & \textbf{What the test checks (continued)}\\\midrule\endhead
+% BEGIN TEST CATALOGUE
+01 & First cell address.\\
+02 & Last cell address.\\
+03 & Lowercase addresses.\\
+04 & Whitespace around addresses.\\
+05 & Reject row zero.\\
+06 & Reject row beyond sheet.\\
+07 & Reject column beyond sheet.\\
+08 & Reject missing row.\\
+09 & Address round-trip across all 2600 cells.\\
+10 & Empty sheet dimensions and contents.\\
+11 & Parse positive integer.\\
+12 & Parse negative decimal.\\
+13 & Parse leading decimal point.\\
+14 & Parse explicit plus.\\
+15 & Reject multiple decimal points.\\
+16 & Reject lone decimal point.\\
+17 & Exact decimal addition.\\
+18 & Display terminating decimal.\\
+19 & Display repeating result as fraction.\\
+20 & Preserve Unicode text.\\
+21 & Formula addition.\\
+22 & Formula subtraction.\\
+23 & Formula multiplication.\\
+24 & Formula division.\\
+25 & Multiplication precedence.\\
+26 & Parentheses precedence.\\
+27 & Left-associative subtraction.\\
+28 & Left-associative division.\\
+29 & Unary minus and plus.\\
+30 & Formula whitespace.\\
+31 & Reference another cell.\\
+32 & Recalculate changed dependency.\\
+33 & Blank references equal zero.\\
+34 & Text reference is an error.\\
+35 & Division by zero error.\\
+36 & Direct circular reference.\\
+37 & Indirect circular reference.\\
+38 & Out-of-range reference error.\\
+39 & Unknown function error.\\
+40 & Reject trailing expression tokens.\\
+41 & Reject unmatched parentheses.\\
+42 & Rectangular SUM.\\
+43 & Reversed SUM endpoints.\\
+44 & SUM skips text and blank cells.\\
+45 & SUM propagates formula errors.\\
+46 & Formula length limit.\\
+47 & Apostrophe forces literal text.\\
+48 & Editing affects only chosen cell.\\
+49 & Out-of-bounds edit is unchanged.\\
+50 & Undo restores previous sheet.\\
+51 & Redo restores undone edit.\\
+52 & New edit clears redo history.\\
+53 & Identical edit does not create undo history.\\
+54 & File round-trip preserves formulas and Unicode.\\
+55 & Reject malformed file.\\
+56 & Reject unsupported file version.\\
+57 & Reject incorrect sheet dimensions.\\
+58 & Reject oversized or NUL-containing cells.\\
+59 & Native main thread and noninteractive startup.\\
+60 & Tcl bridge preserves text without evaluation.\\
+61 & Atomic save round-trip and conflict protection.\\
+% END TEST CATALOGUE
+\bottomrule\end{longtable}
+
+\subsection{Existing interaction and cache checks}
+The 17 interaction checks exercise click/keyboard selection, draft editing,
+commit/cancel, undo/redo, formula source editing, bounds, Unicode, shortcut
+filtering, validation and saving a pending draft. The 12 cache checks cover initial
+painting requests, unchanged navigation, changed rows, dependent recalculation,
+formula selection, undo/redo, equivalent formulas, clearing, errors, file loading,
+and New. They continue to pass with the workbook model.
+
+\subsection{Phase 2 engine and integration checks}
+Entries 1--87 cover the engine; entries 88--110 exercise real application commands
+with headless widget, clipboard, and dialog adapters.
+\begin{longtable}{@{}P{0.07\linewidth}P{0.87\linewidth}@{}}
+\toprule\textbf{No.} & \textbf{What the test checks}\\\midrule\endfirsthead
+\toprule\textbf{No.} & \textbf{What the test checks (continued)}\\\midrule\endhead
+% BEGIN PHASE2 CATALOGUE
+01 & Phase 2 arithmetic precedence and exact decimals.\\
+02 & Unary signs and subtraction remain compatible.\\
+03 & All comparison operators.\\
+04 & Comparison precedence follows arithmetic.\\
+05 & IF evaluates only the chosen branch.\\
+06 & IF returns text and accepts nested conditions.\\
+07 & Quoted strings preserve punctuation and escaped quotes.\\
+08 & IF rejects missing or extra arguments.\\
+09 & MIN MAX AVERAGE COUNT and variadic SUM.\\
+10 & Empty aggregates have defined results.\\
+11 & Aggregate errors propagate.\\
+12 & Unknown functions and malformed argument lists fail.\\
+13 & Range functions skip blank and literal text cells.\\
+14 & Cross-sheet formulas calculate.\\
+15 & Quoted sheet names and absolute references calculate.\\
+16 & Range endpoints inherit the first sheet qualifier.\\
+17 & Sheet and cell lookup is case-insensitive.\\
+18 & Unknown sheets report REF.\\
+19 & Cross-sheet cycles are detected.\\
+20 & Unchosen IF branches do not cause cross-sheet cycles.\\
+21 & Formula length budget remains enforced.\\
+22 & Relative absolute and mixed copy adjustments.\\
+23 & Copy adjusts qualified references.\\
+24 & Copy preserves formula string literals.\\
+25 & Out-of-bounds relative copies become REF.\\
+26 & Range copies preserve endpoint anchors.\\
+27 & Adding a sheet activates it.\\
+28 & Duplicate names are rejected case-insensitively.\\
+29 & Invalid sheet names are rejected.\\
+30 & Quoted sheet names escape apostrophes.\\
+31 & Renaming updates references in every sheet.\\
+32 & Renaming to another sheet name is rejected.\\
+33 & Deleting a sheet invalidates its references.\\
+34 & Last sheet cannot be deleted.\\
+35 & Undo crosses sheets and restores active sheet.\\
+36 & Redo restores workbook operations.\\
+37 & Editing after undo clears workbook redo.\\
+38 & Rectangular paste fills all cells.\\
+39 & Rectangle copy adjusts relative formulas.\\
+40 & Paste rejects overflow and ragged tables.\\
+41 & Paste is one undo step.\\
+42 & Fill Down copies the first row and adjusts mixed references.\\
+43 & Fill Right adjusts columns and preserves absolute rows.\\
+44 & Clear rectangle preserves outside cells.\\
+45 & Overlapping Cut uses the original rectangle.\\
+46 & Cut across sheets updates outside and anchored references.\\
+47 & Moved formula retains references outside its block.\\
+48 & Cut move is one undo operation.\\
+49 & Insert row shifts data without truncation.\\
+50 & Insert row expands a spanning range.\\
+51 & Structural changes shift absolute cross-sheet references.\\
+52 & Delete row shrinks ranges and shifts data.\\
+53 & Deleted single-cell reference becomes REF.\\
+54 & Deleting a range boundary retains surviving cells.\\
+55 & Reversed ranges shrink correctly.\\
+56 & Deleting a whole referenced range becomes REF.\\
+57 & Insert column shifts formulas and their references.\\
+58 & Delete column reverses a prior empty insertion.\\
+59 & Insertion cannot discard nonempty edge cells.\\
+60 & Structural operation is one undo step.\\
+61 & Phase 1 files migrate without losing cells.\\
+62 & Phase 2 round-trip preserves sheets and active sheet.\\
+63 & Version and active-sheet validation.\\
+64 & Workbook format rejects duplicate names and invalid shapes.\\
+65 & CSV handles BOM quoted delimiters doubled quotes and newlines.\\
+66 & CSV round-trip preserves embedded CR LF quotes and Unicode.\\
+67 & Semicolon delimiter is explicit.\\
+68 & CSV accepts CR LF and CRLF record endings.\\
+69 & CSV preserves trailing empty fields.\\
+70 & CSV rejects malformed quoting.\\
+71 & CSV rejects too many rows or columns.\\
+72 & CSV rejects NUL and oversized fields.\\
+73 & CSV import pads shorter rows and keeps formulas literal.\\
+74 & CSV import preserves other sheets.\\
+75 & CSV import is one undo step.\\
+76 & CSV export writes displayed values and CRLF.\\
+77 & Blank sheet CSV exports one empty cell.\\
+78 & CSV literal apostrophes survive import and export.\\
+79 & Clipboard TSV round-trip preserves tabs newlines and quotes.\\
+80 & COUNT ignores a blank scalar reference.\\
+81 & Quoted sheet names can contain exclamation marks.\\
+82 & Cut refuses to split a referenced range.\\
+83 & Deleting the first range row preserves a surviving formula.\\
+84 & Deleting the last range row preserves a surviving formula.\\
+85 & Workbook enforces its 32-sheet limit.\\
+86 & Workbook undo history remains bounded.\\
+87 & Phase 2 agrees with the Phase 1 arithmetic oracle across 308 cases.\\
+88 & Shift navigation selects a rectangle.\\
+89 & Copy does not alter workbook or undo history.\\
+90 & Clipboard paste shifts relative formulas in the real handler.\\
+91 & UI undo reverses rectangular paste as one action.\\
+92 & UI redo restores the pasted rectangle.\\
+93 & Fill Down handler updates the whole selected rectangle.\\
+94 & New sheet and cross-sheet formula are connected to the UI.\\
+95 & Sheet rename updates live cross-sheet formulas.\\
+96 & Cut leaves source cells intact until Paste.\\
+97 & Cut across sheets moves data and follows incoming references.\\
+98 & UI undo restores a cut across sheets.\\
+99 & Stale Cut is rejected without losing data.\\
+100 & External TSV clipboard pastes as a rectangle.\\
+101 & Row insertion handler shifts pasted data.\\
+102 & Row deletion handler removes the inserted row.\\
+103 & Delete sheet command remains undoable.\\
+104 & Undo restores a deleted sheet and activates it.\\
+105 & Native save and load preserve every sheet and the active tab.\\
+106 & Workbook save still detects external file changes.\\
+107 & CSV import handler replaces only the active sheet.\\
+108 & CSV export writes display text without changing the native path.\\
+109 & Undo reverses CSV import in one step.\\
+110 & Cached results refresh after editing a referenced sheet.\\
+% END PHASE2 CATALOGUE
+\bottomrule\end{longtable}
+
+\subsection{Formula range-picking checks}
+These checks exercise the pointer handlers and draft editing through headless
+widget adapters, including no premature commit and no grid-value rewrites.
+The desktop suite separately exercises real pointer and key events.
+\begin{longtable}{@{}P{0.07\linewidth}P{0.87\linewidth}@{}}
+\toprule\textbf{No.} & \textbf{What the test checks}\\\midrule\endfirsthead
+\toprule\textbf{No.} & \textbf{What the test checks (continued)}\\\midrule\endhead
+% BEGIN PICKING CATALOGUE
+01 & Picking starts without committing or moving the formula cell.\\
+02 & Dragging replaces the temporary reference with a rectangle.\\
+03 & Repeated drag motion never duplicates reference text.\\
+04 & Mouse release leaves the draft in its original editor.\\
+05 & Formula picking does not rewrite grid values.\\
+06 & Closing parenthesis and Return calculate the picked SUM.\\
+07 & Committing clears reference highlights and picking state.\\
+08 & Undo reverses the complete picked formula in one step.\\
+09 & Redo restores the picked formula.\\
+10 & Reverse-direction dragging produces a normalized range.\\
+11 & Picking again replaces the previous range until typing resumes.\\
+12 & Escape cancels picking without changing committed content.\\
+13 & Picking at the caret preserves the existing formula suffix.\\
+14 & Ordinary clicking after a completed formula still commits and navigates.\\
+15 & Picking replaces a selected reference inside an existing formula.\\
+16 & Typing a comma permits picking another function argument.\\
+17 & Formula-bar picking keeps focus and synchronizes both editors.\\
+18 & Formula-bar picked ranges use the normal commit path.\\
+19 & A single picked cell inserts one address without a colon.\\
+20 & Picking after an arithmetic operator appends a new reference.\\
+21 & Dragging outside the grid retains the last valid reference.\\
+22 & Quoted strings and quoted sheet names are not insertion slots.\\
+23 & Unicode and escaped quotes preserve caret insertion boundaries.\\
+24 & Non-formula editing still commits normally on a cell click.\\
+25 & Oversized range insertion preserves the draft and original cell.\\
+% END PICKING CATALOGUE
+\bottomrule\end{longtable}
+
+\subsection{Saving and worksheet-tab checks}
+The saving checks inspect files written by the real handlers. Tab checks run
+the tab-control script with headless widget adapters; geometry and appearance
+also have desktop checks, excluded from the passing count.
+\begin{longtable}{@{}P{0.07\linewidth}P{0.87\linewidth}@{}}
+\toprule\textbf{No.} & \textbf{What the test checks}\\\midrule\endfirsthead
+\toprule\textbf{No.} & \textbf{What the test checks (continued)}\\\midrule\endhead
+% BEGIN SAVE TABS CATALOGUE
+01 & Save As with a CSV suffix writes quoted UTF-8 CSV values.\\
+02 & Confirmed CSV Save As becomes the saved document path.\\
+03 & Save dialog permits both native and CSV filename extensions.\\
+04 & Native Save As still persists all sheets and marks the workbook saved.\\
+05 & Uppercase CSV extension also exports and commits the pending draft.\\
+06 & CSV Save As updates its conflict baseline and leaves the earlier native file intact.\\
+07 & Confirmed CSV save retains the in-memory workbook.\\
+08 & Save after CSV Save As overwrites the same CSV.\\
+09 & Cancelling Save As leaves existing files unchanged.\\
+10 & CSV save-before-close proceeds only after the loss warning is accepted.\\
+11 & CSV Save As exports the active sheet rather than the first sheet.\\
+12 & A workbook renders one visible named sheet tab.\\
+13 & Adding a sheet creates its named tab and marks it active.\\
+14 & Clicking a tab commits a pending draft and switches sheets.\\
+15 & Switching tabs removes the old active underline.\\
+16 & Cell navigation leaves unchanged sheet tabs untouched.\\
+17 & Renaming a sheet updates its tab with literal Unicode and punctuation.\\
+18 & Deleting a sheet removes its tab and selects the remaining sheet.\\
+19 & Undo restores deleted sheet tabs and the active indicator.\\
+% END SAVE TABS CATALOGUE
+\bottomrule\end{longtable}
+
+\subsection{Math, Phase 3, and ODS checks}
+\begin{longtable}{@{}P{0.07\linewidth}P{0.87\linewidth}@{}}
+\toprule\textbf{No.} & \textbf{What the test checks}\\\midrule\endfirsthead
+\toprule\textbf{No.} & \textbf{What the test checks (continued)}\\\midrule\endhead
+% BEGIN ADVANCED CATALOGUE
+01 & Math exact: ABS(-3.25).\\
+02 & Math exact: SIGN(-2).\\
+03 & Math exact: INT(-2.3).\\
+04 & Math exact: TRUNC(-2.9).\\
+05 & Math exact: ROUND(2.675,2).\\
+06 & Math exact: ROUND(-1.5,0).\\
+07 & Math exact: ROUND(1234,-2).\\
+08 & Math exact: ROUNDUP(-1.21,1).\\
+09 & Math exact: ROUNDDOWN(-1.29,1).\\
+10 & Math exact: TRUNC(12.345,2).\\
+11 & Math exact: MOD(-3,2).\\
+12 & Math exact: MOD(3,-2).\\
+13 & Math exact: QUOTIENT(-7,2).\\
+14 & Math exact: POWER(2,10).\\
+15 & Math exact: 2\textasciicircum{}-3.\\
+16 & Math exact: 2\textasciicircum{}3\textasciicircum{}2.\\
+17 & Math exact: -2\textasciicircum{}2.\\
+18 & Math exact: 50\%*8.\\
+19 & Math exact: FACT(5).\\
+20 & Math exact: COMBIN(6,2).\\
+21 & Math exact: GCD(12,18,24).\\
+22 & Math exact: LCM(4,6).\\
+23 & Math exact: FLOOR(7.8,2).\\
+24 & Math exact: CEILING(7.1,2).\\
+25 & Math exact: EVEN(-3).\\
+26 & Math exact: ODD(0).\\
+27 & Math exact: PRODUCT(2,3,4).\\
+28 & Math exact: SUMSQ(2,3).\\
+29 & Math exact: MEDIAN(5,1,3).\\
+30 & Math exact: MEDIAN(4,1,2,3).\\
+31 & Math exact: VAR.S(1,2,3).\\
+32 & Math exact: VAR.P(1,2,3).\\
+33 & Math exact: STDEV.S(1,2,3).\\
+34 & Math exact: SAVERAGE(2,4).\\
+35 & Math exact: AND(1,2,0).\\
+36 & Math exact: OR(0,2).\\
+37 & Math exact: NOT(0).\\
+38 & Math exact: IFERROR(1/0,7).\\
+39 & Math exact: IFERROR(5,1/0).\\
+40 & Math exact: 1e-3+2E+2.\\
+41 & Math approximate: SIN(PI()/2).\\
+42 & Math approximate: COS(0).\\
+43 & Math approximate: TAN(0).\\
+44 & Math approximate: ASIN(0).\\
+45 & Math approximate: ACOS(1).\\
+46 & Math approximate: ATAN(0).\\
+47 & Math approximate: ATAN2(1,0).\\
+48 & Math approximate: SINH(0).\\
+49 & Math approximate: COSH(0).\\
+50 & Math approximate: TANH(0).\\
+51 & Math approximate: ASINH(0).\\
+52 & Math approximate: ACOSH(1).\\
+53 & Math approximate: ATANH(0).\\
+54 & Math approximate: SQRT(81).\\
+55 & Math approximate: POWER(9,0.5).\\
+56 & Math approximate: EXP(0).\\
+57 & Math approximate: LN(1).\\
+58 & Math approximate: LOG(100).\\
+59 & Math approximate: LOG(8,2).\\
+60 & Math approximate: LOG10(1000).\\
+61 & Math approximate: LOG2(8).\\
+62 & Math approximate: DEGREES(PI()).\\
+63 & Math approximate: RADIANS(180)/PI().\\
+64 & Math approximate: SIN(1)\textasciicircum{}2+COS(1)\textasciicircum{}2.\\
+65 & Math error: SQRT(-1).\\
+66 & Math error: LN(0).\\
+67 & Math error: LOG(3,1).\\
+68 & Math error: ASIN(2).\\
+69 & Math error: POWER(-2,0.5).\\
+70 & Math error: EXP(10000).\\
+71 & Math error: MOD(1,0).\\
+72 & Math error: POWER(0,-1).\\
+73 & Math error: VAR.S(1).\\
+74 & Math error: SIN().\\
+75 & Math error: ABS(1,2).\\
+76 & Math error: PI(1).\\
+77 & Math error: ABS("text").\\
+78 & Math error: FACT(-1).\\
+79 & Math error: POWER(2,1025).\\
+80 & New aggregates accept ranges and ignore referenced text.\\
+81 & Scalar math rejects a rectangle instead of silently flattening it.\\
+82 & Scientific literal signs survive copy rewriting.\\
+83 & Initial incremental display agrees with full evaluation.\\
+84 & Unchanged workbook reuses every displayed result.\\
+85 & An edit recalculates only its transitive dependents.\\
+86 & Replacing a formula removes obsolete dependencies.\\
+87 & Dependency cycles terminate and display cycle errors.\\
+88 & Undoing a cycle invalidates all affected cached errors.\\
+89 & Cross-sheet edits invalidate cached dependents on another sheet.\\
+90 & IF branch dependencies remain safe when the condition changes.\\
+91 & Forty edit sequences match the full-calculation oracle.\\
+92 & Sorting is numeric and stable for equal keys.\\
+93 & Sorting remains a single undoable edit.\\
+94 & Descending sort preserves equal-key row order.\\
+95 & Search wraps and is case insensitive.\\
+96 & Filtering matches display text without changing the workbook.\\
+97 & Currency display does not change the stored value.\\
+98 & Percent display multiplies only the displayed value.\\
+99 & Fixed formatting rounds negative ties away from zero.\\
+100 & Cell formats and column widths survive native save and reopen.\\
+101 & Formatting is undoable without altering cell contents.\\
+102 & Printable HTML escapes workbook text and includes print layout.\\
+103 & Expanded sheets calculate references in row 1000.\\
+104 & Expanded sparse native files round-trip without empty-cell bloat.\\
+105 & Incremental invalidation reaches expanded-sheet references.\\
+106 & CSV export includes populated rows beyond row 100.\\
+107 & Sort carries formatting with the moved row.\\
+108 & Row insertion shifts cell formatting with contents.\\
+109 & Copying a rectangle carries cell formatting in one undo step.\\
+110 & Font choices survive native serialization.\\
+111 & Fill copies formats with values in one undo step.\\
+112 & Existing Phase 2 example opens without new style fields.\\
+113 & ODS values and formula results round-trip across sheets.\\
+114 & ODS text preserves Unicode XML punctuation and literal leading zeroes.\\
+115 & ODS basic number formats and bold style round-trip.\\
+116 & ODS column widths and alignment round-trip.\\
+117 & OpenFormula conversion preserves string delimiters.\\
+118 & OpenFormula conversion preserves anchored quoted references.\\
+119 & ODS XML parsing resolves namespace URIs rather than literal prefixes.\\
+120 & ODS rejects DTD and external entities.\\
+121 & ODS rejects malformed XML.\\
+122 & ODS rejects merged cells without modifying a workbook.\\
+123 & ODS rejects unsupported formulas rather than importing wrong results.\\
+124 & ODS package has the spreadsheet MIME type.\\
+125 & Packaged ODS opens through the actual ZIP and XML reader.\\
+126 & Apache OpenOffice corpus rejects unsupported content explicitly: sampledata.ods.\\
+127 & Apache OpenOffice corpus rejects unsupported content explicitly: SubtotalsSampleFile.ods.\\
+128 & Format command updates display without changing the formula source.\\
+129 & Font command persists a cell font choice.\\
+130 & Sort command moves selected rows and their formats.\\
+131 & Undo command restores the original row order.\\
+132 & Find command selects matching cell text.\\
+133 & Filter command records a temporary view without changing contents.\\
+134 & Expanded-grid commands edit and calculate cell Z1000.\\
+135 & Expanded-grid navigation stops at the actual sheet boundary.\\
+136 & =COUNTIF(A1:A3,">15") returns 2.\\
+137 & =SUMIF(B1:B3,"apple",A1:A3) returns 40.\\
+138 & =AVERAGEIF(A1:A3,">10") returns 25.\\
+139 & =SUMPRODUCT(A1:A3,A1:A3) returns 1400.\\
+140 & =SUMPRODUCT(A1:A3,A1:A2) returns \#VALUE!.\\
+141 & =INDEX(A1:B3,2,2) returns pear.\\
+142 & =INDEX(A1:B3,0,1) returns \#REF!.\\
+143 & =MATCH("PEAR",B1:B3,0) returns 2.\\
+144 & =MATCH(999,A1:A3,0) returns \#N/A.\\
+145 & =MATCH(10,A1:A3,1) returns \#N/A.\\
+146 & =VLOOKUP(20,A1:B3,2,FALSE) returns pear.\\
+147 & =VLOOKUP(20,A1:B3,3,FALSE) returns \#REF!.\\
+148 & =LEN("$\lambda$x") returns 2.\\
+149 & =LEFT("abcd",2) returns ab.\\
+150 & =RIGHT("abcd",2) returns cd.\\
+151 & =MID("abcd",2,2) returns bc.\\
+152 & =LEFT("abcd",-1) returns \#VALUE!.\\
+153 & =UPPER("apple") returns APPLE.\\
+154 & =LOWER("PEAR") returns pear.\\
+155 & =TRIM("  one   two  ") returns one two.\\
+156 & =CONCATENATE("Total ",A1) returns Total 10.\\
+157 & =SUBSTITUTE("one two one","one","1") returns 1 two 1.\\
+158 & =DATE(1900,1,1) returns 2.\\
+159 & =DATE(1900,2,29) returns \#NUM!.\\
+160 & =YEAR(DATE(2024,2,29)) returns 2024.\\
+161 & =MONTH(DATE(2024,2,29)) returns 2.\\
+162 & =DAY(DATE(2024,2,29)) returns 29.\\
+163 & =YEAR(DATE(9999,12,31)) returns 9999.\\
+164 & =DAY(60) returns 28.\\
+165 & =YEAR(1) returns \#NUM!.\\
+166 & =SUMIF(A1:A3,">99") returns 0.\\
+167 & =AVERAGEIF(A1:A3,">99") returns \#DIV/0!.\\
+168 & =NO\_SUCH\_FUNCTION(1) returns \#NAME?.\\
+169 & =SUM(revenue) returns 60.\\
+170 & =Revenue+1 returns \#VALUE!.\\
+171 & =Rate*2 returns 20.\\
+172 & Named ranges reject case-insensitive duplicates.\\
+173 & Named ranges reject built-in names.\\
+174 & Named-range dependencies invalidate cached sums.\\
+175 & =SUM(Revenue) returns 60.\\
+176 & Named ranges track inserted rows.\\
+177 & =SUM(Revenue) returns 60.\\
+178 & =DOUBLE(SUM(Revenue)) returns 120.\\
+179 & =DOUBLE(1,2) returns \#VALUE!.\\
+180 & =RECUR(1) returns \#LIMIT!.\\
+181 & =DOUBLE(9) returns 18.\\
+182 & Function packs reject unrelated objects.\\
+183 & Validation accepts in-range values.\\
+184 & Validation rejects out-of-range values.\\
+185 & Validation rejects bad pasted data atomically.\\
+186 & Validation permits blank cells.\\
+187 & Whole-number validation rejects fractions.\\
+188 & List validation accepts choices and rejects other text.\\
+189 & Conditional colors reflect evaluated numeric values.\\
+190 & Conditional formats appear in printable output.\\
+191 & Charts read a live source series.\\
+192 & Chart export escapes labels and creates SVG.\\
+193 & Charts update after source edits.\\
+194 & Native version 4 preserves all workbook objects exactly.\\
+195 & Removing an object is undoable.\\
+196 & ODS refuses to silently drop native workbook objects.\\
+197 & Pivot tables group repeated labels and sum values.\\
+198 & Pivot creation is one undo transaction.\\
+199 & Pivot refresh reads changed source values.\\
+200 & Pivot averages retain exact numeric results.\\
+201 & Pivot definitions survive native reopen and refresh.\\
+202 & A sparse working sheet stores only populated cells.\\
+203 & Clearing a sparse cell releases its entry.\\
+204 & The display cache stores no blank-cell results.\\
+205 & =SUM(Revenue) returns 60.\\
+206 & Cut moves complete named ranges with their cells.\\
+207 & Cut rejects partial named-range moves.\\
+208 & Pivot sources follow sheet renames.\\
+209 & Pivot sources follow inserted source columns.\\
+210 & Deleting a pivot key column is rejected explicitly.\\
+211 & Custom functions recalculate after named inputs change.\\
+212 & CSV replacement obeys validation rules.\\
+213 & Date formatting preserves serial values and displays ISO dates.\\
+214 & Date formatting survives native reopen.\\
+215 & Thirty-two large sparse sheets retain only thirty-two populated entries.\\
+216 & Line charts render a marker for a single data point.\\
+217 & Named-range menu saves the selected rectangle.\\
+218 & Custom-function menu defines a callable function.\\
+219 & Rejected cell validation preserves the workbook and draft.\\
+220 & Conditional-format menu paints matching cells.\\
+221 & Chart menu stores a source range and renders through canvas commands.\\
+222 & Undo removes a newly inserted chart.\\
+223 & Object removal uses one reversible workbook edit.\\
+224 & Function-pack menus round-trip declarative definitions.\\
+225 & PNG preflight accepts a small valid header.\\
+226 & PNG preflight rejects non-image input.\\
+227 & PNG preflight rejects excessive decoded dimensions.\\
+228 & Pivot menu creates and activates a summary sheet.\\
+229 & An unchanged pivot refresh does not add undo history.\\
+230 & Finder open requests wait until the interface is ready.\\
+231 & Queued Finder requests open a native workbook after startup.\\
+232 & Dropped paths preserve Unicode spaces and Tcl metacharacters.\\
+233 & Cancel keeps pending edits when another file is dropped.\\
+234 & Cancelled drops do not overwrite the original file.\\
+235 & Discard opens a file dropped onto a running app.\\
+236 & Invalid dropped workbooks leave the current workbook intact.\\
+237 & Missing dropped files leave the current workbook intact.\\
+238 & Multiple-file drops are rejected without silently replacing workbooks.\\
+239 & Unsupported file types receive a clear rejection.\\
+240 & Dropped CSV files retain their original path and saved baseline.\\
+241 & Dropped CSV formula-looking fields remain literal text.\\
+242 & Cancelling the save prompt cancels the document switch.\\
+243 & Dropped ODS files retain their path for ordinary Save.\\
+244 & Document events cannot reenter an in-progress open dialog.\\
+245 & Deferred document events resume after the current operation.\\
+246 & Save-before-open persists edits before installing the dropped workbook.\\
+247 & Native v2 checked save preserves Unicode and formulas.\\
+248 & Native v3 checked save preserves styles dimensions and active tab.\\
+249 & Native v4 checked save preserves workbook objects.\\
+250 & Checked native encoding rejects an invalid active sheet.\\
+251 & Checked native encoding rejects an empty workbook.\\
+252 & Checked native encoding rejects data that the serializer would discard.\\
+253 & Native byte decoder rejects malformed UTF-8.\\
+254 & Actual native file write and open recover every persisted field.\\
+255 & Failed round-trip verification leaves an existing file untouched.\\
+256 & Failed round-trip verification cannot create a new file.\\
+257 & CSV is a concrete counterexample to universal workbook recovery.\\
+258 & Checked native round trip accepts the existing Phase2-workbook gallery.\\
+259 & Checked native round trip accepts the existing Features-gallery gallery.\\
+260 & Checked native round trip accepts the existing Pivot-gallery gallery.\\
+261 & Checked native round trip accepts the existing Math-gallery gallery.\\
+262 & Copying one formula fills every selected cell with adjusted mixed references.\\
+263 & Repeated paste carries formatting across the entire destination.\\
+264 & Range paste preserves the destination selection.\\
+265 & Range paste creates exactly one undo step.\\
+266 & Undo restores all values and formatting before range paste.\\
+267 & Redo restores the complete repeated paste.\\
+268 & A two-by-two clipboard tiles a four-by-four selection across sheets.\\
+269 & Tiled paste clears old destination styles where the source is unformatted.\\
+270 & Mismatched selection dimensions reject paste without changing book or history.\\
+271 & Oversized paste at the sheet edge is rejected atomically.\\
+272 & Leftward repeated paste adjusts references once without spurious boundary errors.\\
+273 & External paste writes all six destination cells.\\
+274 & Cut moves the original block once even into a larger selection.\\
+275 & Command-Return fills the selected range from the edited cell with relative adjustment.\\
+276 & Data-edge navigation stops at the end of a contiguous block.\\
+277 & Data-edge navigation crosses gaps to the next occupied cell.\\
+278 & Data-edge navigation stops at sheet boundaries.\\
+279 & Select row includes all columns of every selected row.\\
+280 & Select column includes all rows of every selected column.\\
+281 & Select all covers the whole current sheet.\\
+282 & Page navigation uses the visible page size.\\
+283 & New-sheet shortcut adds and activates a uniquely named sheet.\\
+284 & Sheet shortcuts switch without wrapping past workbook boundaries.\\
+285 & Cancelling Close keeps the workbook and its pending edit.\\
+286 & Confirmed Close clears the document and withdraws its window.\\
+287 & New reopens a window after Close.\\
+288 & Open Close Save and Redo shortcuts are installed on the grid.\\
+289 & Copy from the nonediting cell overlay retains the cell formula and its origin.\\
+290 & Paste while editing is routed to the text widget.\\
+291 & Formula-bar Copy retains normal text-selection semantics.\\
+292 & Control-U edits while Command-U underlines on Mac.\\
+293 & Executing the actual Command-O binding opens the chosen document.\\
+294 & Executing Command-S while editing saves to the opened file.\\
+295 & Executing the actual Command-W binding closes the document.\\
+296 & Screenshot reconstruction retains all cell addresses and formula sources through XLSX Save and Open.\\
+297 & Screenshot reconstruction retains the sum and every chained mathematical result.\\
+298 & Screenshot reconstruction retains bold total and column dimensions.\\
+299 & Reloading XLSX updates the grid with all original table values.\\
+300 & A second XLSX Save and Open does not alter the reconstructed table.\\
+301 & CSV detects semicolons outside quoted comma-containing fields.\\
+302 & CSV detects commas outside quoted semicolon-containing fields.\\
+303 & CSV removes a UTF-8 BOM and honors Excel separator directives.\\
+304 & Ambiguous one-column CSV defaults to comma.\\
+305 & Only existing foreign XLSX and Numbers files need the provenance warning.\\
+306 & Excel relationships cannot traverse outside their package.\\
+307 & Opening CSV remembers its delimiter and original filename.\\
+308 & Ordinary Save overwrites semicolon CSV without opening Save As.\\
+309 & CSV Save refuses externally changed files.\\
+310 & Font and character formatting apply across the selected rectangle.\\
+311 & Native JSON retains all new style fields.\\
+312 & Native files with missing optional style fields still decode.\\
+313 & XLSX retains multiple sheets and formula source.\\
+314 & XLSX formulas recalculate after a round trip.\\
+315 & XLSX preserves literal formula-looking text and Unicode.\\
+316 & XLSX preserves fonts emphasis and RGB colors.\\
+317 & XLSX retains column width and alignment.\\
+318 & New XLSX files carry LeanCalc provenance.\\
+319 & Declining the foreign-file warning preserves the original XLSX.\\
+320 & Foreign-file warning recommends a new filename and defaults to No.\\
+321 & Confirmed foreign XLSX Save overwrites its original path.\\
+322 & Overwriting a foreign XLSX does not relabel its origin.\\
+323 & The final post-conversion conflict check prevents replacement.\\
+324 & TSV exports tab-separated displayed values.\\
+325 & ODS round trips the expanded character styles.\\
+326 & Direct PDF export produces a PDF document.\\
+327 & Formatting commands toggle the whole selected range uniformly.\\
+328 & Italic and underline commands preserve bold and cell contents.\\
+329 & Undo restores the preceding formatting in one step.\\
+330 & Redo restores the cell formatting.\\
+331 & Invalid formatting leaves the workbook untouched.\\
+332 & Out-of-range font sizes cannot enter the workbook.\\
+333 & Clear formatting retains cell contents.\\
+334 & Independent XML inspection validates XLSX formulas fonts widths and cell alignment.\\
+335 & External rich shared strings preserve Unicode and formula-looking text.\\
+336 & Shared formulas resolve even when the dependent precedes the anchor.\\
+337 & Shared formula relocation preserves absolute references.\\
+338 & Excel formula import never rewrites quoted string contents.\\
+339 & Out-of-bounds data are rejected by the native XLSX reader.\\
+340 & Duplicate cell addresses are rejected by the native XLSX reader.\\
+341 & Missing shared formula anchors are rejected by the native XLSX reader.\\
+342 & Missing shared strings are rejected by the native XLSX reader.\\
+343 & External workbook parts are rejected by the native XLSX reader.\\
+344 & Package traversal are rejected by the native XLSX reader.\\
+345 & DTD/entity declarations are rejected by the native XLSX reader.\\
+346 & Excel early-1900 date serials map to the native calendar.\\
+347 & Excel 1904 date serials map to the native calendar.\\
+348 & Fictitious Excel leap-day cells receive an explicit diagnostic.\\
+349 & Independent XML confirms reconstructed XLSX addresses formulas cached math and bold total.\\
+% END ADVANCED CATALOGUE
+\bottomrule\end{longtable}
+
+\clearpage
+\section{Formal verification}
+\label{sec:verification}
+\textbf{Checked proofs and remaining work, 27 November 2026.} LeanCalc now has
+\textbf{78 public, kernel-checked theorems}, including supporting contracts and
+composition lemmas, about its actual Lean definitions. These are universal
+statements with explicit hypotheses, not 78 additional test cases or a
+whole-application certificate. All 78 proofs have been rechecked after separating the implementation,
+specifications and proofs into distinct libraries. The original assumptions and
+conclusions are preserved; save proofs refer directly to the production continuations.
+
+\subsection{What the proofs mean in everyday terms}
+These are some of the most useful guarantees proved about LeanCalc's underlying code:
+\begin{itemize}
+\item A native save produces bytes that recover all stored workbook data and the active sheet; an encoding mismatch is rejected before writing.
+\item Undo followed by Redo restores the workbook and active sheet, whenever an undo step is available.
+\item Calculations built from numbers and $+$, $-$, $\times$, and $\div$ give exact answers, provided no divisor is zero and the calculation fits the evaluation limits.
+\item An IF calculation does not evaluate the branch it does not choose.
+\item Cancelling a save stops that save. Detecting changed file contents stops the overwrite.
+\end{itemize}
+
+The other proofs cover cell boundaries, specific mathematical functions,
+error handling, and limited guarantees that calculations and native decoding
+perform no input/output in Lean's model. The detailed sections explain the
+conditions and remaining work. The native-file guarantee requires reading back
+the bytes that were written; it does not cover lossy exports, disk failure or
+external edits. Never crashing and keeping all data on the computer are still
+not whole-app guarantees. The arithmetic proof starts after formula text has
+been parsed.
+
+\subsection{(a) Things already formally verified}
+\label{sec:checked-proofs}
+All maintained source files are under \path{SRC/}. Lean has three separate
+libraries: \path{SRC/LEAN/CODE/} contains the implementation,
+\path{SRC/LEAN/SPEC/} contains 78 named propositions and the definitions
+needed to state them, and \path{SRC/LEAN/PROOF/} contains their proofs and
+proof-only helpers. Each specification has a brief English explanation.
+The groups are ordered as mathematical correctness, native-file round trips,
+file-write safeguards, calculation privacy, stability, and editing integrity.
+\path{SRC/LEAN/README.txt} is the reading guide.
+
+The app compiles only CODE. CODE cannot import SPEC or PROOF, and SPEC cannot
+import PROOF; the build checker enforces these dependencies. Each public proof's
+type names its corresponding specification directly, and the checker verifies
+one-to-one coverage. The checker recompiles its complete application import
+chain in a fresh directory before checking the proofs; it does not reuse the
+app's existing compiled Lean modules. The following results now hold in Lean's
+logical model:
+\begin{itemize}
+\item \textbf{Checked native-file round trips.} The production serializer
+\code{NativePersistence.encodeChecked} encodes the workbook, decodes the actual
+UTF-8 bytes, and compares every persisted field before returning any bytes for
+writing. \code{native_accepted_roundtrip} proves that every accepted output
+recovers the same sheet names, dimensions, sparse cell entries (including raw
+formulas), cell styles, column settings, workbook objects and active tab.
+\code{native_public_read_roundtrip} connects this to \code{FileFormats.read}.
+\code{native_bytes_use_checked_serializer} connects the actual native byte
+producer to this guard; \code{native_encoding_failure_no_write} proves
+rejection cannot reach the final disk check or write in \code{encodeThenSave}.
+UTF-8 round trips and invalid-byte rejection are also checked. These results
+assume neither JSON correctness nor successful serialization of every input.
+The guarantee is that accepted output is lossless; failed verification refuses
+the save. Filesystem behavior, concurrent edits, undo history, clipboard state,
+and pending uncommitted drafts are outside the persisted-data statement.
+
+\item \textbf{Sparse storage and navigation bounds.} Blank sheets read as empty;
+writes preserve sheet size; an in-bounds write is read back correctly; every
+other cell is unchanged; an out-of-bounds write changes nothing. Extraction size
+is bounded by the source size and requested length, and reversed intervals have
+size zero. Dense conversion preserves size. Navigation stays inside a nonempty
+sheet when the starting cell is valid and the size consists of complete 26-column
+rows. The cell-validation predicate is equivalent to the stated length/NUL rule.
+Examples: \code{read_write}, \code{read_other}, \code{navigation_bounded}.
+
+\item \textbf{Controlled evaluator failures and reference bounds.} Exhausted
+depth or expression work budget returns \texttt{\#LIMIT!}; a tick consumes exactly
+one budget unit. Invalid sheet/cell indices return \texttt{\#REF!}; a detected cycle
+returns \texttt{\#CYCLE!}, given valid indices. A successful reference resolution
+always produces an existing sheet and a cell inside that sheet's storage.
+Examples: \code{expr_budget_zero}, \code{eval_cycle},
+\code{resolved_indices_bounded}. These are local safety contracts, not a proof
+of termination or crash freedom for every application path.
+
+\item \textbf{Arbitrarily nested exact arithmetic.} \code{exact_evaluation}
+connects an independent inductive rational specification, \code{Exact}, to the
+actual \code{Phase2.evalExpr}. It covers literal rational values, unary negation,
+addition, subtraction, multiplication, and division by nonzero values, with
+arbitrary nesting. With sufficient depth and work budget, evaluation returns
+exactly the specified rational result and consumes exactly the specified work.
+The specification's depth is one plus the maximum child depth; its work is one
+plus the sum of child costs. The proof is by structural induction, not a finite
+sample of expressions. It starts from the parsed expression tree; formula
+text parsing and cell-reference evaluation are not covered by this theorem.
+
+\item \textbf{Errors and conditional evaluation.} \code{division_by_zero}
+proves the production evaluator reports \texttt{\#DIV/0!} after successful operand
+evaluation with a zero denominator. \code{if_zero_lazy} and
+\code{if_nonzero_lazy} prove that only the selected branch is evaluated after
+the condition; the other branch may be any expression. \code{iferror_success}
+returns the first successful value. \code{iferror_failure} evaluates the fallback
+using the original post-tick budget, matching the state monad's rollback behavior.
+Consequently the existing budget must not be described as a global count of all
+work performed across failed \code{IFERROR} alternatives.
+
+\item \textbf{Exact built-in numeric kernels.} Checked contracts cover
+\code{ABS}, \code{SIGN}, \code{NOT}, \code{INT}, \code{MOD}, and \code{QUOTIENT}.
+Absolute value agrees with the library's mathematical rational absolute value,
+is nonnegative, and is unchanged by negation. For any finite input list,
+\code{SAVERAGE}, \code{PRODUCT}, and \code{SUMSQ} agree with independent recursive
+sum/product specifications, including their documented empty-input policies.
+Population variance \code{VAR.P} and sample variance \code{VAR.S} agree with the
+exact mean-squared-deviation formulas; \code{VAR} agrees with \code{VAR.S}.
+These prove the numeric kernels on supplied rational arguments, not the full
+pipeline that collects arguments from arbitrary worksheet ranges.
+
+\item \textbf{Numeric argument rejection.} Proofs cover zero divisors in
+\code{MOD}/\code{QUOTIENT}, incorrect arity for \code{ABS}/\code{MOD}, the
+\code{ROUND} digit limit, invalid factorial/logarithm domains, zero to a negative
+power, and insufficient sample-variance inputs. These are error-policy proofs;
+they do not establish floating-point accuracy or the full rounding algorithm.
+
+\item \textbf{Undo/redo and history.} Empty history is a no-op. Undo followed by
+redo, or redo followed by undo, restores the recorded workbook/active-sheet
+snapshot when the relevant history is nonempty. A changed workbook clears redo
+and keeps at most 100 undo snapshots. These results do not assert equality of
+all history lists, UI state, or external effects after undo/redo.
+
+\item \textbf{Limited information-flow and effect guarantees.}
+\code{exact_workbook_noninterference} proves that an expression in the exact
+arithmetic fragment returns the same value and remaining budget for any two
+workbooks, active-sheet contexts, and visited-cell lists, under its budget
+hypotheses. It cannot observe unrelated workbook data. \code{exact_io_no_effects}
+proves that passing that successful evaluation to the app's actual \code{unwrap}
+adapter equals \code{pure} of its result: that composition performs no I/O in
+Lean's model. Neither theorem covers rendering, logging, clipboard, exports,
+native behavior, or OS synchronization. The new \code{calculation_adapter_is_effect_free} theorem covers the adapter around any cell calculation, including returned errors; native success/error decoding likewise reduces to returning a value or an IO error. These are statements about the Lean IO expressions, not the hidden implementation of foreign calls.
+
+\item \textbf{Production save and cancellation policy.}
+\code{save_file_decomposition} and \code{discard_prompt_decomposition} connect
+named continuations definitionally to the actual \code{saveFile}/\code{mayDiscard}
+handlers. Cancelling a save dialog equals \code{pure false} after the dialog;
+cancelling the save/discard prompt likewise performs no further I/O. Choosing
+Discard does not invoke Save. A detected mismatch between expected and observed
+file bytes equals throwing the conflict error before any write:
+\code{detected_conflict_no_write}. Earlier draft commits and dialogs still occur;
+no claim is made about changes by other processes after the final read, atomic
+write durability, or every possible failing I/O path.
+\end{itemize}
+
+\textbf{Reproducible evidence.} Run \code{python3 SRC/check_proofs.py}.
+\path{SRC/verification.json} records all 78 public theorem names, each
+one's axiom dependencies, the pinned toolchain, and SHA-256 hashes of the checked
+implementation/specification/proof sources and checker. \path{SRC/verification.log} records
+the fresh compilation and audit. The checker accepts only \code{propext},
+\code{Classical.choice}, and \code{Quot.sound}; it rejects missing audit entries,
+\code{sorryAx}, and any other axiom. No \code{sorry}, \code{admit},
+\code{native_decide}, or unproved application axiom is used. The documentation
+build reruns this checker, as well as the 593 automated tests.
+Tests remain complementary evidence, not substitutes for these proofs.
+
+\textbf{Inherited foundations.} Lean's \code{Rat} representation includes proofs
+of a nonzero denominator and coprime numerator/denominator. Library theorems such
+as \code{Rat.den_pos}, \code{Rat.add_comm}, \code{Rat.add_assoc}, and
+\code{Rat.add_sub_cancel} supply the underlying exact-arithmetic facts. These
+library guarantees and all new results still rely on the Lean kernel's logical
+foundations; executing the app additionally relies on its compiler, runtime,
+foreign libraries, operating system, and hardware.
+
+\subsection{The three requested guarantees: results and limits}
+\textbf{Saving and loading recovers the original: proved for accepted native
+serialization, with explicit filesystem assumptions.} Version 0.6.1 adds a
+runtime round-trip guard before native writes. Twelve new public theorems bring
+the audited total to 78; the original 66 remain checked. The central theorem is
+universal over the workbook, active tab and accepted output bytes. It compares
+typed persisted fields, not a hash, a sample of cells or a second copy of the
+encoder. A failure refuses the save before the writer is called. A separate
+composition theorem proves the same recovery when the bytes read from disk equal
+the accepted bytes. This does not prove that the OS stores or reads those bytes
+correctly, nor that every valid workbook is accepted. Undo history and other
+session state were never part of the native saved format.
+
+\textbf{The claim cannot cover every file format.} The new regression suite
+saves a workbook containing \code{=1+1} to CSV and reloads the literal value
+\code{2}; the formula is gone even though the displayed value is unchanged.
+CSV/TSV, PDF and declared Excel/Numbers/ODS conversions are intentionally not
+lossless representations of every native feature. That counterexample is a
+runtime test, not an additional universal Lean theorem. Fifteen new checks cover
+native versions 2--4, Unicode, formulas, styles, objects, active tabs, existing
+galleries, malformed bytes, and refusal without modifying or creating a file.
+
+\textbf{The app never crashes: not proved.} The existing proofs establish
+bounds, controlled evaluator errors and safe cancellation at particular Lean
+boundaries. Native GUI startup has already aborted in this restricted environment
+inside macOS application registration. No current theorem certifies Tcl/Tk,
+AppKit, the C bridges, the Lean runtime, memory allocation, the compiler or the
+operating system. A useful future target would specify supported environments,
+resource assumptions and a particular crash model, then verify each component
+within that boundary. Calling the current collection a whole-app crash-freedom
+proof would be incorrect.
+
+\textbf{Data never leaves except a network-drive save: not a valid unconditional
+claim for the current app.} Copy/Cut sends cell text to the system clipboard;
+\href{https://support.apple.com/en-gb/102430}{Apple documents that Universal Clipboard can automatically make copied content available on another device}.
+This need not involve any file save. Numbers conversion also delegates workbook
+data to another application, whose effects are outside the proofs. The new
+local effect theorems cover calculation adapters and native byte decoding only.
+An enforceable whole-app policy would require an explicit design for clipboard
+sharing, subprocesses, temporary files, diagnostics, cloud-backed storage and
+trusted OS behavior. This turn does not disable the clipboard or Numbers or
+change the user's system settings.
+
+\Needspace{9\baselineskip}
+\subsection{Successful examples from LeanEdit}
+The sibling project's \path{editor_lean/LeanEditProofs.lean} and
+\path{editor_lean/verification.json} record \textbf{33 public universal theorems}.
+The recorded hashes of \path{LeanEdit.lean} and \path{LeanEditProofs.lean}
+match the current files. This review inspected that evidence; it did not rerun
+LeanEdit's proof build. Its checker audits theorem axioms against the three
+standard principles listed above. The proofs import the actual editor module,
+which is a useful pattern for LeanCalc.
+\begin{itemize}
+\item \textbf{Byte preservation and encoding.} \code{unchanged_bytes} proves
+that unchanged text preserves the original bytes under its stated document
+assumptions. \code{changed_bom_encoding}, \code{changed_bom_prefix}, and
+\code{changed_bom_size} establish precise encoding and byte-order-mark facts.
+For LeanCalc, a semantic workbook round trip is a better initial target than
+identical JSON bytes, since serialization can normalize the file.
+\item \textbf{Save policy.} Examples include \code{conflict_iff},
+\code{save_as_existing_conflicts}, \code{deleted_file_conflicts},
+\code{explicit_overwrite_allowed}, and \code{rejected_save_is_error}.
+\code{saveDocument_decomposition} connects the actual save action with the
+post-read decision logic. These prove policy relative to observed file bytes;
+they do not prove power-loss durability or eliminate changes by another process
+between a check and a write.
+\item \textbf{UTF-8 behavior.} \code{utf8_roundtrip} and
+\code{invalid_utf8_rejected} prove properties of the relevant encoding/decoding
+primitive. They are not a blanket proof of the editor's entire import pipeline,
+including BOM removal and newline normalization.
+\item \textbf{Bounds.} \code{slice_length}, \code{slice_bounded},
+\code{slice_no_growth}, and \code{slice_reversed_empty} prove exact length and
+boundary properties. For example, slice length is the smaller of the requested
+length and the available suffix length. These examples informed the new
+LeanCalc storage and bounds proofs.
+\end{itemize}
+These are \emph{LeanEdit} results, not verified LeanCalc features. Its separate
+evaluated examples are also distinct from universal theorems.
+
+\Needspace{10\baselineskip}
+\subsection{(b) Candidate properties: the three broad goals}
+Subsection~\ref{sec:checked-proofs} records the checked subset. The three broad
+goals below remain incomplete; each status paragraph separates proved components
+from the remaining claim. Further proofs may expose bugs or require narrower assumptions.
+
+\subsubsection{The app will never crash}
+\textbf{Checked so far:} storage/navigation/reference bounds, selected controlled
+evaluator errors, snapshot/history properties, and successful termination with
+exact work accounting for the specified arithmetic fragment. Whole-app crash
+freedom and preservation of every workbook invariant remain unproved.
+
+A useful first contract is: for a valid workbook, inputs within documented
+limits, sufficient resources, and foreign calls satisfying specified contracts,
+every supported command returns a valid next state or a controlled error,
+without an unchecked bounds failure or loss of the previous document.
+\begin{itemize}
+\item Prove workbook invariants before and after each edit, and bounds for cell,
+sheet, range, style, and object accesses. Cover empty selections, invalid
+references, malformed input, and failed validation explicitly.
+\item Prove termination and resource bounds for parsing, formula evaluation,
+reference traversal, and import on the declared input domain. The production
+evaluator already uses depth/work limits, but these alone do not bound all
+parsing, arbitrary-precision arithmetic, memory allocation, or native calls.
+\code{OpenDocument.lean} also contains a \code{partial} traversal, so a blanket
+termination claim is not established by the present Lean definitions.
+\item Model failures in file operations and UI calls, and prove that error paths
+preserve document state and restore interaction state. Catching an exception is
+not enough if displaying the error can itself fail.
+\end{itemize}
+An unconditional guarantee for the entire macOS process is substantially
+stronger. The C bridge, Tcl/Tk, XML/ZIP and image libraries, Lean runtime,
+compiler, operating system, and hardware lie beyond a proof of the pure Lean
+model. Memory exhaustion, native faults, and forced process termination must be
+excluded by explicit assumptions or addressed by additional verification and
+system design. A state-invariant theorem should not be advertised as a proof
+that the entire app can never crash.
+
+\Needspace{10\baselineskip}
+\subsubsection{No information leaves the computer except a deliberate save}
+\textbf{Checked so far:} workbook independence for closed exact arithmetic, effect-free calculation adapters and native byte decoding; effect-free post-dialog cancellation;
+and no write after a detected conflict. The full local-only information-flow
+policy is not proved or enforced by these results.
+
+A precise target is an information-flow property over the app's observable I/O:
+workbook contents and derived information, including relevant metadata, cannot
+reach an external destination except the specific output authorized by a user
+Save/Export action to that destination. Internal calculations must not grant
+additional authority. The model must define external destinations and record
+which user action authorizes which bytes and path.
+\begin{itemize}
+\item Audit and model \emph{all} effects: file reads/writes, temporary files,
+logs and diagnostics, system clipboard, printing, UI scripts, subprocesses, and
+foreign calls. Prove that cell contents cannot become Tcl code, shell commands,
+unrequested file destinations, or network requests. Searching for socket calls
+is not an information-flow proof.
+\item The current app uses the system clipboard. With Universal Clipboard,
+Apple devices can automatically share copied content; this is not the stated
+exception of deliberately saving a file to a remote volume.
+See \href{https://support.apple.com/en-gb/102430}{Apple's Universal Clipboard documentation}.
+A strong local-only contract would need an explicit assumption that such sharing
+is disabled, or future implementation changes that enforce a suitable policy.
+\item ODS export writes intermediate workbook files in a temporary directory
+and invokes \code{/usr/bin/zip}. The bridge can write Finder startup diagnostics
+beside the app automatically. Their locations and contents must be included in
+the policy; these are not all explicit user Save actions. A path that looks local
+can resolve through a symlink, mounted volume, or synchronization service.
+Apple documents automatic iCloud storage of configured Desktop/Documents
+folders in its \href{https://support.apple.com/en-asia/109344}{iCloud Drive guidance}.
+\item The XML parser uses \code{XML_PARSE_NONET} and rejects DTD/entity input;
+these are useful implementation guards, not a proof of whole-app privacy.
+The Tcl interpreter is not a restricted Safe Interpreter. Its capabilities and
+all data-to-script boundaries belong in the verification scope.
+\end{itemize}
+A feasible staged result would first prove an explicit I/O policy for the Lean
+command layer, then connect each foreign primitive to that policy. The full
+local-only claim additionally depends on trusted native components and an OS
+configuration that keeps clipboard, logs, temporary storage, printing, and
+background synchronization local. A mathematical proof about app requests alone
+cannot prevent a separate OS service from uploading local data. The current app
+is \emph{not certified} to satisfy the stronger literal goal; enforcing it could
+require later design changes, none made in this review.
+
+\Needspace{10\baselineskip}
+\subsubsection{All spreadsheet math is correct}
+\textbf{Checked so far:} nested rational arithmetic on expression trees, lazy
+conditionals, selected exact numeric/aggregate kernels, and specified error
+policies. Formula text parsing, range argument collection, general reference
+evaluation, dates, full rounding, incremental caches, and approximate-function
+error bounds remain open.
+
+Define correctness against an independent mathematical specification of the
+supported formula language and each built-in function. Excel/Sheets compatibility
+is a separate specification: matching selected examples is not proof of either
+mathematical correctness or complete compatibility.
+\begin{itemize}
+\item \textbf{Exact core.} Prove decimal/rational parsing, operator precedence,
+signs, exact arithmetic, comparisons, references, ranges, aggregate functions,
+and error propagation. State behavior for blanks, text, invalid references,
+cycles, division by zero, and exhausted evaluation budgets. Extend the checked
+arithmetic and lazy-conditional results through the production parser, reference
+resolver, and complete evaluation pipeline in \code{Phase2.lean}.
+\item \textbf{Dates and rounding.} Specify the actual calendar, epoch,
+representable date range, and rounding rule, then prove conversion inverses,
+leap-year behavior, and rounding at ties and for negative values. Any intentional
+difference from Excel's date conventions must remain explicit.
+\item \textbf{Approximate functions.} Trigonometric, logarithmic, root, and some
+power operations use native binary64 calculations and convert their output back
+to rational text. Exact equality to real-valued sine or logarithm is not the
+appropriate claim. Specify input domains, exceptional cases, and proved absolute,
+relative, or ULP error bounds, including argument conversion and output formatting.
+The current 15-significant-digit formatting is \emph{not} a proved accuracy bound.
+Native math-library behavior is an assumption unless separately verified.
+\item \textbf{Recalculation and display.} Prove cached results equal a fresh
+production evaluation after every supported edit. Separately prove that displayed
+and exported numbers implement the specified rounding and formatting. A proof
+that cache and evaluator agree does not prove that the evaluator itself is right.
+\end{itemize}
+The scope should name the supported 81 function names and their domains rather
+than promise correctness for every Excel or Google Sheets formula. Build on the
+checked rational fragment and extend the verified subset function by function.
+
+\Needspace{10\baselineskip}
+\subsection{Additional concrete candidates and suggested order}
+The checked foundations in subsection~\ref{sec:checked-proofs} support the
+remaining work below. This order reflects useful dependencies and likely proof
+effort, not a commitment that every remaining claim holds without changes.
+\begin{enumerate}[label=\textbf{\arabic*.}]
+\item \textbf{Complete sparse-storage invariants.} Read/write, unchanged-cell,
+size, and extraction bounds are proved. Still prove preservation of the full
+well-formed map invariant (all keys in bounds, no stored empty values), and
+observational equivalence of sparse storage with dense-array conversion.
+
+\item \textbf{Validation and edit invariants (first).} Define a valid workbook
+independently of \code{Phase2.validateBook}, prove validation implies that
+predicate, and prove each accepted edit preserves it. Include sheet count/names,
+dimensions, active-sheet bounds, styles, object ranges, and validation rules.
+Rejected edits should leave workbook contents unchanged.
+
+\item \textbf{Complete undo/redo contracts.} Snapshot restoration, empty-history
+behavior, changed-edit redo clearing, and the changed-edit history cap are proved.
+Extend this to preservation of model validity and complete history behavior across
+all command sequences. Keep external effects separate from undoable state.
+
+\item \textbf{Native save/load round trips (early).} For a valid canonical
+workbook and active sheet, decoding its native encoding recovers the specified
+workbook meaning, including formulas, literal text, styles, objects, and names.
+State migration semantics separately for older file versions. Do not require
+identical original JSON bytes. Target \code{Phase2.encodeBook}/\code{decodeBook}.
+
+\item \textbf{Delimited text (early).} For a declared rectangular table of
+supported text fields, delimiter, and newline convention, parsing the encoded
+table recovers every field, including quotes, commas, Unicode, and embedded
+newlines. Prove LeanCalc import preserves formula-looking fields as literal text.
+This does not guarantee how another spreadsheet will interpret the same CSV.
+Target \code{parseDelimited}/\code{encodeDelimited} and the import adapter.
+
+\item \textbf{Complete save and document-replacement contracts.} Production
+handler decompositions, effect-free post-dialog cancellation, and rejection
+before writing on observed-byte conflicts are proved. Still prove failed saves
+do not mark data saved, invalid opens never replace the active workbook, and
+all I/O failure paths preserve the intended state. The native writer needs an
+OS/C contract; the read/rename race and power-loss durability remain separate.
+
+\item \textbf{Reference transformations (medium).} Specify relative/absolute
+and cross-sheet reference semantics, then prove copy/fill, row/column insertion
+and deletion, and sheet renaming preserve the intended referents or produce the
+specified invalid-reference result. Include quoted sheet names, range endpoints,
+boundary clipping, and structural edits through formulas. Target the production
+parser and \code{shiftFormula}/rewrite operations.
+
+\item \textbf{Incremental calculation (medium to substantial).} For every
+accepted workbook transition, \code{Incremental} caches agree with fresh
+\code{Phase2.cellDisplay} evaluation. Prove dependency collection is complete for
+cross-sheet references, named ranges, custom functions, and affected edits.
+Current traversal limits, including named-range traversal fuel, must be part of
+the assumptions or shown sufficient; do not assume an incomplete graph is sound.
+
+\item \textbf{ODS subset and rejection (substantial).} State a normalized
+round-trip relation for the supported ODS subset. Prove unsupported features are
+rejected rather than silently discarded, and make numeric conversion/precision
+loss explicit. XML/ZIP parsing, native resource limits, and external archive
+creation require separate contracts. Do not claim full ODS fidelity from a
+proof about the Lean mapping alone.
+
+\item \textbf{Objects, validation, and presentation (later).} Prove pivot totals
+against a grouping specification, sorting preserves rows and its declared order,
+and rejected validation changes are atomic. Prove chart data corresponds to the
+selected cells. Establish escaping and data-as-data properties for generated
+HTML/XML and Tcl argument construction so workbook text cannot inject commands.
+GUI rendering correctness still depends on the native toolkit.
+\end{enumerate}
+
+\Needspace{10\baselineskip}
+\subsection{What counts as a completed proof}
+The implemented checker imports freshly compiled production definitions, checks
+all public theorems with the pinned Lean toolchain, audits their axioms, and
+records source hashes and a reproducible log. The first 78 public theorems meet
+these checks. Any additional result must state its input invariants, bounds,
+foreign contracts, and exclusions, and connect its specification to the code the
+app actually runs. Keep unproved native/OS contracts visibly separate.
+
+Retain regression tests, fuzzing, and desktop acceptance alongside proofs.
+Move a remaining candidate into subsection (a) only after its own proof and
+production-code connection check successfully. Compilation and execution still
+rely on the compiler, runtime, native libraries, operating system, and hardware.
+\clearpage
+\section{Staged road map}
+This road map lists only outstanding acceptance checks and deferred work.
+The user guide describes the implemented scope and its limits; Section 2 records
+the automated coverage. Desktop checks require a logged-in macOS session, and
+interoperability checks require a working Apache OpenOffice Calc installation.
+
+\subsection*{Phase 1: desktop acceptance}
+Validate interactive startup, editing, recalculation, clipboard, undo/redo,
+save/reopen, conflict reporting, and cancellation of unsaved-change prompts.
+Record the desktop results; native unit tests alone do not close this gate.
+
+\subsection*{Phase 2: workbook interaction acceptance}
+Check real worksheet tabs, dialogs, rectangular selection, formula range picking,
+copy/paste/fill, and structural edits across sheets. Confirm that focus,
+selection feedback, and cancellation behave correctly in the desktop app.
+
+\subsection*{Phase 3: rendering and print acceptance}
+Measure real Tk keyboard-to-paint latency using the GUI render benchmark.
+Inspect scrolling, fonts, column widths, numeric/date display, and print output
+on the desktop, including the print dialog and page appearance.
+
+\subsection*{Phase 4: live OpenDocument comparison}
+Open the interoperability fixtures in Apache OpenOffice Calc and compare values,
+formulas, styles, and column widths. Save separate ODS copies, reimport them, and
+record exact round trips, intentional conversions, and unsupported content.
+Use any discrepancies to extend the declared subset and its regression fixtures.
+ODS mappings for native workbook objects and date formatting remain deferred;
+XLSX automated round trips pass. Live Excel/Numbers round trips and legacy XLS conversion still need desktop acceptance, as do the unified dialogs and foreign-file overwrite warning.
+
+\subsection*{Phase 5: advanced-feature acceptance and macros}
+Exercise the feature and pivot galleries in the desktop app. Check chart/image
+windows, conditional colors, validation cancellation, object removal and undo,
+pivot refresh, and save/reopen. Record appearance and interaction results.
+Before implementing executable macros, define their execution and permission
+model; macro support remains deferred.
+
+\subsection*{Longer-term continuation}
+Plan presentation and drawing tools after the remaining spreadsheet acceptance
+work and agreement on scope. Reuse the Lean build, file handling, UI
+infrastructure, and testing approach where practical.
+
+\subsection*{Continuing acceptance requirements}
+Record desktop and Calc versions with the results before closing the outstanding
+gates. Keep documentation and regression coverage current as work proceeds.
+Section 3 records 78 checked public theorems and the remaining verification candidates.
+
+\clearpage
+\section{Features shared by Google Sheets and Excel that LeanCalc lacks}
+\label{sec:shared-gaps}
+\textbf{Comparison date: 25 November 2026.} This is a categorized gap list for
+LeanCalc 0.6.2, not a claim of complete feature parity between the other products.
+The comparison uses current Google Sheets and Excel for Microsoft 365, including
+Excel desktop features where noted. Some Excel features require a recent version;
+cloud collaboration and APIs depend on supported accounts, storage and plans.
+
+Each bullet identifies functionality available in \emph{both} products that is
+absent from LeanCalc, or a specific extension beyond LeanCalc's existing subset.
+A feature with pending desktop acceptance is not treated as wholly missing.
+LeanCalc already has 81 function names, multiple sheets, range picking, CSV,
+a limited ODS adapter, basic formatting, bar/line charts, PNG objects, pivots,
+validation and declarative custom functions. The comparison below accounts for
+those implementations.
+
+\textbf{Evidence.} LeanCalc's baseline was checked against its function registry,
+formula evaluator, presentation/object models and application commands, as well
+as Section 1. Linked Google and Microsoft documentation supports the shared
+capabilities. Function names below link to Google documentation; each group also
+links to Microsoft's reference. Examples are representative, not an exhaustive
+list of all missing functions. Identical names do not guarantee identical syntax
+or corner-case behavior.
+
+\Needspace{9\baselineskip}
+\subsection{Available functions}
+The following 169 function-name examples are absent from LeanCalc's built-in
+registry. An expression assembled by hand or a user-defined function is not
+counted as built-in support. Modern array functions refer to current Microsoft
+365, rather than all historical Excel releases.
+\begin{itemize}
+\item \textbf{Multiple criteria and nonnumeric counts.} Combine several conditions, or count nonempty and empty cells. Examples: \href{https://support.google.com/docs/answer/3256550}{\code{COUNTIFS}}, \href{https://support.google.com/docs/answer/3238496}{\code{SUMIFS}}, \href{https://support.google.com/docs/answer/3256534}{\code{AVERAGEIFS}}, \href{https://support.google.com/docs/answer/7014063}{\code{MINIFS}}, \href{https://support.google.com/docs/answer/7013817}{\code{MAXIFS}}, \href{https://support.google.com/docs/answer/3093991}{\code{COUNTA}}, \href{https://support.google.com/docs/answer/3093403}{\code{COUNTBLANK}}. \href{https://support.microsoft.com/en-us/excel/statistical-functions-reference}{Excel reference}.
+\item \textbf{More logic and value tests.} Branch across cases, distinguish errors, and inspect value types. Examples: \href{https://support.google.com/docs/answer/7014145}{\code{IFS}}, \href{https://support.google.com/docs/answer/7013690}{\code{SWITCH}}, \href{https://support.google.com/docs/answer/9116491}{\code{XOR}}, \href{https://support.google.com/docs/answer/9365944}{\code{IFNA}}, \href{https://support.google.com/docs/answer/3093349}{\code{ISERROR}}, \href{https://support.google.com/docs/answer/3093293}{\code{ISNA}}, \href{https://support.google.com/docs/answer/3093290}{\code{ISBLANK}}, \href{https://support.google.com/docs/answer/3093296}{\code{ISNUMBER}}, \href{https://support.google.com/docs/answer/3093297}{\code{ISTEXT}}, \href{https://support.google.com/docs/answer/3093351}{\code{ISLOGICAL}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-alphabetical}{Excel reference}.
+\item \textbf{More lookup and reference tools.} Search flexibly and construct or inspect references. Examples: \href{https://support.google.com/docs/answer/12405947}{\code{XLOOKUP}}, \href{https://support.google.com/docs/answer/12406049?hl=en}{\code{XMATCH}}, \href{https://support.google.com/docs/answer/3093375}{\code{HLOOKUP}}, \href{https://support.google.com/docs/answer/3256570}{\code{LOOKUP}}, \href{https://support.google.com/docs/answer/3093371}{\code{CHOOSE}}, \href{https://support.google.com/docs/answer/3093377}{\code{INDIRECT}}, \href{https://support.google.com/docs/answer/3093379}{\code{OFFSET}}, \href{https://support.google.com/docs/answer/3093308}{\code{ADDRESS}}, \href{https://support.google.com/docs/answer/3093316}{\code{ROW}}, \href{https://support.google.com/docs/answer/3093373}{\code{COLUMN}}, \href{https://support.google.com/docs/answer/3093382}{\code{ROWS}}, \href{https://support.google.com/docs/answer/3093374}{\code{COLUMNS}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-alphabetical}{Excel reference}.
+\item \textbf{Text conversion, joining and search.} Format values as text, join with delimiters, and locate or clean characters. Examples: \href{https://support.google.com/docs/answer/3094139}{\code{TEXT}}, \href{https://support.google.com/docs/answer/7013992}{\code{TEXTJOIN}}, \href{https://support.google.com/docs/answer/3098247}{\code{REPLACE}}, \href{https://support.google.com/docs/answer/3094126}{\code{FIND}}, \href{https://support.google.com/docs/answer/3094154}{\code{SEARCH}}, \href{https://support.google.com/docs/answer/3094073}{\code{EXACT}}, \href{https://support.google.com/docs/answer/3094133}{\code{PROPER}}, \href{https://support.google.com/docs/answer/3267340}{\code{CLEAN}}, \href{https://support.google.com/docs/answer/3094134}{\code{REPT}}, \href{https://support.google.com/docs/answer/3094220}{\code{VALUE}}, \href{https://support.google.com/docs/answer/3094120}{\code{CHAR}}, \href{https://support.google.com/docs/answer/3094122}{\code{CODE}}, \href{https://support.google.com/docs/answer/9369024}{\code{UNICHAR}}, \href{https://support.google.com/docs/answer/9149523}{\code{UNICODE}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-alphabetical}{Excel reference}.
+\item \textbf{Date and time calculations.} Work with current timestamps, time components, calendar offsets and elapsed periods. Examples: \href{https://support.google.com/docs/answer/3092984}{\code{TODAY}}, \href{https://support.google.com/docs/answer/3092981}{\code{NOW}}, \href{https://support.google.com/docs/answer/3093056}{\code{TIME}}, \href{https://support.google.com/docs/answer/3267350}{\code{TIMEVALUE}}, \href{https://support.google.com/docs/answer/3093045}{\code{HOUR}}, \href{https://support.google.com/docs/answer/3093048}{\code{MINUTE}}, \href{https://support.google.com/docs/answer/3093054}{\code{SECOND}}, \href{https://support.google.com/docs/answer/3093039}{\code{DATEVALUE}}, \href{https://support.google.com/docs/answer/9061296}{\code{DAYS}}, \href{https://support.google.com/docs/answer/6055612}{\code{DATEDIF}}, \href{https://support.google.com/docs/answer/3092985}{\code{WEEKDAY}}, \href{https://support.google.com/docs/answer/3294949}{\code{WEEKNUM}}, \href{https://support.google.com/docs/answer/7368793}{\code{ISOWEEKNUM}}, \href{https://support.google.com/docs/answer/3092974}{\code{EDATE}}, \href{https://support.google.com/docs/answer/3093044}{\code{EOMONTH}}, \href{https://support.google.com/docs/answer/3092989}{\code{YEARFRAC}}. \href{https://support.microsoft.com/en-us/excel/date-and-time-functions-reference}{Excel reference}.
+\item \textbf{Working-day calendars.} Count or advance business days while excluding holidays and configurable weekends. Examples: \href{https://support.google.com/docs/answer/3092979}{\code{NETWORKDAYS}}, \href{https://support.google.com/docs/answer/3295932}{\code{NETWORKDAYS.INTL}}, \href{https://support.google.com/docs/answer/3093059}{\code{WORKDAY}}, \href{https://support.google.com/docs/answer/3294972}{\code{WORKDAY.INTL}}. \href{https://support.microsoft.com/en-us/excel/date-and-time-functions-reference}{Excel reference}.
+\item \textbf{Loans and investments.} Calculate repayments, principal/interest portions, investment values and loan periods. Examples: \href{https://support.google.com/docs/answer/3093185}{\code{PMT}}, \href{https://support.google.com/docs/answer/3093175}{\code{IPMT}}, \href{https://support.google.com/docs/answer/3093187}{\code{PPMT}}, \href{https://support.google.com/docs/answer/3093243}{\code{PV}}, \href{https://support.google.com/docs/answer/3093224}{\code{FV}}, \href{https://support.google.com/docs/answer/3093257}{\code{RATE}}, \href{https://support.google.com/docs/answer/3093183}{\code{NPER}}. \href{https://support.microsoft.com/en-us/excel/financial-functions-reference}{Excel reference}.
+\item \textbf{Cash flows and depreciation.} Discount dated or periodic cash flows, estimate returns and depreciate assets. Examples: \href{https://support.google.com/docs/answer/3093184}{\code{NPV}}, \href{https://support.google.com/docs/answer/3093231}{\code{IRR}}, \href{https://support.google.com/docs/answer/3093180}{\code{MIRR}}, \href{https://support.google.com/docs/answer/3093268}{\code{XNPV}}, \href{https://support.google.com/docs/answer/3093266}{\code{XIRR}}, \href{https://support.google.com/docs/answer/3093245}{\code{SLN}}, \href{https://support.google.com/docs/answer/3093261}{\code{SYD}}, \href{https://support.google.com/docs/answer/3093162}{\code{DB}}, \href{https://support.google.com/docs/answer/3093163}{\code{DDB}}. \href{https://support.microsoft.com/en-us/excel/financial-functions-reference}{Excel reference}.
+\item \textbf{Ranks and distribution summaries.} Find order statistics, percentiles, modes and additional averages. Examples: \href{https://support.google.com/docs/answer/3094008}{\code{LARGE}}, \href{https://support.google.com/docs/answer/3094050}{\code{SMALL}}, \href{https://support.google.com/docs/answer/3267310}{\code{RANK.EQ}}, \href{https://support.google.com/docs/answer/3267309}{\code{RANK.AVG}}, \href{https://support.google.com/docs/answer/3094093}{\code{PERCENTILE.INC}}, \href{https://support.google.com/docs/answer/9368167}{\code{PERCENTILE.EXC}}, \href{https://support.google.com/docs/answer/3094041}{\code{QUARTILE.INC}}, \href{https://support.google.com/docs/answer/9368240}{\code{QUARTILE.EXC}}, \href{https://support.google.com/docs/answer/3094029}{\code{MODE.SNGL}}, \href{https://support.google.com/docs/answer/9368267}{\code{MODE.MULT}}, \href{https://support.google.com/docs/answer/3094286}{\code{FREQUENCY}}, \href{https://support.google.com/docs/answer/3094001}{\code{GEOMEAN}}, \href{https://support.google.com/docs/answer/3094003}{\code{HARMEAN}}. \href{https://support.microsoft.com/en-us/excel/statistical-functions-reference}{Excel reference}.
+\item \textbf{Probability and statistical tests.} Evaluate probability models, inverse distributions and hypothesis tests. Examples: \href{https://support.google.com/docs/answer/3094021}{\code{NORM.DIST}}, \href{https://support.google.com/docs/answer/3094022}{\code{NORM.INV}}, \href{https://support.google.com/docs/answer/3093987}{\code{BINOM.DIST}}, \href{https://support.google.com/docs/answer/3094097}{\code{POISSON.DIST}}, \href{https://support.google.com/docs/answer/9369014}{\code{T.DIST}}, \href{https://support.google.com/docs/answer/6055809}{\code{T.INV}}, \href{https://support.google.com/docs/answer/6055837}{\code{T.TEST}}, \href{https://support.google.com/docs/answer/7004263}{\code{CHISQ.TEST}}, \href{https://support.google.com/docs/answer/7004183}{\code{F.TEST}}, \href{https://support.google.com/docs/answer/3094067}{\code{Z.TEST}}. \href{https://support.microsoft.com/en-us/excel/statistical-functions-reference}{Excel reference}.
+\item \textbf{Regression and correlation.} Fit relationships, measure association and predict from fitted trends. Examples: \href{https://support.google.com/docs/answer/3093990}{\code{CORREL}}, \href{https://support.google.com/docs/answer/3093993}{\code{COVARIANCE.P}}, \href{https://support.google.com/docs/answer/9365675}{\code{COVARIANCE.S}}, \href{https://support.google.com/docs/answer/3094048}{\code{SLOPE}}, \href{https://support.google.com/docs/answer/3093632}{\code{INTERCEPT}}, \href{https://support.google.com/docs/answer/3094099}{\code{RSQ}}, \href{https://support.google.com/docs/answer/3094249}{\code{LINEST}}, \href{https://support.google.com/docs/answer/3094251}{\code{LOGEST}}, \href{https://support.google.com/docs/answer/3094263}{\code{TREND}}, \href{https://support.google.com/docs/answer/3094287}{\code{GROWTH}}. \href{https://support.microsoft.com/en-us/excel/statistical-functions-reference}{Excel reference}.
+\item \textbf{Additional numeric helpers.} Round to multiples, use further combinatorics and generate random samples. Examples: \href{https://support.google.com/docs/answer/3093426}{\code{MROUND}}, \href{https://support.google.com/docs/answer/9061444}{\code{FLOOR.MATH}}, \href{https://support.google.com/docs/answer/9061515}{\code{CEILING.MATH}}, \href{https://support.google.com/docs/answer/3093414}{\code{FACTDOUBLE}}, \href{https://support.google.com/docs/answer/9084101}{\code{COMBINA}}, \href{https://support.google.com/docs/answer/3094036}{\code{PERMUT}}, \href{https://support.google.com/docs/answer/3093429}{\code{MULTINOMIAL}}, \href{https://support.google.com/docs/answer/3093438}{\code{RAND}}, \href{https://support.google.com/docs/answer/3093507}{\code{RANDBETWEEN}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-by-category}{Excel reference}.
+\item \textbf{Matrices.} Multiply, invert, inspect and transpose matrices. Examples: \href{https://support.google.com/docs/answer/3094292}{\code{MMULT}}, \href{https://support.google.com/docs/answer/3094253}{\code{MINVERSE}}, \href{https://support.google.com/docs/answer/3094290}{\code{MDETERM}}, \href{https://support.google.com/docs/answer/9368156}{\code{MUNIT}}, \href{https://support.google.com/docs/answer/3094262}{\code{TRANSPOSE}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-by-category}{Excel reference}.
+\item \textbf{Engineering and complex arithmetic.} Convert units and bases, manipulate bits and calculate with complex numbers. Examples: \href{https://support.google.com/docs/answer/6055540}{\code{CONVERT}}, \href{https://support.google.com/docs/answer/7407888}{\code{COMPLEX}}, \href{https://support.google.com/docs/answer/7408138}{\code{IMREAL}}, \href{https://support.google.com/docs/answer/7408639}{\code{IMAGINARY}}, \href{https://support.google.com/docs/answer/7411899}{\code{IMABS}}, \href{https://support.google.com/docs/answer/7408295}{\code{IMSUM}}, \href{https://support.google.com/docs/answer/7409679}{\code{IMPRODUCT}}, \href{https://support.google.com/docs/answer/7411898}{\code{IMDIV}}, \href{https://support.google.com/docs/answer/9003065}{\code{IMPOWER}}, \href{https://support.google.com/docs/answer/3092997}{\code{DEC2BIN}}, \href{https://support.google.com/docs/answer/3092991}{\code{BIN2DEC}}, \href{https://support.google.com/docs/answer/3093137}{\code{DEC2HEX}}, \href{https://support.google.com/docs/answer/3093192}{\code{HEX2DEC}}, \href{https://support.google.com/docs/answer/9061440}{\code{BITAND}}, \href{https://support.google.com/docs/answer/9083934}{\code{BITOR}}, \href{https://support.google.com/docs/answer/9083935}{\code{BITXOR}}. \href{https://support.microsoft.com/en-us/excel/engineering-functions-reference}{Excel reference}.
+\item \textbf{Database-style aggregates.} Apply criteria tables to named fields of a rectangular dataset. Examples: \href{https://support.google.com/docs/answer/3094281}{\code{DSUM}}, \href{https://support.google.com/docs/answer/3094144}{\code{DAVERAGE}}, \href{https://support.google.com/docs/answer/3094222}{\code{DCOUNT}}, \href{https://support.google.com/docs/answer/3094147}{\code{DCOUNTA}}, \href{https://support.google.com/docs/answer/3094149}{\code{DMIN}}, \href{https://support.google.com/docs/answer/3094227}{\code{DMAX}}, \href{https://support.google.com/docs/answer/3094148}{\code{DGET}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-by-category}{Excel reference}.
+\item \textbf{Array filtering and reshaping.} Return filtered, sorted, unique, generated or rearranged arrays. Examples: \href{https://support.google.com/docs/answer/3093197}{\code{FILTER}}, \href{https://support.google.com/docs/answer/3093150}{\code{SORT}}, \href{https://support.google.com/docs/answer/10522653}{\code{UNIQUE}}, \href{https://support.google.com/docs/answer/9368244}{\code{SEQUENCE}}, \href{https://support.google.com/docs/answer/13190756}{\code{HSTACK}}, \href{https://support.google.com/docs/answer/13191461}{\code{VSTACK}}, \href{https://support.google.com/docs/answer/13187258}{\code{TOCOL}}, \href{https://support.google.com/docs/answer/13187459}{\code{TOROW}}, \href{https://support.google.com/docs/answer/13197914}{\code{CHOOSECOLS}}, \href{https://support.google.com/docs/answer/13196659}{\code{CHOOSEROWS}}, \href{https://support.google.com/docs/answer/13184285}{\code{WRAPROWS}}, \href{https://support.google.com/docs/answer/13184284}{\code{WRAPCOLS}}. \href{https://support.microsoft.com/en-us/excel/excel-functions-alphabetical}{Excel reference}.
+\item \textbf{Local names and array callbacks.} Reuse intermediate values and pass formulas to array-processing functions. Examples: \href{https://support.google.com/docs/answer/13190535}{\code{LET}}, \href{https://support.google.com/docs/answer/12508718}{\code{LAMBDA}}, \href{https://support.google.com/docs/answer/12568985}{\code{MAP}}, \href{https://support.google.com/docs/answer/12568597}{\code{REDUCE}}, \href{https://support.google.com/docs/answer/12569094}{\code{SCAN}}, \href{https://support.google.com/docs/answer/12570930}{\code{BYROW}}, \href{https://support.google.com/docs/answer/12571032}{\code{BYCOL}}, \href{https://support.google.com/docs/answer/12569202}{\code{MAKEARRAY}}. \href{https://support.microsoft.com/en-us/excel/logical-functions-reference}{Excel reference}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Formula behavior and calculation}
+LeanCalc evaluates scalar results and accepts rectangular ranges only in supported contexts. These are missing behaviors, including extensions to functions it already recognizes.
+\begin{itemize}
+\item \textbf{Array results that populate several cells.} One formula can return a changing rectangle of results, for example through \code{FILTER} or \code{SEQUENCE}. LeanCalc has no spill-result model; its menu filter is a separate view operation. \href{https://support.google.com/docs/answer/3093197?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/functions/filter-function}{Excel}.
+\item \textbf{Approximate lookup modes.} Use sorted thresholds for tax bands or pricing tiers with approximate \code{MATCH}/\code{VLOOKUP}. LeanCalc requires explicit exact-match modes. \href{https://support.google.com/docs/answer/3093378?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/functions/match-function}{Excel}.
+\item \textbf{Wildcard criteria.} Match patterns such as \code{"North*"} or \code{"A?"} in \code{COUNTIF}. LeanCalc treats wildcard characters literally. \href{https://support.google.com/docs/answer/3093480?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/use-the-countif-function-in-microsoft-excel}{Excel}.
+\item \textbf{Replace one selected occurrence.} Use the optional fourth \code{SUBSTITUTE} argument to replace, for example, only the second occurrence. LeanCalc only replaces every occurrence. \href{https://support.google.com/docs/answer/3094215?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/functions/substitute-function}{Excel}.
+\item \textbf{Iterative circular calculations.} Enable controlled iteration with convergence settings for circular models. LeanCalc reports \texttt{\#CYCLE!}; it has no iterative calculation mode. \href{https://support.google.com/docs/answer/58515?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/change-formula-recalculation-iteration-or-precision-in-excel}{Excel}.
+\item \textbf{Formula-local variables and callbacks.} \code{LET} binds intermediate results, while \code{LAMBDA} and helpers pass calculations over arrays. LeanCalc has reusable named expression functions, but neither this local-binding syntax nor formula-valued callbacks. \href{https://support.google.com/docs/answer/13190535?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/logical-functions-reference}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Input/output and file support}
+\textbf{Implemented in 0.6.1, with the limitations below.} These items were
+previously gaps in this comparison and are retained here to record their status.
+\begin{itemize}
+\item \textbf{XLSX import and export: implemented and automatically tested.}
+Multi-sheet values/formulas and supported formatting; broader Excel metadata is
+not losslessly preserved. The user guide describes conversions and bounds.
+\item \textbf{Numbers import/export and legacy XLS input: implemented through
+Apple Numbers.} Requires an installed Numbers app and macOS Automation access.
+Modern single-file Numbers documents are supported; XLS saves to a newer format.
+Live conversion remains unverified because this session cannot launch Numbers.
+\item \textbf{Tab-delimited files: implemented and tested.} Open/save TSV and
+TXT alongside comma/semicolon CSV, with delimiter detection and retention.
+\item \textbf{Direct PDF output: implemented and tested.} Active-sheet values and
+formatting with automatic pagination; configurable print layouts remain a gap.
+\item \textbf{Unified Open/Save: implemented and handler-tested.} Ordinary Save
+writes the opened format back to its original filename. Foreign XLSX/Numbers
+replacement requires a warning, default No, recommending a new filename.
+\end{itemize}
+Remaining gaps include lossless advanced Excel/Numbers feature preservation,
+password-encrypted workbooks, old Numbers directory packages, and live desktop
+interoperability acceptance. None of these formats certifies formula parity with
+Excel or Numbers; the supported LeanCalc function set determines recalculation.
+
+\Needspace{9\baselineskip}
+\subsection{Grid editing, navigation and worksheet organization}
+LeanCalc has ordinary cell editing, rectangular clipboard operations and Fill Down/Right. The gaps below are additional controls.
+\begin{itemize}
+\item \textbf{Freeze rows and columns.} Keep chosen headings visible while scrolling. LeanCalc has no configurable frozen rows or columns. \href{https://support.google.com/docs/answer/9060449?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/freeze-panes-to-lock-rows-and-columns}{Excel}.
+\item \textbf{Hide and group rows or columns.} Manually hide ranges or create collapsible outlines. LeanCalc's text filter can temporarily hide rows, but does not provide these organization tools. \href{https://support.google.com/docs/answer/9060449?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/outline-group-data-in-a-worksheet}{Excel}.
+\item \textbf{Merge and unmerge cells.} Create headings spanning several cells. LeanCalc has no merged-cell model and rejects merged ODS content. \href{https://support.google.com/docs/answer/9060449?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/merge-and-unmerge-cells-in-excel}{Excel}.
+\item \textbf{Series-aware autofill.} Extend numeric or date sequences using the fill handle. LeanCalc's fill commands copy the first row or column and adjust references; they do not infer a sequence. \href{https://support.google.com/docs/answer/75509?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/fill-data-automatically-in-worksheet-cells}{Excel}.
+\item \textbf{Paste Special and transpose.} Choose values only, formulas only, formatting only or transposed data. LeanCalc offers ordinary paste but no menu selecting these transformations. \href{https://support.google.com/docs/answer/161768?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/paste-options}{Excel}.
+\item \textbf{Workbook-wide find and replace.} Replace one or all matches and search beyond the active sheet, with matching options. LeanCalc has case-insensitive Find/Find next in the current sheet, without a Replace command. \href{https://support.google.com/docs/answer/62754?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/find-or-replace-text-and-numbers-on-a-worksheet}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Cell formatting and layout}
+LeanCalc now has a formatting toolbar, Cmd+B/I/U, installed fonts/sizes, bold/italic/underline/strikethrough, RGB text/fill colors, fixed number formats and column width/alignment. These gaps concern finer control.
+\begin{itemize}
+\item \textbf{Editable cell borders.} Individual border styles/colors remain unsupported. Character emphasis and text/fill colors are now implemented.
+\item \textbf{Wrap text and change row height.} Wrap long cell contents and resize rows to display them. LeanCalc's grid uses fixed row heights; HTML export's whitespace handling does not provide editable grid wrapping. \href{https://support.google.com/docs/answer/46973?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/wrap-text-in-a-cell-in-excel}{Excel}.
+\item \textbf{Vertical and individual-cell alignment.} Position text at the top, middle or bottom and set alignment per cell. LeanCalc exposes horizontal alignment for whole columns only. \href{https://support.google.com/docs/answer/46973?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/align-text-in-a-cell-in-excel}{Excel}.
+\item \textbf{Custom number and currency formats.} Choose decimal precision, currency symbols and custom patterns such as padded identifiers. LeanCalc's number/currency/percent formats use two decimals, and currency uses dollars. Custom format creation is an Excel desktop capability. \href{https://support.google.com/docs/answer/56470?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/create-a-custom-number-format}{Excel}.
+\item \textbf{Flexible date and time display.} Choose date layouts and time/duration formats without changing stored values. LeanCalc provides a fixed YYYY-MM-DD date format and has no corresponding time-format controls. \href{https://support.google.com/docs/answer/56470?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/review-guidelines-for-customizing-a-number-format}{Excel}.
+\item \textbf{Spreadsheet themes.} Apply coordinated fonts and colors across a workbook. LeanCalc has individual font controls but no editable workbook theme. \href{https://support.google.com/docs/answer/46973?hl=en}{Sheets}; \href{https://support.microsoft.com/en-au/excel/change-the-appearance-of-your-worksheet}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Data preparation, tables and filters}
+LeanCalc supports a stable single-column sort and a displayed-text filter on the active column.
+\begin{itemize}
+\item \textbf{Multiple sort keys.} Sort by region, then date, then amount in one operation. LeanCalc accepts one active-column key per sort. \href{https://support.google.com/docs/answer/3540681?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/sort-data-in-a-range-or-table-in-excel}{Excel}.
+\item \textbf{Richer column filters.} Combine filters across columns and choose value lists, numeric/date conditions or colors. LeanCalc's filter is a single displayed-text match. \href{https://support.google.com/docs/answer/3540681?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/filter-data-in-a-range-or-table-in-excel}{Excel}.
+\item \textbf{Remove duplicates.} Identify duplicate records using selected key columns and remove repeated rows. LeanCalc has no corresponding data-cleanup command. \href{https://support.google.com/docs/answer/6325935?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/find-and-remove-duplicates}{Excel}.
+\item \textbf{Split text into columns.} Split existing cell text by a delimiter without reimporting the sheet. LeanCalc's CSV parser does not expose this cell-editing operation. \href{https://support.google.com/docs/answer/6325935?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/distribute-the-contents-of-a-cell-into-adjacent-columns}{Excel}.
+\item \textbf{Structured tables and table references.} Convert a range to a named table with headers, table-level formatting/filtering and references to named columns. LeanCalc's named ranges do not create structured table objects. \href{https://support.google.com/docs/answer/14239833?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/overview-of-excel-tables}{Excel}.
+\item \textbf{Slicers.} Use visible filter controls for interactive summaries. Sheets supports slicers for tables/charts/pivots; Excel supports table/PivotTable slicers, with creation limits on the web. LeanCalc has none. \href{https://support.google.com/docs/answer/9245556?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/use-slicers-to-filter-data}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Validation, conditional formatting and cell controls}
+LeanCalc has numeric/whole-number bounds, literal allowed-value lists and four-color numeric comparison rules.
+\begin{itemize}
+\item \textbf{In-cell dropdowns sourced from ranges.} Pick a value from a visible menu whose choices can come from other cells. LeanCalc validates against a typed literal list but has neither the cell dropdown nor a range-linked list. \href{https://support.google.com/docs/answer/186103?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/apply-data-validation-to-cells}{Excel}.
+\item \textbf{Warning instead of rejecting invalid data.} Allow a user to retain a value after a validation warning. LeanCalc's validation rejects invalid changes atomically. \href{https://support.google.com/docs/answer/186103?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/apply-data-validation-to-cells}{Excel}.
+\item \textbf{Formula-based conditional formatting.} Use a formula involving other cells to decide a cell or row's appearance. LeanCalc's rule compares the current numeric value with a threshold. \href{https://support.google.com/docs/answer/78413?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel}{Excel}.
+\item \textbf{Color scales.} Map a numeric range to a gradient with minimum, midpoint and maximum colors. LeanCalc has discrete comparison colors only. \href{https://support.google.com/docs/answer/78413?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/use-conditional-formatting-to-highlight-information-in-excel}{Excel}.
+\item \textbf{Checkbox cells.} Toggle a Boolean value using a checkbox within the grid. Both current Sheets and Microsoft 365 Excel support these; LeanCalc has no checkbox cell control. \href{https://support.google.com/docs/answer/7684717?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/using-check-boxes-in-excel}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Pivot tables and summary analysis}
+LeanCalc's pivot has one grouping column, one value column, five aggregation choices and an explicit Refresh command.
+\begin{itemize}
+\item \textbf{Multiple grouping and value fields.} Build a row-by-column cross-tab with several nested groupings and several measures. LeanCalc produces a single-key, single-measure summary. \href{https://support.google.com/docs/answer/1272900?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/design-the-layout-and-format-of-a-pivottable}{Excel}.
+\item \textbf{Pivot-specific filters and field rearrangement.} Include/exclude categories inside the pivot and rearrange row/column/value roles interactively. LeanCalc has no comparable pivot field editor. \href{https://support.google.com/docs/answer/1272900?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/filter-data-in-a-pivottable}{Excel}.
+\item \textbf{Calculated pivot fields.} Define additional calculations in the pivot rather than manually changing output cells. LeanCalc's custom worksheet functions do not add calculated pivot fields. \href{https://support.google.com/docs/answer/1272900?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/calculate-values-in-a-pivottable}{Excel}.
+\item \textbf{Pivot subtotals and percentages.} Show group totals and values as a percentage of totals. LeanCalc has no pivot layout or show-values-as controls. \href{https://support.google.com/docs/answer/7572895?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/design-the-layout-and-format-of-a-pivottable}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Charts, sparklines and images}
+LeanCalc has single-series bar/line previews, capped at 200 selected rows, and PNG objects in a separate window. These are extensions beyond that support.
+\begin{itemize}
+\item \textbf{Additional chart families.} Pie/doughnut, area, XY scatter, bubble, histogram, radar, treemap and waterfall charts. Neither the chart names nor their option sets are identical across products. \href{https://support.google.com/docs/answer/190718?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/available-chart-types-in-office}{Excel}.
+\item \textbf{Multiple series, stacking and combinations.} Plot multiple measures, stacked or percentage-stacked series, or a combination of line and column series. LeanCalc accepts one label column and one value column. \href{https://support.google.com/docs/answer/190718?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/available-chart-types-in-office}{Excel}.
+\item \textbf{Editable chart presentation.} Configure titles, legends, axes, data labels and series appearance using a chart editor. LeanCalc generates a simple preview without a comparable editor. \href{https://support.google.com/docs/answer/63824?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/powerpoint/change-the-layout-or-style-of-a-chart}{Excel}.
+\item \textbf{Trendlines.} Add fitted trendlines to supported charts. LeanCalc has no chart regression/trendline overlay. \href{https://support.google.com/docs/answer/6075154?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/office/excelexp/add-a-trend-or-moving-average-line-to-a-chart}{Excel}.
+\item \textbf{In-cell sparklines.} Show a compact chart within a cell: Sheets uses the \code{SPARKLINE} formula; Excel has sparkline objects. This is shared functionality with different interfaces. \href{https://support.google.com/docs/answer/3093289?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/use-sparklines-to-show-data-trends}{Excel}.
+\item \textbf{Pictures visible in the grid.} Place images inside cells or floating over the grid. LeanCalc anchors PNG objects to coordinates but displays them in its objects window and HTML output. \href{https://support.google.com/docs/answer/9224754?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/insert-picture-in-cell-in-excel}{Excel}.
+\item \textbf{JPEG and GIF input.} Insert these common image formats as well as PNG. LeanCalc accepts embedded PNG only; it has no JPEG/GIF importer. \href{https://support.google.com/docs/answer/9224754?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/insert-picture-in-cell-in-excel}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Printing and page setup}
+Direct PDF export uses a fixed landscape-letter layout with automatic pagination. HTML export remains available for charts/images and browser printing. There is no spreadsheet page-setup editor.
+\begin{itemize}
+\item \textbf{Print scope and scaling.} Select cells, sheets or a workbook and fit content to a chosen page layout. LeanCalc exports the active sheet's used rectangle only. \href{https://support.google.com/docs/answer/7663148?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/page-setup}{Excel}.
+\item \textbf{Page breaks, paper and margins.} Choose page boundaries, orientation, paper size and margins within the spreadsheet print workflow. LeanCalc has no corresponding workbook settings. \href{https://support.google.com/docs/answer/7663148?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/page-setup}{Excel}.
+\item \textbf{Headers, footers and repeating titles.} Add print headers/footers and repeat selected worksheet rows or columns across pages. LeanCalc's generated table header does not provide these user-selected print titles. \href{https://support.google.com/docs/answer/7663148?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/page-setup}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Collaboration, review and protection}
+LeanCalc saves local files and detects some save conflicts. These checks and its session undo history are not a cloud collaboration system.
+\begin{itemize}
+\item \textbf{Simultaneous editing and sharing permissions.} Invite collaborators, grant view/edit access and work in the same workbook concurrently. Excel coauthoring requires supported versions, formats and OneDrive/SharePoint storage; Sheets uses Drive sharing. \href{https://support.google.com/docs/answer/9331169?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started/collaborate-on-excel-workbooks-at-the-same-time-with-co-authoring}{Excel}.
+\item \textbf{Automatic cloud saving and version restoration.} Persist edits automatically and inspect or restore earlier saved versions. Excel AutoSave applies to eligible cloud files; LeanCalc requires explicit saves and has no persistent version-history browser. \href{https://support.google.com/docs/answer/9331169?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/office/collab-files/what-is-autosave}{Excel}.
+\item \textbf{Cell discussion threads.} Attach comments to cells, reply, mention collaborators and resolve conversations. LeanCalc has no comment model or review interface. \href{https://support.google.com/docs/answer/65129?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/insert-comments-and-notes-in-excel}{Excel}.
+\item \textbf{Protect sheets or selected cells.} Restrict accidental or unauthorized editing of selected worksheet content. The two products use different protection/permission models; LeanCalc has neither a protected-cell state nor a protection UI. \href{https://support.google.com/docs/answer/1218656?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/protect-a-worksheet}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Automation and external integration}
+LeanCalc's custom-function packs contain pure expressions. They do not execute programs, access networks or automate workbook actions.
+\begin{itemize}
+\item \textbf{Record and replay macros.} Automate repeated editing operations. Sheets records Apps Script; Excel desktop records VBA. The shared gap is executable automation, not compatibility between those languages. \href{https://support.google.com/docs/answer/9331168?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/get-started-with-excel/quick-start-create-a-macro}{Excel}.
+\item \textbf{Programmatic workbook APIs.} External applications can read/write workbook data through Google Sheets API or Microsoft Graph Excel APIs. Excel's API uses supported cloud-hosted XLSX workbooks. LeanCalc exposes no equivalent authenticated workbook service. \href{https://developers.google.com/workspace/sheets/api/guides/concepts}{Sheets}; \href{https://learn.microsoft.com/graph/excel-concept-overview}{Excel}.
+\end{itemize}
+
+\Needspace{9\baselineskip}
+\subsection{Working scale}
+This is a capacity gap, not a performance claim about equal-sized workbooks.
+\begin{itemize}
+\item \textbf{Substantially larger grids.} Both support sheets beyond 1,000 rows and columns beyond Z. Excel specifies 1,048,576 rows by 16,384 columns per worksheet; Sheets permits grids far larger than LeanCalc within its workbook cell quota. LeanCalc is limited to 1,000 rows by 26 columns and 32 sheets. \href{https://support.google.com/drive/answer/37603?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/excel-specifications-and-limits}{Excel}.
+\end{itemize}
+
+\textbf{Boundary of this list.} Features belonging only to one product are not
+shared gaps: for example, Google-specific function names and Excel-specific
+analysis engines are not assumed to exist in both. Similar capabilities can use
+different names, syntax or interfaces. This section documents the comparison;
+it does not add these items to the implementation commitments in Section 4.
+
+\end{document}

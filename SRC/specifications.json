@@ -1,0 +1,470 @@
+[
+  {
+    "name": "eval_number",
+    "group": "Correctness",
+    "description": "A numeric literal evaluates to its exact rational value and uses one unit of work.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "eval_error",
+    "group": "Correctness",
+    "description": "An explicit error expression returns that same error.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "exact_evaluation",
+    "group": "Correctness",
+    "description": "Every expression described by Exact evaluates to the specified rational result, with precisely the specified work cost, when depth and work budgets suffice.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "absolute_value",
+    "group": "Correctness",
+    "description": "ABS returns the input unchanged when nonnegative and negates a negative input.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "abs_matches_rational_abs",
+    "group": "Correctness",
+    "description": "The ABS helper agrees with the rational library's mathematical absolute value.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "abs_nonnegative",
+    "group": "Correctness",
+    "description": "The ABS helper never returns a negative rational number.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "abs_negation_invariant",
+    "group": "Correctness",
+    "description": "Changing the sign of an input does not change its absolute value.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "sign_value",
+    "group": "Correctness",
+    "description": "SIGN returns minus one, zero, or one according to the sign of its input.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "not_value",
+    "group": "Correctness",
+    "description": "NOT returns one for zero and zero for every nonzero numeric input.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "int_floor",
+    "group": "Correctness",
+    "description": "INT rounds a rational down to its mathematical floor, including negative values.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "mod_value",
+    "group": "Correctness",
+    "description": "For a nonzero divisor, MOD returns x minus y times floor(x/y).",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "quotient_value",
+    "group": "Correctness",
+    "description": "For a nonzero divisor, QUOTIENT returns the ratio truncated toward zero.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "saverage_correct",
+    "group": "Correctness",
+    "description": "SAVERAGE returns the exact sum divided by the number of arguments; an empty list returns a division error.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "product_correct",
+    "group": "Correctness",
+    "description": "PRODUCT returns the mathematical product for a nonempty list and the spreadsheet convention zero for an empty list.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "sumsq_correct",
+    "group": "Correctness",
+    "description": "SUMSQ returns the exact sum of the squares of all arguments.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "population_variance_correct",
+    "group": "Correctness",
+    "description": "For a nonempty population, VAR.P is the exact mean squared deviation from the exact mean.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "sample_variance_correct",
+    "group": "Correctness",
+    "description": "For at least two observations, VAR.S divides the exact sum of squared deviations by n minus one.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "variance_alias",
+    "group": "Correctness",
+    "description": "VAR produces exactly the same result as VAR.S for every list of numeric arguments.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "if_zero_lazy",
+    "group": "Correctness",
+    "description": "When IF's condition evaluates to zero, only the false branch is evaluated; the other branch can even contain an error.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "if_nonzero_lazy",
+    "group": "Correctness",
+    "description": "When IF's condition evaluates to a nonzero number, only the true branch is evaluated.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "iferror_success",
+    "group": "Correctness",
+    "description": "IFERROR preserves a successful first result and its remaining work budget without evaluating the fallback.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "iferror_failure",
+    "group": "Correctness",
+    "description": "When the first expression fails, IFERROR evaluates its fallback using the original post-tick budget.",
+    "module": "SPEC.Correctness"
+  },
+  {
+    "name": "native_accepted_roundtrip",
+    "group": "Persistence",
+    "description": "Every byte sequence accepted by the native serializer decodes to exactly the original captured persisted fields and active tab.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_public_read_roundtrip",
+    "group": "Persistence",
+    "description": "The public native read function recovers those same persisted fields from every accepted serialization.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_reload_identical_bytes",
+    "group": "Persistence",
+    "description": "If the bytes read back equal the accepted bytes written, decoding recovers the original persisted fields; the filesystem equality is an explicit assumption.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_bytes_use_checked_serializer",
+    "group": "Persistence",
+    "description": "The actual native byte producer routes through the serializer that checks for information loss.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_rejects_decode_failure",
+    "group": "Persistence",
+    "description": "If decoding the proposed native output fails, the serializer rejects it with the decoder's message.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_rejects_information_loss",
+    "group": "Persistence",
+    "description": "If decoding changes any captured persisted field or active tab, the native serializer rejects the output.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_utf8_roundtrip",
+    "group": "Persistence",
+    "description": "Encoding any Lean string as UTF-8 and decoding it recovers exactly that string, including Unicode.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "native_invalid_utf8_rejected",
+    "group": "Persistence",
+    "description": "The native decoder rejects invalid UTF-8 bytes with an explicit error.",
+    "module": "SPEC.Persistence"
+  },
+  {
+    "name": "save_file_decomposition",
+    "group": "FilePrivacy",
+    "description": "Save commits the editor, chooses the existing or requested path according to writability and Save As, then delegates to saveToPath.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "cancelled_save_no_effects",
+    "group": "FilePrivacy",
+    "description": "An empty selected save path returns false without performing any IO in saveToPath.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "detected_conflict_no_write",
+    "group": "FilePrivacy",
+    "description": "If the observed disk bytes differ from the expected bytes, the final save continuation raises a conflict error without writing.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "native_encoding_failure_no_write",
+    "group": "FilePrivacy",
+    "description": "A rejected native serialization raises its error before encodeThenSave can check or write the disk.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "discard_prompt_decomposition",
+    "group": "FilePrivacy",
+    "description": "The real unsaved-changes handler commits, checks for changes, asks the user when needed, and uses the specified post-prompt decision.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "cancel_prompt_no_effects",
+    "group": "FilePrivacy",
+    "description": "A post-prompt answer other than yes or no returns false without IO; this statement begins after the prompt.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "discard_prompt_no_save",
+    "group": "FilePrivacy",
+    "description": "Choosing no at the unsaved-changes prompt returns true without invoking Save in the post-prompt continuation.",
+    "module": "SPEC.FilePrivacy"
+  },
+  {
+    "name": "exact_workbook_noninterference",
+    "group": "Privacy",
+    "description": "For a closed Exact expression and sufficient budgets, changing the workbook, current sheet or reference history cannot change its evaluation result.",
+    "module": "SPEC.Privacy"
+  },
+  {
+    "name": "exact_io_no_effects",
+    "group": "Privacy",
+    "description": "The IO adapter for a successful Exact evaluation is equal to returning the number with pure; it performs no IO primitives.",
+    "module": "SPEC.Privacy"
+  },
+  {
+    "name": "calculation_adapter_is_effect_free",
+    "group": "Privacy",
+    "description": "The real cell-calculation adapter only returns the computed value or raises the computed error, without IO primitives in either branch.",
+    "module": "SPEC.Privacy"
+  },
+  {
+    "name": "native_read_success_is_pure",
+    "group": "Privacy",
+    "description": "Given already supplied valid native bytes, the read adapter only returns the decoded workbook; this does not describe the earlier operating-system file read.",
+    "module": "SPEC.Privacy"
+  },
+  {
+    "name": "native_read_error_is_effect_free",
+    "group": "Privacy",
+    "description": "Given already supplied invalid native bytes, the read adapter only raises the decode error without further IO primitives.",
+    "module": "SPEC.Privacy"
+  },
+  {
+    "name": "navigation_bounded",
+    "group": "Stability",
+    "description": "Starting inside a sheet with complete 26-column rows, moving in any direction keeps the selected cell inside the sheet.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "resolved_indices_bounded",
+    "group": "Stability",
+    "description": "Successful reference resolution returns a sheet and cell index inside the actual workbook storage.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "write_outside",
+    "group": "Stability",
+    "description": "Writing at or beyond the sheet size leaves the sheet unchanged.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "extract_bounded",
+    "group": "Stability",
+    "description": "An extracted region is no larger than either the source sheet or the requested interval.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "extract_reversed",
+    "group": "Stability",
+    "description": "An empty or reversed extraction interval produces a zero-sized sheet.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "valid_cell_contract",
+    "group": "Stability",
+    "description": "The cell-input validator accepts exactly strings of at most 4096 characters with no NUL character.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "tick_zero",
+    "group": "Stability",
+    "description": "A work-budget tick at zero returns the visible limit error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "tick_succ",
+    "group": "Stability",
+    "description": "A tick with a positive work budget succeeds and subtracts exactly one.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "eval_depth_zero",
+    "group": "Stability",
+    "description": "Cell evaluation at depth zero returns the limit error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "expr_depth_zero",
+    "group": "Stability",
+    "description": "Expression evaluation at depth zero returns the limit error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "expr_budget_zero",
+    "group": "Stability",
+    "description": "Expression evaluation with zero work budget returns the limit error, whatever its depth budget.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "eval_invalid_sheet",
+    "group": "Stability",
+    "description": "Evaluation with an out-of-bounds sheet index returns a reference error before reading a cell.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "eval_invalid_cell",
+    "group": "Stability",
+    "description": "Evaluation with an out-of-bounds cell index returns a reference error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "eval_cycle",
+    "group": "Stability",
+    "description": "Revisiting an in-bounds cell already on the evaluation path returns a cycle error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "division_by_zero",
+    "group": "Stability",
+    "description": "Division whose denominator evaluates to zero returns the division-by-zero error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "mod_zero_error",
+    "group": "Stability",
+    "description": "MOD with a zero divisor returns the division-by-zero error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "quotient_zero_error",
+    "group": "Stability",
+    "description": "QUOTIENT with a zero divisor returns the division-by-zero error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "abs_wrong_arity",
+    "group": "Stability",
+    "description": "ABS with any argument count other than one returns a value error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "mod_wrong_arity",
+    "group": "Stability",
+    "description": "MOD with any argument count other than two returns a value error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "round_digit_limit",
+    "group": "Stability",
+    "description": "ROUND rejects a digit count whose truncated magnitude exceeds 100 with a numeric error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "factorial_domain",
+    "group": "Stability",
+    "description": "FACT rejects a numeric input below zero or above 170 with a numeric error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "logarithm_domain",
+    "group": "Stability",
+    "description": "LOG rejects a nonpositive argument, a nonpositive base, or base one with a numeric error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "power_zero_negative",
+    "group": "Stability",
+    "description": "Raising zero to a negative exponent returns the division-by-zero error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "sample_variance_too_small",
+    "group": "Stability",
+    "description": "VAR.S with fewer than two observations returns the division-by-zero error.",
+    "module": "SPEC.Stability"
+  },
+  {
+    "name": "blank_read",
+    "group": "Editing",
+    "description": "Every read from a newly created blank sheet returns an empty string.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "write_size",
+    "group": "Editing",
+    "description": "Writing a cell never changes the sheet's declared size.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "read_write",
+    "group": "Editing",
+    "description": "Reading a valid cell immediately after writing it returns the value written.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "read_other",
+    "group": "Editing",
+    "description": "Writing one cell leaves every other cell's value unchanged.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "extract_size",
+    "group": "Editing",
+    "description": "Extraction reports exactly the requested interval length after clipping its upper endpoint to the sheet size.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "dense_size",
+    "group": "Editing",
+    "description": "Converting sparse sheet storage to an array preserves the declared number of cells.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "undo_empty",
+    "group": "Editing",
+    "description": "Undo with an empty undo history leaves the entire model unchanged.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "redo_empty",
+    "group": "Editing",
+    "description": "Redo with an empty redo history leaves the entire model unchanged.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "undo_then_redo_snapshot",
+    "group": "Editing",
+    "description": "When undo history is nonempty, Undo followed by Redo restores the original workbook snapshot and active sheet.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "redo_then_undo_snapshot",
+    "group": "Editing",
+    "description": "When redo history is nonempty, Redo followed by Undo restores the original workbook snapshot and active sheet.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "changed_edit_clears_redo",
+    "group": "Editing",
+    "description": "A real workbook change clears the redo history so an abandoned future cannot be replayed.",
+    "module": "SPEC.Editing"
+  },
+  {
+    "name": "changed_edit_history_bound",
+    "group": "Editing",
+    "description": "After a real workbook change, the stored undo history contains at most 100 snapshots.",
+    "module": "SPEC.Editing"
+  }
+]

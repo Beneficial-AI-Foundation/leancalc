@@ -32,16 +32,16 @@ Build from this checkout
 ------------------------
 Prerequisites: Apple Command Line Tools, Lean 4.35.0-rc3, Python 3.9 or later,
 Homebrew GMP and libuv (static libraries), and LaTeX/latexmk. Tcl/Tk 9.0.4 runtime
-libraries and resources are included under vendor/tcltk-9.0.4. The build expects
+libraries and resources are included under SRC/vendor/tcltk-9.0.4. The build expects
 Apple-silicon Homebrew libraries under /opt/homebrew/lib.
 
-  python3 lean_calc/build.py
+  python3 SRC/build.py
 
 The default Lean toolchain location is:
   ~/.elan/toolchains/leanprover--lean4---v4.35.0-rc3
 
 Override dependencies when needed:
-  python3 lean_calc/build.py --toolchain /path/to/toolchain --tk-bundle /path/to/runtime
+  python3 SRC/build.py --toolchain /path/to/toolchain --tk-bundle /path/to/runtime
 
 Build outputs:
   dist/LeanCalc.app
@@ -58,41 +58,49 @@ Tests and documentation
 The current release passes 593 named automated checks, including 17
 file-opening checks and 48 file-format/formatting checks and 15 checked-persistence checks. For a standalone recheck and PDF build:
 
-  python3 lean_calc/build_document.py
+  python3 SRC/build_document.py
 
 Desktop checks (require an interactive macOS session):
   dist/LeanCalc.app/Contents/MacOS/LeanCalc --gui-self-test
   dist/LeanCalc.app/Contents/MacOS/LeanCalc --gui-render-benchmark
 
 Read LeanCalc.pdf for the complete feature scope, formula semantics, test
-catalogue, and five-phase roadmap. lean_calc/phase-completion.txt records the
+catalogue, and five-phase roadmap. SRC/phase-completion.txt records the
 remaining acceptance gates. Real desktop appearance/gestures and live Apache
 OpenOffice comparison have not been verified in the restricted development
 session. Headless tests do not establish those acceptance gates.
 
 Section 3 records 78 kernel-checked public theorems about production Lean code,
 with explicit scope and remaining verification work. Reproduce the fresh-source
-proof build and axiom audit with: python3 lean_calc/check_proofs.py
-The documentation build also reruns it. See lean_calc/verification.json and
+proof build and axiom audit with: python3 SRC/check_proofs.py
+The documentation build also reruns it. See SRC/verification.json and
 verification.log. Whole-app crash freedom, full local-only privacy, and correctness
 of every supported formula are not certified.
 Executable macros, encrypted workbooks and full-fidelity Excel/Numbers metadata
 are not supported. Save native .lcalc to retain exact arithmetic and objects.
-Independent XLSX fixtures: python3 lean_calc/check_file_formats.py
+Independent XLSX fixtures: python3 SRC/check_file_formats.py
 Optional live Numbers round trip: LeanCalc --file-formats-test --with-numbers
 
-Useful examples are in lean_calc/examples/, including Features-gallery.lcalc,
+Useful examples are in SRC/examples/, including Features-gallery.lcalc,
 Pivot-gallery.lcalc, Phase2-workbook.lcalc and Interoperability.ods.
 
 Repository layout
 -----------------
-lean_calc/              Lean/C sources, tests, builders, fixtures and examples
-lean_calc/assets/       Selected application artwork
-lean_calc/vendor/       C headers, ODF schema and third-party notices
-vendor/tcltk-9.0.4/     Runtime dependencies for reproducible app packaging
-LeanCalc.tex/pdf         Manual source and compiled guide
-AGENTS.md               Workspace communication preferences
-build_answers.py        Optional local conversation-log PDF builder
+SRC/                         All maintained implementation and build sources
+SRC/LEAN/CODE/               Lean implementation and executable regression tests
+SRC/LEAN/SPEC/               Named contracts and their mathematical definitions
+SRC/LEAN/PROOF/              Proofs and proof-only helper lemmas
+SRC/LEAN/lakefile.toml       Separate LeanCalcCode, LeanCalcSpec, LeanCalcProof libraries
+SRC/LEAN/README.txt          Dependency rules and specification reading guide
+SRC/*.c, SRC/*.m, SRC/*.tcl  Native bridges and GUI scripts
+SRC/*.py                    Build, test, proof-audit and document builders
+SRC/assets/                 Selected application artwork
+SRC/vendor/                 Headers, schema, licenses and bundled Tcl/Tk runtime
+SRC/LeanCalc.tex             Manual source; compiled guide is ../LeanCalc.pdf
+SRC/examples/, fixtures/    Example workbooks and interoperability test corpus
+AGENTS.md                   Workspace communication preferences
+answers.tex                 Optional local conversation record (explicit root output)
+.lean-calc-build/            Ignored generated C, Lean objects and Lake build products
 
 Private notes, credentials, conversation logs, drafts and temporary files are
 excluded by .gitignore. A local answers.tex, when present, is compiled alongside
@@ -126,3 +134,20 @@ The table reconstructed from BUGS screenshots passes two XLSX Save/Open cycles,
 including formulas, calculated values, bold total and column widths. The
 reported corruption is not yet reproduced; the original workbook or a precise
 before/after description is needed to diagnose that particular failure.
+
+Separated implementation, specifications and proofs
+---------------------------------------------------
+The app build consumes only the CODE library. CODE imports neither SPEC nor
+PROOF; SPEC imports CODE and other specifications; PROOF may import both.
+The source graph and one-proof-per-specification coverage are checked by:
+  python3 SRC/check_proofs.py
+This recompiles all layers from scratch and audits every proof's axioms.
+
+For editor support or library-only checks (no macOS native linking):
+  cd SRC/LEAN
+  lake build LeanCalcCode
+  lake build LeanCalcSpec
+  lake build LeanCalcProof
+The default lake build target is implementation only. Build products are stored
+in .lean-calc-build/lake at the repository root. No external Lean package is needed.
+See SRC/LEAN/README.txt for the ordered reading guide and exact proof scope.
