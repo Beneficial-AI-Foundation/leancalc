@@ -18,3 +18,9 @@ The user requests that answers, status updates, and questions be recorded in
 
 These instructions record user preferences; they do not request approvals or
 change the scope of a task.
+
+# Release distribution
+
+Publish downloadable Mac app bundles, checksums and installation instructions
+only in the repository-root `RELEASES/` folder, visible in GitHub's Code tab.
+Do not create separate GitHub Releases or duplicate download folders.

@@ -14,9 +14,6 @@ https://github.com/metegmark/leancalc/tree/main/RELEASES
 Open LeanCalc-AppleSilicon.zip, click "Download raw file", unzip it, and move
 LeanCalc.app into Applications. Apple silicon; macOS 14 or later.
 
-The same package is also available under Releases:
-https://github.com/metegmark/leancalc/releases/tag/v0.6.2
-
 Features
 --------
 - Up to 32 named sheets, each with 100-1,000 rows and columns A-Z.

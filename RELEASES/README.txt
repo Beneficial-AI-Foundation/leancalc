@@ -9,8 +9,7 @@ LeanCalc 0.6.2, build 14. Apple silicon (M-series), macOS 14 or later.
 
 No Lean compiler or development tools are required to run the application.
 
-The same ZIP is also available from GitHub Releases:
-https://github.com/metegmark/leancalc/releases/tag/v0.6.2
+Releases are published only in this folder in GitHub's Code tab.
 
 Checksum verification, from the directory containing both downloaded files:
   shasum -a 256 -c LeanCalc-AppleSilicon.zip.sha256
