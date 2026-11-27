@@ -8,8 +8,8 @@ project icon.
 
 Download the Mac app
 --------------------
-The standalone app ZIP and checksum are in the download/ folder:
-https://github.com/metegmark/leancalc/tree/main/download
+The standalone app ZIP and checksum are in the RELEASES/ folder in GitHub's Code tab:
+https://github.com/metegmark/leancalc/tree/main/RELEASES
 
 Open LeanCalc-AppleSilicon.zip, click "Download raw file", unzip it, and move
 LeanCalc.app into Applications. Apple silicon; macOS 14 or later.
@@ -110,6 +110,7 @@ SRC/assets/                 Selected application artwork
 SRC/vendor/                 Headers, schema, licenses and bundled Tcl/Tk runtime
 SRC/LeanCalc.tex             Manual source; compiled guide is ../LeanCalc.pdf
 SRC/examples/, fixtures/    Example workbooks and interoperability test corpus
+RELEASES/                   Mac app ZIP, checksum and installation instructions
 AGENTS.md                   Workspace communication preferences
 answers.tex                 Optional local conversation record (explicit root output)
 .lean-calc-build/            Ignored generated C, Lean objects and Lake build products
