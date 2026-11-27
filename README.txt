@@ -88,7 +88,8 @@ Repository layout
 -----------------
 SRC/                         All maintained implementation and build sources
 SRC/LEAN/CODE/               Lean implementation and executable regression tests
-SRC/LEAN/SPEC/               Named contracts and their mathematical definitions
+SRC/LEAN/SPEC/SPECS_FOR_HUMANS/  69 primary user-facing promises
+SRC/LEAN/SPEC/SECONDARY_SPECS/   9 supporting specification statements
 SRC/LEAN/PROOF/              Proofs and proof-only helper lemmas
 SRC/LEAN/lakefile.toml       Separate LeanCalcCode, LeanCalcSpec, LeanCalcProof libraries
 SRC/LEAN/README.txt          Dependency rules and specification reading guide
@@ -151,3 +152,10 @@ For editor support or library-only checks (no macOS native linking):
 The default lake build target is implementation only. Build products are stored
 in .lean-calc-build/lake at the repository root. No external Lean package is needed.
 See SRC/LEAN/README.txt for the ordered reading guide and exact proof scope.
+
+Primary versus secondary specifications
+--------------------------------------
+Start at SRC/LEAN/SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean. Primary descriptions
+start with /--PRIMARY SPEC and retain the stated conditions and limitations.
+Supporting statements in SECONDARY_SPECS start with /--SECONDARY SPEC; the
+primary catalogue does not import them. All 78 statements are still proved.

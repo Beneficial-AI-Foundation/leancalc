@@ -16,7 +16,7 @@ specification itself as the theorem's type. Private helper lemmas and the local
 ByteArray equality instance exist only here. Proofs cannot silently drift to a
 different claim: the checker also kernel-checks every contract/theorem pairing.
 
-Reading order (SPEC/LeanCalcSpec.lean imports the groups in this order)
+Reading order (SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean)
 --------------------------------------------------------------------
 1. Correctness.lean: exact arithmetic, aggregate statistics and lazy conditionals.
 2. Persistence.lean: lossless recovery of accepted native bytes and rejection
@@ -27,9 +27,24 @@ Reading order (SPEC/LeanCalcSpec.lean imports the groups in this order)
 5. Stability.lean: storage/navigation bounds, work limits and reported errors.
 6. Editing.lean: cell isolation, snapshots, undo/redo and history limits.
 
-Each of the 78 named Prop definitions has a short English description, and every
-group states its scope. These are not blanket claims that every spreadsheet
-function is correct, the app never crashes, or all app activity is private.
+The six files above live in SPEC/SPECS_FOR_HUMANS/. Their 69 primary specs are
+user-facing promises, each introduced by the exact comment marker /--PRIMARY SPEC.
+Each guarantee retains its explicit hypotheses and the group's stated scope.
+
+Nine supporting specs live in SPEC/SECONDARY_SPECS/, introduced by
+/--SECONDARY SPEC. These are evaluator base cases, arithmetic/storage identities,
+serializer/reader connections and save-handler decompositions used to support
+proofs or connect their models to production handlers. Each has a short comment
+explaining its supporting role. Users do not need to read these files.
+
+The primary catalogue imports no secondary specifications. SPEC/LeanCalcSpec.lean
+is the complete catalogue used by PROOF and imports both categories. The shared
+Exact, sumSpec, productSpec and discardDecision definitions stay beside the
+primary statements that need their vocabulary; their ordinary doc comments are
+not additional promises. Private proof lemmas and all proof bodies stay in PROOF.
+
+All 78 named propositions still have matching kernel-checked theorems. These are
+not blanket claims that every spreadsheet function is correct, the app never crashes, or all app activity is private.
 Native code, the OS, allocation failure, clipboard sharing and foreign-format
 converters are outside the proved model. No new theorem is claimed by this
 refactor; all original assumptions and conclusions have been retained.
@@ -47,6 +62,8 @@ From the repository root:
 
 source_layout.py is the shared ordered module manifest. It rejects unlisted Lean
 files and forbidden imports. verification.json records checked source hashes,
-specification coverage, dependency graph and each theorem's standard axioms.
+specification coverage and classification, dependency graph and each theorem's
+standard axioms. Marker/path/catalogue mismatches and primary imports of secondary
+specs are rejected.
 The only permitted axioms are propext, Classical.choice and Quot.sound; sorryAx
 and arbitrary additional axioms are rejected. No proofs are linked into the app.

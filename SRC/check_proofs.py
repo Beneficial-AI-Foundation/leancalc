@@ -44,22 +44,29 @@ def main():
         raise RuntimeError('Expected uniquely named public proof theorems')
     contracts = {}
     descriptions = {}
+    kinds = {}
     for module in SPEC_MODULES:
         text = (LEAN_SOURCE / module_path(module)).read_text()
-        documented = {name: ' '.join(description.split()) for description, name in re.findall(
-            r'/--\s*((?:(?!-/).)*)-/\s*abbrev (\w+) : Prop :=', text, re.S)}
+        documented = {name: (kind.lower(), ' '.join(description.split()))
+                      for kind, description, name in re.findall(
+            r'/--(PRIMARY|SECONDARY) SPEC\s+((?:(?!-/).)*)-/\s*abbrev (\w+) : Prop :=', text, re.S)}
         for name in re.findall(r'^abbrev (\w+) : Prop :=', text, re.M):
             if name in contracts:
                 raise RuntimeError(f'Duplicate specification: {name}')
-            if not documented.get(name):
-                raise RuntimeError(f'Missing English description: {name}')
+            if name not in documented or not documented[name][1]:
+                raise RuntimeError(f'Missing classified English description: {name}')
             contracts[name] = module
-            descriptions[name] = documented[name]
+            kinds[name], descriptions[name] = documented[name]
+            folder = 'SPECS_FOR_HUMANS' if kinds[name] == 'primary' else 'SECONDARY_SPECS'
+            if not module.startswith(f'SPEC.{folder}.'):
+                raise RuntimeError(f'Specification classification/path mismatch: {name}')
     if set(contracts) != set(names):
         raise RuntimeError(f'Spec/proof coverage mismatch: {set(contracts) ^ set(names)}')
     catalogue = json.loads((SOURCE / 'specifications.json').read_text())
     if len(catalogue) != len(contracts) or {item['name']: item['module'] for item in catalogue} != contracts:
         raise RuntimeError('Specification reading catalogue differs from Lean declarations')
+    if any(item.get('kind') != kinds[item['name']] for item in catalogue):
+        raise RuntimeError('Specification catalogue classification differs from Lean markers')
     if any(' '.join(item['description'].split()) != descriptions[item['name']] for item in catalogue):
         raise RuntimeError('Specification catalogue descriptions differ from Lean documentation')
     # Fail-closed negative controls for the audit parser.
@@ -105,6 +112,9 @@ def main():
         'theorem_axioms': axioms,
         'permitted_axioms': sorted(PERMITTED),
         'specification_count': len(contracts),
+        'primary_specification_count': list(kinds.values()).count('primary'),
+        'secondary_specification_count': list(kinds.values()).count('secondary'),
+        'specification_kinds': kinds,
         'specification_modules': contracts,
         'dependency_graph': graph,
         'fresh_production_imports': list(CODE_MODULES),

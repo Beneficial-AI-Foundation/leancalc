@@ -1231,7 +1231,15 @@ All maintained source files are under \path{SRC/}. Lean has three separate
 libraries: \path{SRC/LEAN/CODE/} contains the implementation,
 \path{SRC/LEAN/SPEC/} contains 78 named propositions and the definitions
 needed to state them, and \path{SRC/LEAN/PROOF/} contains their proofs and
-proof-only helpers. Each specification has a brief English explanation.
+proof-only helpers. The 69 user-facing specifications are in
+\path{SRC/LEAN/SPEC/SPECS_FOR_HUMANS/}, with descriptions beginning
+\code{/--PRIMARY SPEC}. Nine supporting specifications are in
+\path{SRC/LEAN/SPEC/SECONDARY_SPECS/}, marked \code{/--SECONDARY SPEC}.
+These supporting statements connect evaluator steps, arithmetic and storage
+identities, and save/read continuations to the user-facing guarantees.
+The primary catalogue does not import the secondary catalogue; shared definitions
+needed to understand a promise remain beside the primary specifications.
+All 78 statements retain their original hypotheses and conclusions.
 The groups are ordered as mathematical correctness, native-file round trips,
 file-write safeguards, calculation privacy, stability, and editing integrity.
 \path{SRC/LEAN/README.txt} is the reading guide.

@@ -1,10 +1,11 @@
-import SPEC.Correctness
-import SPEC.Persistence
-import SPEC.FilePrivacy
-import SPEC.Privacy
-import SPEC.Stability
-import SPEC.Editing
+import SPEC.SPECS_FOR_HUMANS.LeanCalcSpec
+import SPEC.SECONDARY_SPECS.Correctness
+import SPEC.SECONDARY_SPECS.Persistence
+import SPEC.SECONDARY_SPECS.FilePrivacy
+import SPEC.SECONDARY_SPECS.Privacy
+import SPEC.SECONDARY_SPECS.Stability
+import SPEC.SECONDARY_SPECS.Editing
 
-/-! Specification catalogue, ordered by user-visible guarantees.
-Read each group's scope before treating its contracts as whole-app guarantees.
-All proofs are deliberately in the separate PROOF library. -/
+/-! Complete verification catalogue, including primary promises and supporting
+specifications. For the user-facing reading list, start at
+SPECS_FOR_HUMANS/LeanCalcSpec.lean instead. -/

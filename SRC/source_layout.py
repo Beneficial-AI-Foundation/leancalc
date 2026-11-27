@@ -10,8 +10,11 @@ CODE_MODULES = tuple('CODE.' + name for name in (
     'AdvancedTests', 'Incremental', 'Features', 'Presentation', 'Stage3Tests',
     'OpenDocument', 'Excel', 'NativePersistence', 'FileFormats', 'InterchangeTests',
     'FeatureTests', 'LeanCalc'))
-SPEC_MODULES = tuple('SPEC.' + name for name in (
-    'Correctness', 'Persistence', 'FilePrivacy', 'Privacy', 'Stability', 'Editing', 'LeanCalcSpec'))
+SPEC_GROUPS = ('Correctness', 'Persistence', 'FilePrivacy', 'Privacy', 'Stability', 'Editing')
+PRIMARY_SPEC_MODULES = tuple('SPEC.SPECS_FOR_HUMANS.' + name for name in SPEC_GROUPS)
+SECONDARY_SPEC_MODULES = tuple('SPEC.SECONDARY_SPECS.' + name for name in SPEC_GROUPS)
+SPEC_MODULES = (PRIMARY_SPEC_MODULES + ('SPEC.SPECS_FOR_HUMANS.LeanCalcSpec',) +
+                SECONDARY_SPEC_MODULES + ('SPEC.LeanCalcSpec',))
 PROOF_MODULES = ('PROOF.LeanCalcProofs',)
 
 
@@ -38,6 +41,9 @@ def check_layers():
                 imports.extend(line.removeprefix('import ').split())
         layer = module.split('.')[0]
         for dependency in imports:
+            if module.startswith('SPEC.SPECS_FOR_HUMANS.') and dependency.startswith('SPEC.'):
+                if not dependency.startswith('SPEC.SPECS_FOR_HUMANS.'):
+                    raise RuntimeError(f'User-facing specs must not import helper specs: {module} imports {dependency}')
             dep_layer = dependency.split('.')[0]
             if dep_layer in allowed:
                 if dep_layer not in allowed[layer]:
