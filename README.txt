@@ -6,6 +6,17 @@ logic written in Lean, compiled to C, and linked to Tcl/Tk. Current application:
 0.6.2, build 14. macOS 14 or later. The orange column-chart logo is the selected
 project icon.
 
+Download the Mac app
+--------------------
+The standalone app ZIP and checksum are in the download/ folder:
+https://github.com/metegmark/leancalc/tree/main/download
+
+Open LeanCalc-AppleSilicon.zip, click "Download raw file", unzip it, and move
+LeanCalc.app into Applications. Apple silicon; macOS 14 or later.
+
+The same package is also available under Releases:
+https://github.com/metegmark/leancalc/releases/tag/v0.6.2
+
 Features
 --------
 - Up to 32 named sheets, each with 100-1,000 rows and columns A-Z.
