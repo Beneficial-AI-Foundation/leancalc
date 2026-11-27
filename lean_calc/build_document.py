@@ -15,9 +15,10 @@ def escape(text):
     return ''.join(mapping.get(c, c) for c in text)
 
 def main():
+    subprocess.run([sys.executable, str(ROOT/'lean_calc/check_proofs.py')], check=True)
     binary = ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
     if any((ROOT/'lean_calc'/name).stat().st_mtime > binary.stat().st_mtime
-           for name in ('SparseGrid.lean', 'Features.lean', 'FeatureTests.lean', 'objects.tcl', 'mac_documents.tcl', 'LeanCalcCore.lean', 'MathFunctions.lean', 'Phase2.lean', 'Phase2Tests.lean', 'AdvancedTests.lean', 'Incremental.lean', 'Presentation.lean', 'Stage3Tests.lean', 'OpenDocument.lean', 'InterchangeTests.lean', 'LeanCalc.lean', 'bridge.c', 'interchange.c')):
+           for name in ('SparseGrid.lean', 'Features.lean', 'FeatureTests.lean', 'objects.tcl', 'mac_documents.tcl', 'LeanCalcCore.lean', 'MathFunctions.lean', 'Phase2.lean', 'Phase2Tests.lean', 'AdvancedTests.lean', 'Incremental.lean', 'Presentation.lean', 'Stage3Tests.lean', 'OpenDocument.lean', 'InterchangeTests.lean', 'LeanCalc.lean', 'bridge.c', 'interchange.c', 'Excel.lean', 'NativePersistence.lean', 'FileFormats.lean', 'pdf_bridge.m', 'formatting.tcl', 'shortcuts.tcl', 'convert_numbers.applescript')):
         raise RuntimeError('Application source changed; run python3 lean_calc/build.py first.')
     result = subprocess.run([str(binary), '--self-test'], check=True, capture_output=True, text=True)
     interactions = subprocess.run([str(binary), '--interaction-self-test'], check=True, capture_output=True, text=True)
@@ -43,13 +44,19 @@ def main():
     if '19 save-and-tabs checks passed' not in save_tabs.stdout:
         raise RuntimeError('Expected 19 save-and-tabs checks.')
     extra_names = []
-    for option, log, expected in [('--math-test', 'math-test-results.log', 82), ('--stage3-test', 'stage3-test-results.log', 30), ('--ods-test', 'ods-test-results.log', 15), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 8), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17)]:
+    for option, log, expected in [('--math-test', 'math-test-results.log', 82), ('--stage3-test', 'stage3-test-results.log', 30), ('--ods-test', 'ods-test-results.log', 15), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 8), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
         extra = subprocess.run([str(binary), option], cwd=ROOT, check=True, capture_output=True, text=True)
         (ROOT/'lean_calc'/log).write_text(extra.stdout)
         passed = [line.removeprefix('PASS: ') for line in extra.stdout.splitlines() if line.startswith('PASS: ')]
         if len(passed) != expected:
             raise RuntimeError(f'{option}: expected {expected} checks, got {len(passed)}')
         extra_names.extend(passed)
+    formats = subprocess.run([sys.executable, str(ROOT/'lean_calc/check_file_formats.py')], cwd=ROOT, check=True, capture_output=True, text=True)
+    (ROOT/'lean_calc/file-format-test-results.log').write_text(formats.stdout)
+    format_names = [line.removeprefix('PASS: ') for line in formats.stdout.splitlines() if line.startswith('PASS: ')]
+    if len(format_names) != 49:
+        raise RuntimeError(f'Expected 49 file-format/formatting checks, got {len(format_names)}')
+    extra_names.extend(format_names)
     with zipfile.ZipFile(ROOT/'lean_calc/examples/Interoperability.ods') as archive:
         first = archive.infolist()[0]
         if first.filename != 'mimetype' or first.compress_type != 0 or first.extra:

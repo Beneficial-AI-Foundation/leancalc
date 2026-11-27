@@ -4,6 +4,9 @@ open Lean Phase2
 
 def styleAt (s : NamedSheet) (i : Nat) : CellStyle :=
   (s.styles.find? (·.cell == i)).getD {cell:=i}
+def fontName (name : String) : String :=
+  if name == "serif" then "Times" else if name == "mono" then "Menlo" else if name == "default" then "Helvetica" else name
+
 def fixed (q : Rat) (digits : Nat := 2) : String := Id.run do
   let scaled := ((MathFunctions.absQ q)*Rat.ofInt (Int.ofNat (10^digits))+mkRat 1 2).floor.toNat
   let text := toString scaled
@@ -37,9 +40,16 @@ def formatted (s : NamedSheet) (i : Nat) (value : String) : String := Id.run do
 def formatCells (m : Model) (rect : Rect) (format : String) : Model := Id.run do
   let s := m.book[m.active]!
   let mut styles := s.styles
+  let anchor := styleAt s (rect.top*26+rect.left)
   for i in rect.indices do
     let previous := styleAt s i
-    let next := if format == "bold" then {previous with bold:=!previous.bold}
+    let next := if format == "bold" then {previous with bold:=!anchor.bold}
+      else if format == "italic" then {previous with italic:=!anchor.italic}
+      else if format == "underline" then {previous with underline:=!anchor.underline}
+      else if format == "strike" then {previous with strike:=!anchor.strike}
+      else if format.startsWith "textcolor:" then {previous with foreground:=format.drop 10 |>.toString}
+      else if format.startsWith "fillcolor:" then {previous with background:=format.drop 10 |>.toString}
+      else if format == "clearformat" then {cell:=i}
       else if format.startsWith "font:" then {previous with fontFamily:=format.drop 5 |>.toString}
       else if format.startsWith "size:" then {previous with fontSize:=(format.drop 5 |>.toString.toNat?).getD 13}
       else {previous with numberFormat:=format}
@@ -110,12 +120,29 @@ def transferStyles (next : Model) (source : Book) (sourceSheet : Nat) (rect : Re
   b := b.set! target {b[target]! with styles:=styles}
   return match before with | some m => updateBook m b next.active | none => {next with book:=b}
 
+-- Repeat cell styles with the same tiling as pasteSelection, reading from
+-- the immutable clipboard snapshot even when source and destination overlap.
+def transferRepeatedStyles (next before : Model) (source : Book) (sourceSheet : Nat) (sourceRect targetRect : Rect) : Model := Id.run do
+  let original := source[sourceSheet]!.styles.filter (fun st => sourceRect.contains st.cell)
+  let mut styles := next.book[next.active]!.styles.filter (fun st => !targetRect.contains st.cell)
+  let height := sourceRect.bottom-sourceRect.top+1
+  let width := sourceRect.right-sourceRect.left+1
+  for row in [0:(targetRect.bottom-targetRect.top+1)/height] do
+    for col in [0:(targetRect.right-targetRect.left+1)/width] do
+      for st in original do
+        let cell := (targetRect.top+row*height+st.cell/26-sourceRect.top)*26 + targetRect.left+col*width+st.cell%26-sourceRect.left
+        styles := styles.push {st with cell:=cell}
+  return updateBook before (next.book.set! next.active {next.book[next.active]! with styles:=styles}) next.active
+
 def filterRows (m : Model) (column : Nat) (query : String) : List Nat :=
   (List.range (m.sheet.size/26)).filter fun row => query == "" ||
     (((cellDisplay m.book m.active (row*26+column)).toLower).splitOn query.toLower).length > 1
 
 def htmlEscape (s : String) : String :=
   s.replace "&" "&amp;" |>.replace "<" "&lt;" |>.replace ">" "&gt;" |>.replace "\"" "&quot;"
+
+def cssFont (name : String) : String :=
+  "&quot;" ++ htmlEscape ((fontName name).replace "\\" "\\\\" |>.replace "\"" "\\\"") ++ "&quot;"
 
 def printHTML (m : Model) : String := Id.run do
   let rect := usedRect m.sheet
@@ -126,8 +153,8 @@ def printHTML (m : Model) : String := Id.run do
     html := html ++ "<tr><th>" ++ toString (row+1) ++ "</th>"
     for col in [:rect.right+1] do
       let st := styleAt m.book[m.active]! (row*26+col)
-      let family := if st.fontFamily == "serif" then "serif" else if st.fontFamily == "mono" then "monospace" else "sans-serif"
-      html := html ++ "<td style=\"background:" ++ (let c := Features.colorAt m.book m.active (row*26+col); if c == "" then "white" else c) ++ ";font-family:" ++ family ++ ";font-size:" ++ toString st.fontSize ++ "px;font-weight:" ++ (if st.bold then "bold" else "normal") ++ "\">" ++ htmlEscape (formatted m.book[m.active]! (row*26+col) (cellDisplay m.book m.active (row*26+col))) ++ "</td>"
+      let family := cssFont st.fontFamily
+      html := html ++ "<td style=\"background:" ++ (let c := Features.colorAt m.book m.active (row*26+col); if c == "" then st.background else c) ++ ";color:" ++ st.foreground ++ ";font-family:" ++ family ++ ";font-size:" ++ toString st.fontSize ++ "px;font-weight:" ++ (if st.bold then "bold" else "normal") ++ ";font-style:" ++ (if st.italic then "italic" else "normal") ++ ";text-decoration:" ++ (if st.underline && st.strike then "underline line-through" else if st.underline then "underline" else if st.strike then "line-through" else "none") ++ "\">" ++ htmlEscape (formatted m.book[m.active]! (row*26+col) (cellDisplay m.book m.active (row*26+col))) ++ "</td>"
     html := html ++ "</tr>"
   return html ++ "</tbody></table>" ++ Features.objectsHTML m
 end Presentation

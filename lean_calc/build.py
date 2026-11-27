@@ -47,7 +47,13 @@ def main():
     updated_ui = '\n'.join(lines) + '\n'
     if updated_ui != ui_text:
         ui_source.write_text(updated_ui)
-    for module in ('SparseGrid', 'LeanCalcCore', 'MathFunctions', 'Phase2', 'Phase2Tests', 'AdvancedTests', 'Incremental', 'Features', 'Presentation', 'Stage3Tests', 'OpenDocument', 'InterchangeTests', 'FeatureTests', 'LeanCalc'):
+    for file, definition, script in [('LeanCalc.lean','shortcutsScript','shortcuts.tcl'), ('LeanCalc.lean','formattingScript','formatting.tcl'), ('FileFormats.lean','numbersScript','convert_numbers.applescript')]:
+        path = SOURCE / file
+        text = path.read_text()
+        literal = 'def ' + definition + ' : String := ' + json.dumps((SOURCE / script).read_text(), ensure_ascii=False)
+        updated = '\n'.join(literal if line.startswith('def ' + definition + ' : String := ') else line for line in text.splitlines()) + '\n'
+        if updated != text: path.write_text(updated)
+    for module in ('SparseGrid', 'LeanCalcCore', 'MathFunctions', 'Phase2', 'Phase2Tests', 'AdvancedTests', 'Incremental', 'Features', 'Presentation', 'Stage3Tests', 'OpenDocument', 'Excel', 'NativePersistence', 'FileFormats', 'InterchangeTests', 'FeatureTests', 'LeanCalc'):
         run(toolchain / 'bin/lean', '-R', SOURCE, '-o', SOURCE / (module + '.olean'), '-c', generated / (module + '.c'), SOURCE / (module + '.lean'))
     # Only replace our own build artifact after successful Lean compilation.
     if APP.exists():
@@ -77,24 +83,27 @@ def main():
         shutil.copy2(dependency, compat / name)
     sdk = subprocess.check_output(['/usr/bin/xcrun', '--show-sdk-path'], text=True).strip()
     run(toolchain / 'bin/leanc', '-O2', '-isysroot', sdk, '-I', SOURCE / 'vendor/tcl9.0.4', '-o', binaries / 'LeanCalc',
-        generated / 'SparseGrid.c', generated / 'LeanCalcCore.c', generated / 'MathFunctions.c', generated / 'Phase2.c', generated / 'Phase2Tests.c', generated / 'AdvancedTests.c', generated / 'Incremental.c', generated / 'Features.c', generated / 'Presentation.c', generated / 'Stage3Tests.c', generated / 'OpenDocument.c', generated / 'InterchangeTests.c', generated / 'FeatureTests.c', generated / 'LeanCalc.c', SOURCE / 'bridge.c', SOURCE / 'interchange.c', '-I', Path(sdk) / 'usr/include/libxml2', '-I', SOURCE / 'vendor/libarchive', '-lxml2', '-larchive.2', '-L', compat, '-L', toolchain / 'lib', '-L', libraries, '-ltcl9.0', '-ltcl9tk9.0',
+        generated / 'SparseGrid.c', generated / 'LeanCalcCore.c', generated / 'MathFunctions.c', generated / 'Phase2.c', generated / 'Phase2Tests.c', generated / 'AdvancedTests.c', generated / 'Incremental.c', generated / 'Features.c', generated / 'Presentation.c', generated / 'Stage3Tests.c', generated / 'OpenDocument.c', generated / 'Excel.c', generated / 'NativePersistence.c', generated / 'FileFormats.c', generated / 'InterchangeTests.c', generated / 'FeatureTests.c', generated / 'LeanCalc.c', SOURCE / 'bridge.c', SOURCE / 'interchange.c', SOURCE / 'pdf_bridge.m', '-framework', 'AppKit', '-framework', 'CoreGraphics', '-I', Path(sdk) / 'usr/include/libxml2', '-I', SOURCE / 'vendor/libarchive', '-lxml2', '-larchive.2', '-L', compat, '-L', toolchain / 'lib', '-L', libraries, '-ltcl9.0', '-ltcl9tk9.0',
         '-Wl,-rpath,@executable_path/../Frameworks')
     build_icon(resources / 'LeanCalc.icns')
     info = {
         'CFBundleExecutable': 'LeanCalc', 'CFBundleName': 'LeanCalc',
         'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'local.productivity.LeanCalc',
         'CFBundleInfoDictionaryVersion': '6.0',
-        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.5.1', 'CFBundleVersion': '11',
+        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.6.2', 'CFBundleVersion': '14',
         'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': '14.0',
         'NSHighResolutionCapable': True,
+        'NSAppleEventsUsageDescription': 'LeanCalc uses Numbers to open Numbers and legacy Excel files and to save Numbers files.',
         'CFBundleDocumentTypes': [
+            {'CFBundleTypeName': 'Spreadsheet', 'CFBundleTypeRole': 'Editor', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['xlsx','numbers','tsv','txt'], 'LSItemContentTypes': ['org.openxmlformats.spreadsheetml.sheet','com.apple.iwork.numbers.sffnumbers','public.tab-separated-values-text']},
+            {'CFBundleTypeName': 'Legacy Excel', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['xls'], 'LSItemContentTypes': ['com.microsoft.excel.xls']},
             {'CFBundleTypeName': 'LeanCalc workbook', 'CFBundleTypeRole': 'Editor',
              'LSHandlerRank': 'Owner', 'LSItemContentTypes': ['local.productivity.leancalc.workbook'],
              'CFBundleTypeExtensions': ['lcalc'], 'CFBundleTypeIconFile': 'LeanCalc.icns'},
-            {'CFBundleTypeName': 'CSV spreadsheet', 'CFBundleTypeRole': 'Viewer',
+            {'CFBundleTypeName': 'CSV spreadsheet', 'CFBundleTypeRole': 'Editor',
              'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['public.comma-separated-values'],
              'CFBundleTypeExtensions': ['csv']},
-            {'CFBundleTypeName': 'OpenDocument spreadsheet', 'CFBundleTypeRole': 'Viewer',
+            {'CFBundleTypeName': 'OpenDocument spreadsheet', 'CFBundleTypeRole': 'Editor',
              'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['org.oasis-open.opendocument.spreadsheet'],
              'CFBundleTypeExtensions': ['ods']},
         ],

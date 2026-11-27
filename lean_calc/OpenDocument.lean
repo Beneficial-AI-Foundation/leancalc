@@ -91,9 +91,11 @@ def readStyle (root : Node) (name : String) (cell : Nat) : Except String CellSty
   let some style := (descendants root "style:style").find? (fun n => attr n "style:name" == name) | throw ("Unknown cell style: "++name)
   let props := (descendants style "style:text-properties").headD default
   for (key,_) in props.attrs do
-    if !["fo:font-weight","fo:font-family","fo:font-size","style:font-name"].contains key then throw ("Unsupported text style property: "++key)
+    if !["fo:font-weight","fo:font-family","fo:font-size","style:font-name","fo:font-style","fo:color","style:text-underline-style","style:text-line-through-style"].contains key then throw ("Unsupported text style property: "++key)
   if !(descendants style "style:paragraph-properties").isEmpty then throw "Per-cell paragraph alignment is outside the supported ODS subset."
-  if !(descendants style "style:table-cell-properties").isEmpty then throw "Cell background/border styles are outside the supported ODS subset."
+  let cellProps := (descendants style "style:table-cell-properties").headD default
+  for (key,_) in cellProps.attrs do
+    if key != "fo:background-color" then throw ("Unsupported cell style property: "++key)
   let family := attr props "fo:font-family" (attr props "style:font-name")
   let size := attr props "fo:font-size" "13pt"
   let some sizeQ := MathFunctions.literal (size.replace "pt" "") | throw "Unsupported font size."
@@ -109,7 +111,8 @@ def readStyle (root : Node) (name : String) (cell : Nat) : Except String CellSty
         found := if !(descendants dataStyle "number:fraction").isEmpty then "fraction" else format
     if found == "" then throw ("Unsupported number format: "++dataName)
     pure found
-  return {cell:=cell,numberFormat:=numberFormat,bold:=(attr props "fo:font-weight" == "bold"), fontFamily:=if family == "Times" || family == "serif" then "serif" else if family == "Menlo" || family == "monospace" then "mono" else "default",fontSize:=sizeQ.floor.toNat}
+  return {cell:=cell,numberFormat:=numberFormat,bold:=(attr props "fo:font-weight" == "bold"),italic:=(attr props "fo:font-style" == "italic"),underline:=(attr props "style:text-underline-style" "none" != "none"),strike:=(attr props "style:text-line-through-style" "none" != "none"),foreground:=attr props "fo:color" "#202124",background:=attr cellProps "fo:background-color" "#ffffff",fontFamily:=if family == "" then "default" else family,fontSize:=sizeQ.floor.toNat}
+
 
 def decode (root : Node) : Except String Book := do
   if root.tag != "office:document-content" then throw "Not an ODS content document."
@@ -193,8 +196,8 @@ def content (book : Book) : Except String String := do
   for si in [:book.size] do
     for st in book[si]!.styles do
       let dataStyle := if st.numberFormat == "general" then "" else " style:data-style-name=\"n"++st.numberFormat++"\""
-      let family := if st.fontFamily == "serif" then "Times" else if st.fontFamily == "mono" then "Menlo" else "Helvetica"
-      xml := xml ++ "<style:style style:name=\"s"++toString si++"c"++toString st.cell++"\" style:family=\"table-cell\""++dataStyle++"><style:text-properties fo:font-weight=\""++(if st.bold then "bold" else "normal")++"\" fo:font-family=\""++family++"\" fo:font-size=\""++toString st.fontSize++"pt\"/></style:style>"
+      let family := escape (Presentation.fontName st.fontFamily)
+      xml := xml ++ "<style:style style:name=\"s"++toString si++"c"++toString st.cell++"\" style:family=\"table-cell\""++dataStyle++"><style:table-cell-properties fo:background-color=\""++st.background++"\"/><style:text-properties fo:font-weight=\""++(if st.bold then "bold" else "normal")++"\" fo:font-family=\""++family++"\" fo:font-size=\""++toString st.fontSize++"pt\" fo:font-style=\""++(if st.italic then "italic" else "normal")++"\" fo:color=\""++st.foreground++"\" style:text-underline-style=\""++(if st.underline then "solid" else "none")++"\" style:text-line-through-style=\""++(if st.strike then "solid" else "none")++"\"/></style:style>"
   for si in [:book.size] do
     for col in book[si]!.columns do
       let name := "col"++toString si++"c"++toString col.column

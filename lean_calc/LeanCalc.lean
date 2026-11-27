@@ -3,6 +3,7 @@ import AdvancedTests
 import Stage3Tests
 import InterchangeTests
 import FeatureTests
+import FileFormats
 open Lean
 
 abbrev Model := Phase2.Model
@@ -37,6 +38,7 @@ initialize selected : IO.Ref Nat ← IO.mkRef 0
 initialize saved : IO.Ref Phase2.Book ← IO.mkRef (Phase2.singleBook emptySheet)
 initialize filePath : IO.Ref String ← IO.mkRef ""
 initialize original : IO.Ref (Option ByteArray) ← IO.mkRef none
+initialize csvDelimiter : IO.Ref Char ← IO.mkRef ','
 
 initialize selectionAnchor : IO.Ref (Option Nat) ← IO.mkRef none
 initialize paintedSelection : IO.Ref (List Nat) ← IO.mkRef []
@@ -218,6 +220,9 @@ def refreshValues : IO Sheet := do
 
 initialize paintedStyles : IO.Ref (Option (Array Phase2.CellStyle × Array Phase2.ColumnStyle)) ← IO.mkRef none
 
+def cellFont (st : Phase2.CellStyle) : IO String :=
+  tk (#["list",Presentation.fontName st.fontFamily,toString st.fontSize,if st.bold then "bold" else "normal",if st.italic then "italic" else "roman"] ++ (if st.underline then #["underline"] else #[]) ++ (if st.strike then #["overstrike"] else #[]))
+
 def refreshStyles : IO Unit := do
   let m ← model.get
   let s := m.book[m.active]!
@@ -227,10 +232,9 @@ def refreshStyles : IO Unit := do
   for st in old.1 do
     cmd #[".grid","tag","delete","style"++toString st.cell]
   for st in s.styles do
-    let family := if st.fontFamily == "serif" then "Times" else if st.fontFamily == "mono" then "Menlo" else "Helvetica"
-    let font ← tk #["list",family,toString st.fontSize,if st.bold then "bold" else "normal"]
+    let font ← cellFont st
     let tag := "style"++toString st.cell
-    cmd #[".grid","tag","configure",tag,"-font",font]
+    cmd #[".grid","tag","configure",tag,"-font",font,"-foreground",st.foreground,"-background",st.background]
     cmd #[".grid","tag","cell","add",tag,← tk #["list",← tk #["list",toString (st.cell/26),String.singleton (Char.ofNat (65+st.cell%26))]]]
   for c in [:26] do
     let style := (s.columns.find? (·.column == c)).getD {column:=c}
@@ -354,8 +358,9 @@ def refresh : IO Unit := do
   refreshFilter
   let i ← selected.get
   let st := Presentation.styleAt m.book[m.active]! i
-  let family := if st.fontFamily == "serif" then "Times" else if st.fontFamily == "mono" then "Menlo" else "Helvetica"
-  cmd #[".grid.editor","configure","-font",← tk #["list",family,toString st.fontSize,if st.bold then "bold" else "normal"]]
+  cmd #[".grid.editor","configure","-font",← cellFont st,"-foreground",st.foreground,"-background",st.background,"-readonlybackground",st.background]
+  if (← tk #["info","commands","calcSyncFormat"]) != "" then
+    cmd #["calcSyncFormat",Presentation.fontName st.fontFamily,toString st.fontSize,if st.bold then "1" else "0",if st.italic then "1" else "0",if st.underline then "1" else "0",if st.strike then "1" else "0",st.foreground,st.background,st.numberFormat]
   let rect ← currentRect
   let label := if rect.top == rect.bottom && rect.left == rect.right then address i else address (rect.top*26+rect.left) ++ ":" ++ address (rect.bottom*26+rect.right)
   cmd #[".addr","configure","-text",label]
@@ -367,12 +372,11 @@ def refresh : IO Unit := do
   cmd #[".grid","focus",toString (i/26)]
   cmd #["calcRevealCell"]
   let path ← filePath.get
-  cmd #["wm","title",".",(if (← model.get).book != (← saved.get) then "* " else "") ++ "LeanCalc 0.5.1 - " ++ (if path == "" then "Untitled" else path)]
+  cmd #["wm","title",".",(if (← model.get).book != (← saved.get) then "* " else "") ++ "LeanCalc 0.6.2 - " ++ (if path == "" then "Untitled" else path)]
   cmd #[".status","configure","-text",address i ++ "  |  " ++ values[i]! ++ ""]
 
 def beginCellEdit (replacement : Option String := none) : IO Unit := do
   clearFormulaPick
-  selectionAnchor.set none
   paintSelection
   if let some text := replacement then cmd #["set", "::calcDraft", text]
   cmd #["set", "::calcEditing", "1"]
@@ -403,33 +407,55 @@ def commit : IO Unit := do
   if next.book != m.book then discard <| unwrap (Phase2.validateBook next.book)
   model.set next
 
-def saveFile (saveAs : Bool) : IO Bool := do
-  commit
-  let old ← filePath.get
-  let path ← if saveAs || old == "" then tk #["tk_getSaveFile","-title","Save workbook (.lcalc) or active sheet (.csv)","-defaultextension",".lcalc","-filetypes","{{Workbook or CSV} {.lcalc .csv}} {{All files} {*}}"] else pure old
-  if path == "" then return false
-  -- A CSV is an export of one sheet, not a saved copy of the full workbook.
-  -- Returning false keeps a save-before-close prompt from discarding formulas
-  -- or other sheets after a CSV export.
-  if path.toLower.endsWith ".csv" then
-    atomicWrite path ((Phase2.exportCSV (← model.get) ',').toUTF8)
-    refresh
-    cmd #[".status","configure","-text","CSV saved: " ++ path ++ " | Active sheet values only; save .lcalc to keep the workbook."]
-    return false
-  let canonical ← IO.FS.realPath ((System.FilePath.mk path).parent.getD ".")
-  let path := (canonical / (System.FilePath.mk path).fileName.getD "Untitled.lcalc").toString
-  -- Resolve symlinks before atomic replacement.
-  let path ← if ← (System.FilePath.mk path).pathExists then pure (← IO.FS.realPath path).toString else pure path
-  let expected ← if path == old then original.get else readOptional path
-  if (← readOptional path) != expected then throw <| IO.userError "File changed on disk. Use Save As to keep both versions."
-  let m ← model.get
-  let bytes := (Phase2.encodeBook m.book m.active).toUTF8
+def chooseSavePath (old : String) : IO String := do
+  let ext := if old == "" then "lcalc" else if FileFormats.extension old == "xls" then "xlsx" else FileFormats.extension old
+  let name := if old == "" then "Untitled."++ext else
+    let name := (System.FilePath.mk old).fileName.getD ("Untitled."++ext)
+    if FileFormats.extension old == "xls" then (name.dropEnd 3).toString++"xlsx" else name
+  tk #["tk_getSaveFile","-title","Save spreadsheet","-defaultextension","."++ext,"-initialfile",name,"-filetypes",FileFormats.saveTypes]
+
+-- The final conflict check is after conversion, immediately before replacement.
+def finishSave (path : String) (expected observed : Option ByteArray) (bytes : ByteArray) : IO Bool := do
+  if observed != expected then throw <| IO.userError "File changed on disk. Use Save As to keep both versions."
   atomicWrite path bytes
   filePath.set path
   original.set (some bytes)
   saved.set (← model.get).book
   refresh
   return true
+
+-- Encoding (including native round-trip verification) finishes before the
+-- final disk check and write. Failed encoding cannot invoke either operation.
+def encodeThenSave (m : Phase2.Model) (path : String) (expected : Option ByteArray)
+    (delimiter : Char) (ours : Bool) : IO Bool := do
+  let bytes ← FileFormats.bytes m path delimiter ours
+  finishSave path expected (← readOptional path) bytes
+
+def saveToPath (old path : String) : IO Bool := do
+  if path == "" then return false
+  if !FileFormats.writable path then throw <| IO.userError "Use .lcalc, .xlsx, .numbers, .ods, .csv, .tsv or .txt. Legacy .xls is input only."
+  let canonical ← IO.FS.realPath ((System.FilePath.mk path).parent.getD ".")
+  let path := (canonical / (System.FilePath.mk path).fileName.getD "Untitled.lcalc").toString
+  let path ← if ← (System.FilePath.mk path).pathExists then pure (← IO.FS.realPath path).toString else pure path
+  let observed ← readOptional path
+  let expected ← if path == old then original.get else pure observed
+  if observed != expected then throw <| IO.userError "File changed on disk. Use Save As to keep both versions."
+  let ours ← if observed.isSome then FileFormats.isOurs path else pure true
+  if FileFormats.needsForeignWarning path observed.isSome ours then
+    let answer ← tk #["tk_messageBox","-type","yesno","-default","no","-icon","warning","-title","Keep the original?","-message","This file was not created by LeanCalc. If it was edited in Excel or Numbers, some information may be lost when LeanCalc overwrites it. It is safer to choose a new filename with Save As. Overwrite anyway?"]
+    if answer != "yes" then return false
+  let m ← model.get
+  if FileFormats.lossy m path then
+    let message := if FileFormats.textFormat path then "This text format saves only the active sheet's displayed values. Formulas, other sheets and formatting will not be kept. Save anyway? Use .lcalc to retain everything." else "Workbook objects (charts, images, pivots, named ranges and custom functions) are not preserved in this format. Save anyway? Use .lcalc to retain everything."
+    let answer ← tk #["tk_messageBox","-type","yesno","-default","no","-icon","warning","-message",message]
+    if answer != "yes" then return false
+  encodeThenSave m path expected (← csvDelimiter.get) ours
+
+def saveFile (saveAs : Bool) : IO Bool := do
+  commit
+  let old ← filePath.get
+  let path ← if saveAs || old == "" || !FileFormats.writable old then chooseSavePath old else pure old
+  saveToPath old path
 
 def mayDiscard : IO Bool := do
   commit
@@ -442,19 +468,15 @@ structure OpenedDocument where
   active : Nat := 0
   path : String := ""
   bytes : Option ByteArray := none
+  delimiter : Char := ','
 
 def readDocument (path : String) : IO OpenedDocument := do
   let path := (← IO.FS.realPath path).toString
-  if path.toLower.endsWith ".ods" then
-    return {book:=← OpenDocument.read path}
+  if ← (System.FilePath.mk path).isDir then
+    throw <| IO.userError "Folder-style Numbers documents must first be saved as a modern single-file document in Numbers."
   let bytes ← IO.FS.readBinFile path
-  let some text := String.fromUTF8? bytes | throw <| IO.userError "File must be UTF-8."
-  if path.toLower.endsWith ".csv" then
-    let base : Model := {book:=Phase2.singleBook (Sheet.blank 26000)}
-    let imported ← unwrap (Phase2.importCSV base text ',')
-    return {book:=imported.book}
-  let (b,active) ← unwrap (Phase2.decodeBook text)
-  return {book:=b,active:=active,path:=path,bytes:=some bytes}
+  let d ← FileFormats.read path bytes
+  return {book:=d.book,active:=d.active,path:=path,bytes:=some bytes,delimiter:=d.delimiter}
 
 def installDocument (d : OpenedDocument) : IO Unit := do
   filterText.set ""
@@ -466,6 +488,7 @@ def installDocument (d : OpenedDocument) : IO Unit := do
   formulaPick.set none
   filePath.set d.path
   original.set d.bytes
+  csvDelimiter.set d.delimiter
 
 def loadFile (path : String) : IO Unit := do
   installDocument (← readDocument path)
@@ -473,8 +496,8 @@ def loadFile (path : String) : IO Unit := do
 def openDocuments (paths : Array String) : IO Unit := do
   if paths.size != 1 then throw <| IO.userError "Please open one file at a time. No files were opened."
   let path := paths[0]!
-  if ![".lcalc",".csv",".ods"].any (fun ext => path.toLower.endsWith ext) then
-    throw <| IO.userError "Open a .lcalc, .csv or .ods file."
+  if !FileFormats.readable path then
+    throw <| IO.userError "Open .lcalc, .xlsx, .numbers, .ods, .csv, .tsv, .txt or .xls."
   -- Fully validate before changing the current workbook or offering to discard it.
   let document ← readDocument path
   if !(← mayDiscard) then return
@@ -485,6 +508,18 @@ def openDocuments (paths : Array String) : IO Unit := do
   cmd #["focus",".grid"]
   if document.path == "" then
     cmd #[".status","configure","-text","Imported as a new workbook. Save as .lcalc; the original file is unchanged."]
+
+def jumpCell (sheet : Sheet) (start : Nat) (direction : String) : Nat := Id.run do
+  let next := moveCell start direction sheet.size
+  let contiguous := sheet[start]! != "" && sheet[next]! != ""
+  let mut current := start
+  for _ in [:sheet.size] do
+    let next := moveCell current direction sheet.size
+    if next == current then return current
+    if contiguous && sheet[next]! == "" then return current
+    current := next
+    if !contiguous && sheet[current]! != "" then return current
+  return current
 
 def dispatch (args : Array String) : IO Unit := do
   match args[0]?.getD "" with
@@ -502,6 +537,66 @@ def dispatch (args : Array String) : IO Unit := do
     selected.set (min ((← model.get).sheet.size-1) (r*26 + c-1))
     refresh
     cmd #["focus",".grid"]
+  | "goto" =>
+    commit
+    let text ← promptArg args 1 "Go to cell or range (for example B12 or A2:C8)"
+    if text != "" then
+      let parts := (text.splitOn ":").map trim
+      if parts.length > 2 then throw <| IO.userError "Enter a cell address or a rectangular range."
+      let some first := Phase2.parseRef (parts.headD "") | throw <| IO.userError "Invalid cell address."
+      let some last := Phase2.parseRef (parts.getLast!) | throw <| IO.userError "Invalid cell address."
+      let size := (← model.get).sheet.size
+      if first.sheet.isSome || last.sheet.isSome || first.row*26+first.col >= size || last.row*26+last.col >= size then
+        throw <| IO.userError "Choose cells on the current sheet, within its row and column limits."
+      selectionAnchor.set (if parts.length == 2 then some (first.row*26+first.col) else none)
+      selected.set (last.row*26+last.col)
+      refresh
+      cmd #["focus",".grid"]
+  | "selectall" | "selectrow" | "selectcolumn" =>
+    commit
+    let rect ← currentRect
+    let rows := (← model.get).sheet.size/26
+    let first := if args[0]! == "selectrow" then rect.top*26 else if args[0]! == "selectcolumn" then rect.left else 0
+    let last := if args[0]! == "selectrow" then rect.bottom*26+25 else if args[0]! == "selectcolumn" then (rows-1)*26+rect.right else rows*26-1
+    selectionAnchor.set (some first); selected.set last; refresh
+    cmd #["focus",".grid"]
+  | "jump" =>
+    commit
+    let m ← model.get
+    let i ← selected.get
+    let target := args[1]?.getD "home"
+    let page := (← tk #["calcPageRows"]).toNat?.getD 20
+    let next := match target with
+      | "home" => 0
+      | "end" => let r := Presentation.usedRect m.sheet; r.bottom*26+r.right
+      | "rowhome" => i/26*26
+      | "rowend" => i/26*26+25
+      | "pageup" => (i/26-page)*26+i%26
+      | "pagedown" => (min (m.sheet.size/26-1) (i/26+page))*26+i%26
+      | d => jumpCell m.sheet i d
+    if args[2]?.getD "" == "extend" then
+      if (← selectionAnchor.get).isNone then selectionAnchor.set (some i)
+    else selectionAnchor.set none
+    selected.set next; refresh; cmd #["focus",".grid"]
+  | "nextsheet" | "prevsheet" =>
+    commit
+    model.modify fun m => {m with active:=if args[0]! == "nextsheet" then min (m.book.size-1) (m.active+1) else m.active-1}
+    selected.set 0; selectionAnchor.set none; refresh; cmd #["focus",".grid"]
+  | "quicksheet" =>
+    commit
+    let m ← model.get
+    let name := ((List.range (m.book.size+2)).map (fun i => "Sheet"++toString (i+1))).find? (fun n => !(m.book.any (fun sheet => sheet.name.toLower == n.toLower)))
+    model.set (← unwrap (Phase2.addSheet m (name.getD "Sheet")))
+    selected.set 0; selectionAnchor.set none; refresh; cmd #["focus",".grid"]
+  | "fillentry" =>
+    let rect ← currentRect
+    let m ← model.get
+    let raw ← tk #["set","::calcDraft"]
+    let i ← selected.get
+    let next ← unwrap (Phase2.pasteSelection m rect #[#[raw]] (some (i/26,i%26)))
+    model.set next; refresh; cmd #["focus",".grid"]
+  | "recalculate" => commit; refresh
+  | "formatcells" => commit; cmd #["calcFormatDialog"]
   | "begin" => beginCellEdit
   | "type" => beginCellEdit (some (args[1]?.getD ""))
   | "apply" => commit; refresh
@@ -614,7 +709,9 @@ def dispatch (args : Array String) : IO Unit := do
   | "format" =>
     commit
     let name := args[1]?.getD "general"
-    model.set (Presentation.formatCells (← model.get) (← currentRect) name)
+    let next := Presentation.formatCells (← model.get) (← currentRect) name
+    discard <| unwrap (Phase2.validateBook next.book)
+    model.set next
     refresh
   | "align" | "width" =>
     commit
@@ -629,7 +726,12 @@ def dispatch (args : Array String) : IO Unit := do
       pure width
       else pure old.width
     let alignment := if args[0]! == "align" then args[1]?.getD "w" else old.alignment
-    model.set (Presentation.columnStyle m col width alignment)
+    let rect ← currentRect
+    let next := (List.range (rect.right-rect.left+1)).foldl (fun m offset =>
+      let col := rect.left+offset
+      let st := (m.book[m.active]!.columns.find? (·.column == col)).getD {column:=col}
+      Presentation.columnStyle m col (if args[0]! == "width" then width else st.width) (if args[0]! == "align" then alignment else st.alignment)) m
+    model.set (Phase2.updateBook m next.book m.active)
     refresh
   | "find" | "findnext" =>
     commit
@@ -663,18 +765,26 @@ def dispatch (args : Array String) : IO Unit := do
     filterText.set ""
     for r in [:(← model.get).sheet.size/26] do cmd #[".grid","move",toString r,"","end"]
     refresh
-  | "print" =>
+  | "exporthtml" =>
     commit
     let path ← tk #["tk_getSaveFile","-title","Export printable sheet","-defaultextension",".html","-filetypes","{{Printable HTML} {.html}}"]
     if path != "" then
       atomicWrite path (Presentation.printHTML (← model.get)).toUTF8
       cmd #[".status","configure","-text","Printable sheet saved. Open the HTML in a browser and choose Print or Save as PDF."]
-  | "new" =>
+  | "print" =>
+    commit
+    let path ← tk #["tk_getSaveFile","-title","Export active sheet as PDF","-defaultextension",".pdf","-filetypes","{{PDF document} {.pdf}}"]
+    if path != "" then
+      atomicWrite path (← FileFormats.pdf (← model.get))
+      cmd #[".status","configure","-text","PDF saved: "++path]
+  | "new" | "close" =>
     if ← mayDiscard then
       filterText.set ""
-      model.set {}; saved.set (Phase2.singleBook emptySheet); selected.set 0; selectionAnchor.set none; cellClipboard.set none; filePath.set ""; original.set none; refresh
+      model.set {}; saved.set (Phase2.singleBook emptySheet); selected.set 0; selectionAnchor.set none; cellClipboard.set none; filePath.set ""; original.set none; csvDelimiter.set ','; refresh
+      if args[0]! == "close" then cmd #["wm","withdraw","."]
+      else cmd #["wm","deiconify","."]
   | "open" =>
-    let path ← tk #["tk_getOpenFile","-filetypes","{{Spreadsheets} {.lcalc .csv .ods}} {{LeanCalc workbook} {.lcalc}} {{CSV spreadsheet} {.csv}} {{OpenDocument spreadsheet} {.ods}}"]
+    let path ← tk #["tk_getOpenFile","-filetypes",FileFormats.fileTypes]
     if path != "" then openDocuments #[path]
   | "quit" => if ← mayDiscard then cmd #["destroy","."]
   | "undo" => commit; model.modify undoEdit; selectionAnchor.set none; refresh
@@ -746,14 +856,18 @@ def dispatch (args : Array String) : IO Unit := do
       if clip.cut then
         if clip.book != m.book then throw <| IO.userError "Workbook changed after Cut. Cut the cells again."
         unwrap (Phase2.moveRect m clip.sourceSheet clip.rect dest)
-      else unwrap (Phase2.pasteTable m dest clip.table (some (clip.rect.top,clip.rect.left)))
-    else unwrap (Phase2.pasteTable m dest (← unwrap (Phase2.parseDelimited text '\t' (m.sheet.size/26))))
-    let next := match clip.filter (fun c => c.text == text) with
-      | some c => Presentation.transferStyles next c.book c.sourceSheet c.rect dest c.cut (some m)
-      | none => next
+      else unwrap (Phase2.pasteSelection m rect clip.table (some (clip.rect.top,clip.rect.left)))
+    else unwrap (Phase2.pasteSelection m rect (← unwrap (Phase2.parseDelimited text '\t' (m.sheet.size/26))))
+    let next ← match clip.filter (fun c => c.text == text) with
+      | some c => do
+        if c.cut then pure (Presentation.transferStyles next c.book c.sourceSheet c.rect dest true (some m))
+        else
+          let target ← unwrap (Phase2.pasteRectangle rect c.table)
+          pure (Presentation.transferRepeatedStyles next m c.book c.sourceSheet c.rect target)
+      | none => pure next
     model.set next
     if clip.any (fun c => c.cut && c.text == text) then cellClipboard.set none
-    selected.set dest; selectionAnchor.set none; refresh
+    refresh
   | "importods" =>
     if ← mayDiscard then
       let path ← tk #["tk_getOpenFile","-filetypes","{{OpenDocument spreadsheet} {.ods}}"]
@@ -785,7 +899,7 @@ def dispatch (args : Array String) : IO Unit := do
     if path != "" then
       atomicWrite path ((Phase2.exportCSV (← model.get) (if args[0]! == "exportcsv" then ',' else ';')).toUTF8)
     refresh
-  | "help" => cmd #["tk_messageBox","-title","LeanCalc help","-message","Click and type; F2 edits. Enter/Tab commit; Escape cancels.\nShift-click, Shift-arrows or drag select a rectangle. Cmd+C/X/V copy, cut and paste cells; Cmd+D/R fill down/right.\nChoose sheets below the grid. Sheet menu adds, renames, deletes sheets and inserts/deletes rows or columns.\nReferences: A1, $A$1, A$1, $A1, Sheet2!A1, 'Annual total'!B2.\nFunctions: SUM, AVERAGE, MIN/MAX, COUNT, IF/IFERROR; SIN/COS/TAN, ABS, SQRT, POWER, LOG, ROUND, MEDIAN, STDEV and more.\nInsert menu: names, charts, images, pivots, pure custom functions. Data menu: validation, conditional formats, function packs, find, sort and filter. Format menu: numbers, fonts and columns. Sheet menu: expand to 1,000 rows.\nFile menu: ODS interchange and printable HTML. Save .lcalc for native precision. Comparisons: = <> < <= > >=.\nFile menu imports/exports UTF-8 CSV with comma or semicolon. CSV import replaces only the active sheet and treats formulas as text.\nNative files save all sheets. Cmd+Z / Shift+Cmd+Z undo/redo across sheets.\nThe bundled LeanCalc.pdf contains reference-adjustment and CSV rules."]
+  | "help" => cmd #["tk_messageBox","-title","LeanCalc help","-message","Click and type; F2 or Ctrl+U edits. Enter/Tab commit; Escape cancels.\nCmd+O opens; Cmd+W closes with a save prompt; Cmd+S saves; Cmd+N creates a new workbook. Cmd+Y redoes. Ctrl+G/F5 goes to a cell or range; Cmd+1 opens Format Cells.\nCmd+arrows jump to data edges; add Shift to extend. Cmd+A selects all; Shift+Space selects rows; Ctrl+Space selects columns. Ctrl+Page Up/Down switches sheets; Shift+F11 adds one. Cmd+Return fills the selection with the current entry.\nShift-click, Shift-arrows or drag select a rectangle. Cmd+C/X/V copy, cut and paste cells; Cmd+D/R fill down/right.\nChoose sheets below the grid. Sheet menu adds, renames, deletes sheets and inserts/deletes rows or columns.\nReferences: A1, $A$1, A$1, $A1, Sheet2!A1, 'Annual total'!B2.\nFunctions: SUM, AVERAGE, MIN/MAX, COUNT, IF/IFERROR; SIN/COS/TAN, ABS, SQRT, POWER, LOG, ROUND, MEDIAN, STDEV and more.\nInsert menu: names, charts, images, pivots, pure custom functions. Data menu: validation, conditional formats, function packs, find, sort and filter. Toolbar: font, size, bold, italic, underline, colors and number formats. Cmd+B/I/U toggles emphasis. Format menu: additional formatting and columns. Sheet menu: expand to 1,000 rows.\nFile menu: Open and Save native, CSV, TSV, ODS, XLSX or Numbers files. Export PDF saves the active sheet. Save .lcalc for native precision. Comparisons: = <> < <= > >=.\nCSV Open detects comma or semicolon and remembers it for Save. XLS/Numbers conversion requires Apple Numbers.\nNative files save all sheets. Cmd+Z / Shift+Cmd+Z undo/redo across sheets.\nThe bundled LeanCalc.pdf contains reference-adjustment and CSV rules."]
   | _ => pure ()
 
 @[export calc_event] def onEvent (args : Array String) : IO Unit := do
@@ -865,18 +979,22 @@ def cellUIScript : String :=
 def sheetTabsScript : String :=
   "set ::calcSheetNames {}\nset ::calcSheetActive -1\nproc calcRevealSheet {} {\n    set tab .sheetbar.tabs.items.t$::calcSheetActive\n    if {![winfo exists $tab]} {return}\n    update idletasks\n    set total [winfo reqwidth .sheetbar.tabs.items]\n    set width [winfo width .sheetbar.tabs]\n    .sheetbar.tabs configure -scrollregion [list 0 0 $total 38]\n    if {$total <= $width} {.sheetbar.tabs xview moveto 0; return}\n    set left [winfo x $tab]\n    set right [expr {$left+[winfo width $tab]}]\n    set offset [expr {[lindex [.sheetbar.tabs xview] 0]*$total}]\n    if {$left < $offset} {\n        .sheetbar.tabs xview moveto [expr {double($left)/$total}]\n    } elseif {$right > $offset+$width} {\n        .sheetbar.tabs xview moveto [expr {double($right-$width)/$total}]\n    }\n}\nproc calcSyncSheets {names active} {\n    if {$names eq $::calcSheetNames && $active == $::calcSheetActive} {return}\n    if {$names ne $::calcSheetNames} {\n        foreach child [winfo children .sheetbar.tabs.items] {destroy $child}\n        set i 0\n        foreach name $names {\n            set tab .sheetbar.tabs.items.t$i\n            frame $tab -background #f3f5f4 -borderwidth 0\n            button $tab.label -text $name -command [list calc sheet $i] -relief flat -borderwidth 0 -highlightthickness 0 -padx 16 -pady 7 -background #f3f5f4 -foreground #4b5550 -activebackground #e5eee8 -activeforeground #176b42 -font TkDefaultFont -takefocus 1\n            frame $tab.line -height 3 -background #f3f5f4\n            pack $tab.label -side top -fill both -expand 1\n            pack $tab.line -side bottom -fill x\n            pack $tab -side left -fill y\n            bind $tab.label <Double-Button-1> [list calcRenameTab $i]\n            incr i\n        }\n        set ::calcSheetNames $names\n    }\n    for {set i 0} {$i < [llength $names]} {incr i} {\n        set tab .sheetbar.tabs.items.t$i\n        set bg [expr {$i == $active ? {white} : {#f3f5f4}}]\n        set fg [expr {$i == $active ? {#176b42} : {#4b5550}}]\n        set line [expr {$i == $active ? {#217346} : {#f3f5f4}}]\n        $tab configure -background $bg\n        $tab.label configure -background $bg -foreground $fg\n        $tab.line configure -background $line\n    }\n    set ::calcSheetActive $active\n    calcRevealSheet\n}\nproc calcRenameTab {index} {\n    calc sheet $index\n    calc renamesheet\n}\n"
 
+def formattingScript : String := "# Formatting commands send data as Tcl arguments; workbook strings are not scripts.\nproc calcSyncFormat {family size bold italic underline strike foreground background numberFormat} {\n    set ::calcFont $family\n    set ::calcFontSize $size\n    set ::calcBold $bold\n    set ::calcItalic $italic\n    set ::calcUnderline $underline\n    set ::calcStrike $strike\n    set ::calcTextColor $foreground\n    set ::calcFillColor $background\n    set ::calcNumberFormat [string totitle $numberFormat]\n    if {[winfo exists .toolbar.text]} {.toolbar.text configure -foreground $foreground}\n    if {[winfo exists .toolbar.fill]} {.toolbar.fill configure -background $background}\n}\nproc calcChooseColor {kind} {\n    set initial [expr {$kind eq \"textcolor\" ? $::calcTextColor : $::calcFillColor}]\n    set color [tk_chooseColor -initialcolor $initial -title [expr {$kind eq \"textcolor\" ? \"Text color\" : \"Cell fill color\"}]]\n    if {$color ne {}} {calc format \"$kind:$color\"}\n}\nproc calcToolTip {widget text} {\n    bind $widget <Enter> [list calcToolTipSchedule $widget $text]\n    bind $widget <Leave> {catch {after cancel $::calcTipTimer}; catch {destroy .tooltip}}\n    bind $widget <ButtonPress> {+catch {after cancel $::calcTipTimer}; catch {destroy .tooltip}}\n}\nproc calcToolTipSchedule {widget text} {\n    catch {after cancel $::calcTipTimer}\n    set ::calcTipTimer [after 600 [list calcToolTipShow $widget $text]]\n}\nproc calcToolTipShow {widget text} {\n    catch {destroy .tooltip}\n    toplevel .tooltip -background #303134\n    wm overrideredirect .tooltip 1\n    label .tooltip.label -text $text -background #303134 -foreground white -padx 7 -pady 4\n    pack .tooltip.label\n    wm geometry .tooltip +[winfo rootx $widget]+[expr {[winfo rooty $widget]+[winfo height $widget]+5}]\n}\nproc calcSetupToolbar {} {\n    ttk::style configure Format.Toolbutton -padding {7 4}\n    ttk::frame .toolbar -padding {8 5}\n    foreach {id label action tip} {open Open open {Open spreadsheet (⌘O)} save Save save {Save (⌘S)} undo ↶ undo {Undo (⌘Z)} redo ↷ redo {Redo (⇧⌘Z)}} {\n        ttk::button .toolbar.$id -text $label -style Format.Toolbutton -command [list calc $action] -takefocus 0\n        pack .toolbar.$id -side left -padx 1\n        calcToolTip .toolbar.$id $tip\n    }\n    ttk::separator .toolbar.sep -orient vertical\n    pack .toolbar.sep -side left -fill y -padx 7\n    ttk::combobox .toolbar.font -textvariable ::calcFont -values [lsort -dictionary -unique [font families]] -width 18 -state readonly\n    ttk::combobox .toolbar.size -textvariable ::calcFontSize -values {6 8 9 10 11 12 13 14 16 18 20 24 28 32 36 48 72 96} -width 3\n    pack .toolbar.font .toolbar.size -side left -padx 3\n    bind .toolbar.font <<ComboboxSelected>> {calc format \"font:$::calcFont\"}\n    bind .toolbar.size <<ComboboxSelected>> {calc format \"size:$::calcFontSize\"}\n    bind .toolbar.size <Return> {calc format \"size:$::calcFontSize\"; focus .grid; break}\n    calcToolTip .toolbar.font {Font family}\n    calcToolTip .toolbar.size {Font size (6–96)}\n    foreach {id text variable shortcut} {bold B calcBold ⌘B italic I calcItalic ⌘I underline U calcUnderline ⌘U strike S̶ calcStrike {Strikethrough}} {\n        ttk::checkbutton .toolbar.$id -text $text -style Format.Toolbutton -variable ::$variable -command [list calc format $id] -takefocus 0\n        pack .toolbar.$id -side left -padx 1\n        calcToolTip .toolbar.$id \"[string totitle $id] ($shortcut)\"\n    }\n    button .toolbar.text -text A -relief flat -borderwidth 0 -command {calcChooseColor textcolor} -padx 7 -takefocus 0\n    button .toolbar.fill -text ▧ -relief flat -borderwidth 0 -command {calcChooseColor fillcolor} -padx 7 -takefocus 0\n    pack .toolbar.text .toolbar.fill -side left -padx 2\n    calcToolTip .toolbar.text {Text color}\n    calcToolTip .toolbar.fill {Cell fill color}\n    ttk::separator .toolbar.sep2 -orient vertical\n    pack .toolbar.sep2 -side left -fill y -padx 7\n    ttk::combobox .toolbar.number -textvariable ::calcNumberFormat -values {General Number Currency Percent Date Fraction Scientific} -state readonly -width 10\n    pack .toolbar.number -side left -padx 3\n    bind .toolbar.number <<ComboboxSelected>> {calc format [string tolower $::calcNumberFormat]}\n    calcToolTip .toolbar.number {Number format}\n    foreach {id label align} {left ⏴ w center ☰ center right ⏵ e} {\n        ttk::button .toolbar.$id -text $label -style Format.Toolbutton -command [list calc align $align] -takefocus 0\n        pack .toolbar.$id -side left\n        calcToolTip .toolbar.$id \"Align selected columns $id\"\n    }\n    grid .toolbar -row 0 -column 0 -columnspan 5 -sticky ew\n    foreach w {.addr .fx .formula .apply} {grid configure $w -row 1}\n    grid configure .grid -row 2\n    grid configure .ys -row 2\n    grid configure .xs -row 3\n    grid configure .sheetbar -row 4\n    grid configure .status -row 5\n    grid rowconfigure . 1 -weight 0\n    grid rowconfigure . 2 -weight 1\n}\n"
+
+def shortcutsScript : String := "# Spreadsheet bindings are installed before the grid's catch-all KeyPress.\n# Text editing keeps the entry widget's clipboard and selection semantics.\nproc calcShortcut {widget args} {\n    if {[winfo toplevel $widget] ne {.}} {return 0}\n    set action [lindex $args 0]\n    set textEditing [expr {$widget eq {.formula} || ($widget eq {.grid.editor} && $::calcEditing) || [winfo class $widget] in {TCombobox TSpinbox}}]\n    if {$textEditing && $action in {copy cut paste selectall}} {\n        if {$action eq {selectall}} {$widget selection range 0 end} else {\n            event generate $widget <<[string totitle $action]>>\n        }\n        return 1\n    }\n    calc {*}$args\n    return 1\n}\nproc calcBindShortcut {sequence args} {\n    foreach widget {. .grid .formula .grid.editor} {\n        bind $widget $sequence \"if {\\[calcShortcut %W $args\\]} {break}\"\n    }\n}\nproc calcGridShortcut {widget args} {\n    if {$widget eq {.grid.editor} && $::calcEditing} {return 0}\n    calc {*}$args\n    return 1\n}\nproc calcBindGridShortcut {sequence args} {\n    foreach widget {.grid .grid.editor} {\n        bind $widget $sequence \"if {\\[calcGridShortcut %W $args\\]} {break}\"\n    }\n}\nproc calcSetupShortcuts {} {\n    foreach {key action} {\n        n new o open w close s save Shift-S saveas q quit\n        z undo y redo Shift-Z redo c copy x cut v paste a selectall\n        b {format bold} i {format italic} u {format underline} Shift-X {format strike}\n        d filldown r fillright f find p print 1 formatcells\n        equal recalculate Return fillentry Shift-Return up slash help\n    } {\n        foreach modifier {Command Control} {calcBindShortcut <$modifier-$key> {*}$action}\n    }\n    # Excel for Mac uses Control-U for editing and Control-G for Go To.\n    calcBindShortcut <Control-u> begin\n    calcBindShortcut <Control-g> goto\n    calcBindShortcut <Command-g> findnext\n    calcBindShortcut <Control-5> format strike\n    foreach {key action} {F1 help F5 goto F9 recalculate F12 saveas Shift-F5 find Shift-F11 quicksheet} {\n        calcBindShortcut <$key> {*}$action\n    }\n    foreach {key format} {asciitilde general exclam number dollar currency percent percent asciicircum scientific numbersign date} {\n        calcBindShortcut <Control-Shift-$key> format $format\n    }\n    foreach direction {Up Down Left Right} {\n        foreach modifier {Command Control} {\n            calcBindGridShortcut <$modifier-$direction> jump [string tolower $direction]\n            calcBindGridShortcut <$modifier-Shift-$direction> jump [string tolower $direction] extend\n        }\n    }\n    foreach {key target} {Home rowhome End rowend Control-Home home Control-End end Prior pageup Next pagedown} {\n        calcBindGridShortcut <$key> jump $target\n        calcBindGridShortcut <Shift-$key> jump $target extend\n    }\n    foreach {key action} {\n        Control-space selectcolumn Shift-space selectrow\n        Control-Shift-space selectall Command-Shift-space selectall\n        Control-Next nextsheet Control-Prior prevsheet\n        Option-Right nextsheet Option-Left prevsheet\n        Control-u begin\n    } {calcBindGridShortcut <$key> $action}\n    # Display discoverable equivalents in the native menus.\n    foreach {menu label shortcut} {\n        file New Command-N file Open... Command-O file Close Command-W file Save Command-S file {Save As...} Shift-Command-S file Quit Command-Q\n        edit Undo Command-Z edit Redo Command-Y edit {Cut cells} Command-X edit {Copy cells} Command-C edit {Paste cells} Command-V\n        edit {Select all} Command-A edit {Fill Down} Command-D edit {Fill Right} Command-R\n        format {Format Cells...} Command-1 format Bold Command-B format Italic Command-I format Underline Command-U format Strikethrough Shift-Command-X\n        data Find... Command-F data {Go To...} Control-G\n    } {.menu.$menu entryconfigure $label -accelerator $shortcut}\n}\nproc calcFormatDialog {} {\n    if {[winfo exists .cellformat]} {raise .cellformat; return}\n    toplevel .cellformat\n    wm title .cellformat {Format Cells}\n    wm transient .cellformat .\n    ttk::frame .cellformat.body -padding 16\n    pack .cellformat.body -fill both -expand 1\n    set f .cellformat.body\n    ttk::label $f.fl -text Font\n    ttk::combobox $f.font -textvariable ::calcFont -values [lsort -dictionary -unique [font families]] -state readonly -width 24\n    ttk::label $f.sl -text Size\n    ttk::combobox $f.size -textvariable ::calcFontSize -values {6 8 9 10 11 12 13 14 16 18 20 24 28 32 36 48 72 96} -width 5 -state readonly\n    grid $f.fl $f.font $f.sl $f.size -padx 4 -pady 5\n    bind $f.font <<ComboboxSelected>> {calc format \"font:$::calcFont\"}\n    bind $f.size <<ComboboxSelected>> {calc format \"size:$::calcFontSize\"}\n    foreach {id label variable} {bold Bold calcBold italic Italic calcItalic underline Underline calcUnderline strike Strikethrough calcStrike} {\n        ttk::checkbutton $f.$id -text $label -variable ::$variable -command [list calc format $id]\n    }\n    grid $f.bold $f.italic $f.underline $f.strike -padx 4 -pady 8\n    ttk::label $f.nl -text {Number format}\n    ttk::combobox $f.number -textvariable ::calcNumberFormat -values {General Number Currency Percent Date Fraction Scientific} -state readonly\n    bind $f.number <<ComboboxSelected>> {calc format [string tolower $::calcNumberFormat]}\n    grid $f.nl $f.number -padx 4 -pady 5\n    ttk::button $f.text -text {Text color…} -command {calcChooseColor textcolor}\n    ttk::button $f.fill -text {Fill color…} -command {calcChooseColor fillcolor}\n    ttk::button $f.done -text Done -command {destroy .cellformat; focus .grid}\n    grid $f.text $f.fill $f.done -padx 4 -pady 10\n    bind .cellformat <Escape> {destroy .cellformat; focus .grid; break}\n    bind .cellformat <Return> {destroy .cellformat; focus .grid; break}\n    focus $f.font\n}\nproc calcPageRows {} {\n    set rowheight [ttk::style lookup LeanCalc.Treeview -rowheight]\n    if {![string is integer -strict $rowheight] || $rowheight < 1} {set rowheight 28}\n    return [expr {max(1, ([winfo height .grid]-$rowheight)/$rowheight)}]\n}\n# Clicking the Dock icon after Close shows a fresh workbook.\nproc ::tk::mac::ReopenApplication {} {wm deiconify .; raise .; focus .grid}\nproc ::tk::mac::Quit {} {calc quit}\n"
+
 def setupUI : IO Unit := do
   setupGridStyle
   script cellUIScript
   script sheetTabsScript
   script "proc calcSheetName {initial {title {Sheet name}}} {\n    if {[winfo exists .sheetName]} {destroy .sheetName}\n    set ::sheetNameDraft $initial\n    set ::sheetNameResult {}\n    toplevel .sheetName\n    wm title .sheetName $title\n    wm transient .sheetName .\n    ttk::label .sheetName.label -text $title\n    ttk::entry .sheetName.name -textvariable ::sheetNameDraft -width 32\n    ttk::button .sheetName.ok -text OK -command {set ::sheetNameResult $::sheetNameDraft; destroy .sheetName}\n    ttk::button .sheetName.cancel -text Cancel -command {destroy .sheetName}\n    grid .sheetName.label -row 0 -column 0 -columnspan 2 -padx 12 -pady 8\n    grid .sheetName.name -row 1 -column 0 -columnspan 2 -padx 12 -pady 8\n    grid .sheetName.ok .sheetName.cancel -padx 12 -pady 8\n    bind .sheetName.name <Return> {.sheetName.ok invoke; break}\n    bind .sheetName <Escape> {destroy .sheetName; break}\n    wm protocol .sheetName WM_DELETE_WINDOW {destroy .sheetName}\n    tkwait visibility .sheetName\n    grab .sheetName\n    focus .sheetName.name\n    .sheetName.name selection range 0 end\n    tkwait window .sheetName\n    return $::sheetNameResult\n}\n"
-  script "wm geometry . 1080x680; wm minsize . 640 360; wm protocol . WM_DELETE_WINDOW {calc quit}; menu .menu; . configure -menu .menu"
+  script "wm geometry . 1080x680; wm minsize . 640 360; wm protocol . WM_DELETE_WINDOW {calc close}; menu .menu; . configure -menu .menu"
   for (name, title, entries) in [
-    ("file", "File", [("New", "new"), ("Open...", "open"), ("Save", "save"), ("Save As...", "saveas"), ("Export printable sheet...", "print"), ("Import ODS...", "importods"),("Export ODS...", "exportods"),("Import CSV (comma)...", "importcsv"), ("Import CSV (semicolon)...", "importsemicolon"), ("Export CSV (comma)...", "exportcsv"), ("Export CSV (semicolon)...", "exportsemicolon"), ("Quit", "quit")]),
-    ("edit", "Edit", [("Undo", "undo"), ("Redo", "redo"), ("Cut cells", "cut"), ("Copy cells", "copy"), ("Paste cells", "paste"), ("Clear cells", "clear"), ("Fill Down", "filldown"), ("Fill Right", "fillright")]),
-    ("format", "Format", [("General", "format general"),("Number (2 decimals)", "format number"),("Currency ($)", "format currency"),("Date (YYYY-MM-DD)", "format date"),("Percent", "format percent"),("Fraction", "format fraction"),("Bold", "format bold"),("Font: sans serif", "format font:default"),("Font: serif", "format font:serif"),("Font: monospace", "format font:mono"),("Font size: 10", "format size:10"),("Font size: 13", "format size:13"),("Font size: 16", "format size:16"),("Column: align left", "align w"),("Column: align center", "align center"),("Column: align right", "align e"),("Column width...", "width")]),
+    ("file", "File", [("New", "new"), ("Open...", "open"), ("Close", "close"), ("Save", "save"), ("Save As...", "saveas"), ("Export PDF...", "print"), ("Export HTML...", "exporthtml"), ("Quit", "quit")]),
+    ("edit", "Edit", [("Undo", "undo"), ("Redo", "redo"), ("Cut cells", "cut"), ("Copy cells", "copy"), ("Paste cells", "paste"), ("Select all", "selectall"), ("Clear cells", "clear"), ("Fill Down", "filldown"), ("Fill Right", "fillright")]),
+    ("format", "Format", [("Format Cells...", "formatcells"),("General", "format general"),("Number (2 decimals)", "format number"),("Currency ($)", "format currency"),("Date (YYYY-MM-DD)", "format date"),("Percent", "format percent"),("Fraction", "format fraction"),("Bold", "format bold"),("Italic", "format italic"),("Underline", "format underline"),("Strikethrough", "format strike"),("Clear formatting", "format clearformat"),("Font: sans serif", "format font:default"),("Font: serif", "format font:serif"),("Font: monospace", "format font:mono"),("Font size: 10", "format size:10"),("Font size: 13", "format size:13"),("Font size: 16", "format size:16"),("Column: align left", "align w"),("Column: align center", "align center"),("Column: align right", "align e"),("Column width...", "width")]),
     ("insert", "Insert", [("Named range...", "name"),("Chart...", "chart"),("PNG image...", "image"),("Pivot table...", "pivot"),("Custom function...", "function"),("Sheet objects...", "objects"),("Remove object...", "removeobject")]),
-    ("data", "Data", [("Validation...", "validation"),("Conditional format...", "condition"),("Refresh pivot table", "refreshpivot"),("Import function pack...", "importfunctions"),("Export function pack...", "exportfunctions"),("Find...", "find"),("Find next", "findnext"),("Sort by active column: ascending", "sortup"),("Sort by active column: descending", "sortdown"),("Filter active column...", "filter"),("Clear filter", "clearfilter")]),
+    ("data", "Data", [("Validation...", "validation"),("Conditional format...", "condition"),("Refresh pivot table", "refreshpivot"),("Import function pack...", "importfunctions"),("Export function pack...", "exportfunctions"),("Find...", "find"),("Go To...", "goto"),("Find next", "findnext"),("Sort by active column: ascending", "sortup"),("Sort by active column: descending", "sortdown"),("Filter active column...", "filter"),("Clear filter", "clearfilter")]),
     ("sheet", "Sheet", [("Expand to 1,000 rows", "expand"),("Add sheet...", "addsheet"), ("Rename sheet...", "renamesheet"), ("Delete sheet", "deletesheet"), ("Insert row", "insertrow"), ("Delete row", "deleterow"), ("Insert column", "insertcolumn"), ("Delete column", "deletecolumn")]),
     ("help", "Help", [("User guide and shortcuts", "help")])] do
     cmd #["menu",".menu."++name,"-tearoff","0"]
@@ -918,15 +1036,13 @@ def setupUI : IO Unit := do
     cmd #["bind", ".grid", "<"++key++">", "calc "++action++"; break"]
   for (key, action) in [("Up","up"),("Down","down"),("Left","left"),("Right","right")] do
     cmd #["bind", ".grid", "<Shift-"++key++">", "calc extendmove "++action++"; break"]
-  for (key, action) in [("f","find"),("g","findnext"),("d","filldown"),("r","fillright"),("n","new"),("o","open"),("s","save"),("Shift-S","saveas"),("q","quit"),("z","undo"),("Shift-Z","redo"),("c","copy"),("x","cut"),("v","paste")] do
-    for modifier in ["Command", "Control"] do
-      let binding := "<"++modifier++"-"++key++">"
-      for widget in [".", ".grid", ".formula", ".grid.editor"] do
-        let virtual := if action == "copy" then "Copy" else if action == "cut" then "Cut" else if action == "paste" then "Paste" else ""
-        let handler := if virtual != "" && (widget == ".formula" || widget == ".grid.editor") then
-          "event generate "++widget++" <<"++virtual++">>; break"
-          else "calc "++action++"; break"
-        cmd #["bind", widget, binding, handler]
+  script formattingScript
+  cmd #["calcSetupToolbar"]
+  script shortcutsScript
+  cmd #["calcSetupShortcuts"]
+  cmd #[".menu.format","entryconfigure","Bold","-accelerator","Command-B"]
+  cmd #[".menu.format","entryconfigure","Italic","-accelerator","Command-I"]
+  cmd #[".menu.format","entryconfigure","Underline","-accelerator","Command-U"]
   refresh
   cmd #["focus",".grid"]
 
@@ -1075,8 +1191,10 @@ def interactionTests : IO Unit := do
   check "Invalid draft blocks navigation without losing original data" (rejected && (← selected.get) == 0 && (← model.get).sheet[0]! == "=B2*2")
   dispatch #["cancel"]
   let channel ← tk #["file", "tempfile", "interactionTestPath"]
-  let path ← tk #["set", "interactionTestPath"]
+  let base ← tk #["set", "interactionTestPath"]
   cmd #["close", channel]
+  IO.FS.removeFile base
+  let path := base ++ ".lcalc"
   try
     filePath.set path
     original.set (← readOptional path)
@@ -1156,6 +1274,34 @@ def guiTests : IO Unit := do
   cmd #["update"]
   check "GUI switching to the first tab scrolls it back into view" ((← model.get).active == 0 && (← tk #["expr","[lindex [.sheetbar.tabs xview] 0] == 0"]) == "1")
   check "GUI sheet strip resizes without Tcl errors" ((← tk #["set","::testErrors"]) == "")
+  dispatch #["select","0","1"]
+  script "focus -force .grid; event generate .grid <Command-b>; update"
+  check "GUI Command-B applies bold" ((Presentation.styleAt (← model.get).book[0]! 0).bold)
+  cmd #[".toolbar.italic","invoke"]
+  check "GUI italic toolbar button applies formatting" ((Presentation.styleAt (← model.get).book[0]! 0).italic)
+  script "event generate .grid <Command-u>; update"
+  check "GUI Command-U applies underline" ((Presentation.styleAt (← model.get).book[0]! 0).underline)
+  script "set ::calcFont {Courier New}; event generate .toolbar.font <<ComboboxSelected>>; update"
+  check "GUI font picker applies the selected family" ((Presentation.styleAt (← model.get).book[0]! 0).fontFamily == "Courier New")
+  check "GUI toolbar actions complete without Tcl errors" ((← tk #["set","::testErrors"]) == "")
+  dispatch #["goto","B1"]
+  dispatch #["type","=A1+1"]; dispatch #["apply"]
+  script "focus -force .grid; event generate .grid <Command-c>; update"
+  dispatch #["goto","D2:E3"]
+  script "focus -force .grid; event generate .grid <Command-v>; update"
+  check "GUI Command-V fills a selected range and adjusts formula references" ((← model.get).sheet[29]! == "=C2+1" && (← model.get).sheet[56]! == "=D3+1")
+  script "event generate .grid <Command-z>; event generate .grid <Command-y>; update"
+  check "GUI Command-Y restores a range paste after Undo" ((← model.get).sheet[56]! == "=D3+1")
+  script "event generate .grid <Command-1>; update"
+  check "GUI Command-1 opens Format Cells" ((← tk #["winfo","exists",".cellformat"]) == "1")
+  script "destroy .cellformat; focus -force .grid; event generate .grid <Control-Home>; update"
+  check "GUI Control-Home returns to A1" ((← selected.get) == 0)
+  saved.set (← model.get).book
+  script "event generate .grid <Command-w>; update"
+  check "GUI Command-W withdraws the document window" ((← tk #["wm","state","."]) == "withdrawn")
+  script "::tk::mac::ReopenApplication; update"
+  check "GUI Dock reopening restores the document window" ((← tk #["wm","state","."]) == "normal")
+  check "GUI expanded shortcuts complete without Tcl errors" ((← tk #["set","::testErrors"]) == "")
   cmd #["destroy", "."]
   IO.println s!"{← passed.get} GUI checks passed."
 
@@ -1167,7 +1313,7 @@ def guiRenderBenchmark : IO Unit := do
   setupUI
   script "focus -force .grid; update"
   let reportPath ← tk #["file", "normalize", ← tk #["file", "join", ← tk #["file", "dirname", ← tk #["info", "nameofexecutable"]], "..", "..", "..", "LeanCalc-render-benchmark.log"]]
-  let mut report := "LeanCalc 0.5.1: real Tk keyboard + repaint benchmark\n"
+  let mut report := "LeanCalc 0.6.2: real Tk keyboard + repaint benchmark\n"
   IO.FS.writeFile reportPath report
   for (size, label) in [(4096, "strip"), (1, "legacy one-pixel tile"), (4096, "strip repeated")] do
     cmd #["calcGridHorizontal", "configure", "-width", toString size]
@@ -1244,8 +1390,10 @@ def performanceTests : IO Unit := do
   dispatch #["apply"]
   check "Formula errors replace previous cached values" ((← tk #["set", "::calcDisplay"]) == "#DIV/0!")
   let channel ← tk #["file", "tempfile", "performanceTestPath"]
-  let path ← tk #["set", "performanceTestPath"]
+  let base ← tk #["set", "performanceTestPath"]
   cmd #["close", channel]
+  IO.FS.removeFile base
+  let path := base ++ ".lcalc"
   try
     IO.FS.writeFile path (encode (put emptySheet 0 "=7+8"))
     loadFile path
@@ -1318,8 +1466,10 @@ def phase2InteractionTests : IO Unit := do
   dispatch #["undo"]
   check "Undo restores a deleted sheet and activates it" ((← model.get).book.size == 2 && (← model.get).active == 1)
   let channel ← tk #["file","tempfile","phase2Path"]
-  let path ← tk #["set","phase2Path"]
+  let base ← tk #["set","phase2Path"]
   cmd #["close",channel]
+  IO.FS.removeFile base
+  let path := base ++ ".lcalc"
   let csvChannel ← tk #["file","tempfile","phase2CSVPath"]
   let csvPath ← tk #["set","phase2CSVPath"]
   cmd #["close",csvChannel]
@@ -1476,7 +1626,7 @@ def saveTabsTests : IO Unit := do
   let base := (← IO.FS.realPath (← tk #["set","saveTestBase"])).toString
   cmd #["close",channel]
   let csv := base ++ ".csv"
-  let upper := base ++ ".CSV"
+  let upper := base ++ "-upper.CSV"
   let native := base ++ ".lcalc"
   try
     model.set (singleModel (put (put emptySheet 0 "=2+3") 1 "a,\"λ\""))
@@ -1487,8 +1637,8 @@ def saveTabsTests : IO Unit := do
     cmd #["set","::saveTestPath",csv]
     let persisted ← saveFile true
     check "Save As with a CSV suffix writes quoted UTF-8 CSV values" ((← IO.FS.readFile csv) == "5,\"a,\"\"λ\"\"\"\r\n")
-    check "CSV Save As is not mistaken for saving the entire workbook" (!persisted && (← filePath.get) == "" && (← model.get).book != (← saved.get))
-    check "Save dialog permits both native and CSV filename extensions" ((← tk #["dict","get",← tk #["set","::saveOptions"],"-filetypes"]) == "{{Workbook or CSV} {.lcalc .csv}} {{All files} {*}}")
+    check "Confirmed CSV Save As becomes the saved document path" (persisted && (← filePath.get) == csv && (← model.get).book == (← saved.get))
+    check "Save dialog permits both native and CSV filename extensions" ((← tk #["dict","get",← tk #["set","::saveOptions"],"-filetypes"]) == FileFormats.saveTypes)
     cmd #["set","::saveTestPath",native]
     let persisted ← saveFile true
     let bytes ← IO.FS.readBinFile native
@@ -1497,18 +1647,18 @@ def saveTabsTests : IO Unit := do
     cmd #["set","::saveTestPath",upper]
     discard <| saveFile true
     check "Uppercase CSV extension also exports and commits the pending draft" ((← IO.FS.readFile upper) == "7,\"a,\"\"λ\"\"\"\r\n" && (← model.get).sheet[0]! == "=3+4")
-    check "CSV export preserves the native path and conflict baseline" ((← filePath.get) == native && (← original.get) == some bytes && (← IO.FS.readBinFile native) == bytes)
-    check "CSV export preserves formulas, other sheets, and unsaved changes" ((← model.get).book.size == 2 && (← model.get).sheet[0]! == "=3+4" && (← saved.get) != (← model.get).book)
+    check "CSV Save As updates its conflict baseline and leaves the earlier native file intact" ((← filePath.get) == upper && (← original.get) == some (← IO.FS.readBinFile upper) && (← IO.FS.readBinFile native) == bytes)
+    check "Confirmed CSV save retains the in-memory workbook" ((← model.get).book.size == 2 && (← model.get).sheet[0]! == "=3+4" && (← saved.get) == (← model.get).book)
     let persisted ← saveFile false
-    check "Save after CSV export still updates the native workbook" (persisted && (Phase2.decodeBook (← IO.FS.readFile native)).toOption == some ((← model.get).book,0))
+    check "Save after CSV Save As overwrites the same CSV" (persisted && (← filePath.get) == upper && (← IO.FS.readFile upper).startsWith "7,")
     cmd #["set","::saveTestPath",""]
     let cancelled ← saveFile true
-    check "Cancelling Save As leaves existing files unchanged" (!cancelled && (← filePath.get) == native && (← IO.FS.readFile upper).startsWith "7,")
+    check "Cancelling Save As leaves existing files unchanged" (!cancelled && (← filePath.get) == upper && (← IO.FS.readFile upper).startsWith "7,")
     filePath.set ""
     dispatch #["type","9"]
     cmd #["set","::saveTestPath",csv]
     let discarded ← mayDiscard
-    check "CSV during save-before-close keeps the unsaved workbook open" (!discarded && (← model.get).sheet[0]! == "9" && (← model.get).book.size == 2)
+    check "CSV save-before-close proceeds only after the loss warning is accepted" (discarded && (← model.get).sheet[0]! == "9" && (← model.get).book.size == 2)
     model.modify (fun m => {m with active:=1})
     refresh
     dispatch #["type","42"]
@@ -1657,17 +1807,18 @@ def documentOpenTests : IO Unit := do
     check "Missing dropped files leave the current workbook intact" (failed && (← model.get).book == before.book)
     let failed ← try dispatch #["opendocuments",a,b]; pure false catch _ => pure true
     check "Multiple-file drops are rejected without silently replacing workbooks" (failed && (← model.get).book == before.book)
-    let failed ← try dispatch #["opendocuments","unsupported.xlsx"]; pure false catch _ => pure true
+    let failed ← try dispatch #["opendocuments","unsupported.zip"]; pure false catch _ => pure true
     check "Unsupported file types receive a clear rejection" failed
     dispatch #["opendocuments",csv]
-    check "Dropped CSV files import as new unsaved workbooks" ((← filePath.get) == "" && (← original.get).isNone && (← saved.get).isEmpty && (← model.get).sheet[26]! == "5")
+    check "Dropped CSV files retain their original path and saved baseline" ((← filePath.get) == csv && (← original.get).isSome && (← saved.get) == (← model.get).book && (← model.get).sheet[26]! == "5")
     check "Dropped CSV formula-looking fields remain literal text" ((← model.get).sheet[27]! == "'=2+2")
-    cmd #["set","::openAnswer","yes"]
+    dispatch #["type","pending"]
+    cmd #["set","::openAnswer","cancel"]
     dispatch #["opendocuments",a]
-    check "Cancelling Save As cancels the document switch" ((← filePath.get) == "" && (← model.get).sheet[26]! == "5")
+    check "Cancelling the save prompt cancels the document switch" ((← filePath.get) == csv && (← model.get).sheet[26]! == "5")
     cmd #["set","::openAnswer","no"]
     dispatch #["opendocuments",ods]
-    check "Dropped ODS files import without becoming the native Save target" ((← model.get).sheet[0]! == "34" && (← filePath.get) == "" && (← saved.get).isEmpty)
+    check "Dropped ODS files retain their path for ordinary Save" ((← model.get).sheet[0]! == "34" && (← filePath.get) == ods && (← saved.get) == (← model.get).book)
     cmd #["set","::calcDocumentsBusy","1"]
     cmd #["::tk::mac::OpenDocument",a]
     cmd #["update","idletasks"]
@@ -1683,17 +1834,287 @@ def documentOpenTests : IO Unit := do
     check "Save-before-open persists edits before installing the dropped workbook" (savedA[0]!.cells[0]! == "88" && (← model.get).book == bb)
   IO.println s!"{← passed.get} document-open checks passed."
 
+def fileFormatTests (numbers : Bool := false) : IO Unit := do
+  setupPerformanceTest
+  script "set ::saveAnswer yes; set ::saveMessages {}; set ::saveDialogs 0; proc tk_messageBox {args} {lappend ::saveMessages $args; return $::saveAnswer}; proc tk_getSaveFile {args} {incr ::saveDialogs; return {}}"
+  check "CSV detects semicolons outside quoted comma-containing fields" ((FileFormats.csvInput "name;value\r\n\"a,b\";12\r\n").2 == ';')
+  check "CSV detects commas outside quoted semicolon-containing fields" ((FileFormats.csvInput "name,value\n\"a;b\",12\n").2 == ',')
+  check "CSV removes a UTF-8 BOM and honors Excel separator directives" (FileFormats.csvInput "\uFEFFsep=;\r\n1;2\r\n" == ("1;2\r\n",';'))
+  check "Ambiguous one-column CSV defaults to comma" ((FileFormats.csvInput "one\ntwo\n").2 == ',')
+  check "Only existing foreign XLSX and Numbers files need the provenance warning" (FileFormats.needsForeignWarning "A.XLSX" true false && FileFormats.needsForeignWarning "a.numbers" true false && !FileFormats.needsForeignWarning "a.xlsx" false false && !FileFormats.needsForeignWarning "a.xlsx" true true && !FileFormats.needsForeignWarning "a.csv" true false)
+  check "Excel relationships cannot traverse outside their package" ((Excel.partPath "xl/workbook.xml" "../../outside.xml").isError && (Excel.partPath "xl/workbook.xml" "worksheets/sheet1.xml") == .ok "xl/worksheets/sheet1.xml")
+  IO.FS.withTempDir fun directory => do
+    let dir ← IO.FS.realPath directory
+    let csv := (dir / "quoted.csv").toString
+    IO.FS.writeFile csv "name;value\r\n\"a,b\";12\r\n"
+    installDocument (← readDocument csv)
+    refresh
+    check "Opening CSV remembers its delimiter and original filename" ((← csvDelimiter.get) == ';' && (← filePath.get) == csv)
+    dispatch #["select","1","2"]
+    dispatch #["type","17"]
+    discard <| saveFile false
+    check "Ordinary Save overwrites semicolon CSV without opening Save As" ((← IO.FS.readFile csv) == "name;value\r\na,b;17\r\n" && (← tk #["set","::saveDialogs"]) == "0")
+    let before ← IO.FS.readBinFile csv
+    IO.FS.writeFile csv "changed externally"
+    let conflict ← try discard <| saveFile false; pure false catch _ => pure true
+    check "CSV Save refuses externally changed files" (conflict && (← IO.FS.readFile csv) == "changed externally")
+    IO.FS.writeBinFile csv before
+    let raw := put (put (put (put (Sheet.blank 26000) 0 "2") 1 "=A1*3") 26 "'=SUM(A1:A2)") 27 "λ & <text>"
+    let m : Phase2.Model := {book:=#[{name:="First",cells:=raw},{name:="Second",cells:=put (Sheet.blank 26000) 0 "=First!B1+1"}],active:=1}
+    let m := {m with active:=0}
+    let rect : Phase2.Rect := {top:=0,bottom:=0,left:=0,right:=1}
+    let m := ["bold","italic","underline","strike","font:Courier New","size:18","textcolor:#123456","fillcolor:#ffeebb"].foldl (fun m f => Presentation.formatCells m rect f) m
+    let m := Presentation.columnStyle m 0 146 "center"
+    let st := Presentation.styleAt m.book[0]! 0
+    check "Font and character formatting apply across the selected rectangle" (st.bold && st.italic && st.underline && st.strike && st.fontSize == 18 && st.fontFamily == "Courier New" && (Presentation.styleAt m.book[0]! 1).foreground == "#123456")
+    check "Native JSON retains all new style fields" ((Phase2.decodeBook (Phase2.encodeBook m.book 1)).toOption == some (m.book,1))
+    let oldJSON := (Phase2.encodeBook m.book 1).replace "\"italic\":true," ""
+    check "Native files with missing optional style fields still decode" ((Phase2.decodeBook oldJSON).isOk)
+    let xlsx := (dir / "book.xlsx").toString
+    IO.FS.writeBinFile xlsx (← FileFormats.bytes m xlsx ',' true)
+    let (book,active) ← Excel.read xlsx
+    check "XLSX retains multiple sheets and formula source" (book.size == 2 && active == 0 && book[0]!.cells[1]! == "=A1*3" && book[1]!.cells[0]! == "=First!B1+1")
+    check "XLSX formulas recalculate after a round trip" (Phase2.cellDisplay book 1 0 == "7")
+    check "XLSX preserves literal formula-looking text and Unicode" (book[0]!.cells[26]! == "'=SUM(A1:A2)" && book[0]!.cells[27]! == "λ & <text>")
+    check "XLSX preserves fonts emphasis and RGB colors" (Presentation.styleAt book[0]! 0 == st)
+    check "XLSX retains column width and alignment" (book[0]!.columns[0]!.width == 146 && book[0]!.columns[0]!.alignment == "center")
+    check "New XLSX files carry LeanCalc provenance" (← FileFormats.isOurs xlsx)
+    let foreign := (dir / "foreign.xlsx").toString
+    IO.FS.writeBinFile foreign (← FileFormats.bytes m foreign ',' false)
+    installDocument (← readDocument foreign)
+    refresh
+    dispatch #["select","0","1"]
+    dispatch #["type","9"]
+    cmd #["set","::saveAnswer","no"]
+    let old ← IO.FS.readBinFile foreign
+    let accepted ← saveFile false
+    check "Declining the foreign-file warning preserves the original XLSX" (!accepted && (← IO.FS.readBinFile foreign) == old)
+    check "Foreign-file warning recommends a new filename and defaults to No" ((← tk #["dict","get",← tk #["lindex",← tk #["set","::saveMessages"],"end"],"-default"]) == "no")
+    cmd #["set","::saveAnswer","yes"]
+    let accepted ← saveFile false
+    check "Confirmed foreign XLSX Save overwrites its original path" (accepted && (← filePath.get) == foreign && (← Excel.read foreign).1[0]!.cells[0]! == "9")
+    check "Overwriting a foreign XLSX does not relabel its origin" (!(← FileFormats.isOurs foreign))
+    let changed ← try discard <| finishSave foreign (some old) (some (← IO.FS.readBinFile foreign)) old; pure false catch _ => pure true
+    check "The final post-conversion conflict check prevents replacement" (changed && (← Excel.read foreign).1[0]!.cells[0]! == "9")
+    let tsv := (dir / "table.tsv").toString
+    IO.FS.writeBinFile tsv (← FileFormats.bytes m tsv ',' true)
+    check "TSV exports tab-separated displayed values" ((← IO.FS.readFile tsv).startsWith "2\t6\r\n")
+    let ods := (dir / "styled.ods").toString
+    IO.FS.writeBinFile ods (← FileFormats.bytes m ods ',' true)
+    let b ← OpenDocument.read ods
+    check "ODS round trips the expanded character styles" (Presentation.styleAt b[0]! 0 == st)
+    let pdf ← FileFormats.pdf m
+    IO.FS.createDirAll "tmp/file-formats"
+    IO.FS.writeBinFile "tmp/file-formats/styled.pdf" pdf
+    check "Direct PDF export produces a PDF document" ((String.fromUTF8? (pdf.extract 0 5)).getD "" == "%PDF-")
+    IO.FS.writeBinFile "tmp/file-formats/styled.xlsx" (← IO.FS.readBinFile xlsx)
+    if numbers then
+      let path := (dir / "roundtrip.numbers").toString
+      IO.FS.writeBinFile path (← FileFormats.bytes m path ',' true)
+      let imported ← FileFormats.read path (← IO.FS.readBinFile path)
+      check "Numbers conversion retains sheets and calculated values" (imported.book.size == 2 && Phase2.cellDisplay imported.book 0 1 == "6")
+      check "New Numbers files carry LeanCalc provenance" (← FileFormats.isOurs path)
+      IO.FS.writeBinFile "tmp/file-formats/styled.numbers" (← IO.FS.readBinFile path)
+  model.set (singleModel (put (put emptySheet 0 "one") 1 "two"))
+  selected.set 0
+  selectionAnchor.set (some 1)
+  refresh
+  dispatch #["format","bold"]
+  check "Formatting commands toggle the whole selected range uniformly" ((← model.get).book[0]!.styles.all (·.bold) && (← model.get).book[0]!.styles.size == 2)
+  dispatch #["format","italic"]
+  dispatch #["format","underline"]
+  check "Italic and underline commands preserve bold and cell contents" ((Presentation.styleAt (← model.get).book[0]! 0).italic && (Presentation.styleAt (← model.get).book[0]! 1).underline && (← model.get).sheet[0]! == "one")
+  dispatch #["undo"]
+  check "Undo restores the preceding formatting in one step" (!(Presentation.styleAt (← model.get).book[0]! 0).underline && (Presentation.styleAt (← model.get).book[0]! 0).italic)
+  dispatch #["redo"]
+  check "Redo restores the cell formatting" ((Presentation.styleAt (← model.get).book[0]! 0).underline)
+  let before ← model.get
+  let bad ← try dispatch #["format","textcolor:javascript:bad"]; pure false catch _ => pure true
+  check "Invalid formatting leaves the workbook untouched" (bad && (← model.get).book == before.book)
+  let bad ← try dispatch #["format","size:1000"]; pure false catch _ => pure true
+  check "Out-of-range font sizes cannot enter the workbook" (bad && (← model.get).book == before.book)
+  dispatch #["format","clearformat"]
+  check "Clear formatting retains cell contents" ((Presentation.styleAt (← model.get).book[0]! 0) == {cell:=0 : Phase2.CellStyle} && (← model.get).sheet[0]! == "one")
+  IO.println s!"{← passed.get} file-format checks passed."
+
+def persistenceTests : IO Unit := do
+  setupPerformanceTest
+  let simple : Phase2.Book := #[{name:="First",cells:=put (put emptySheet 0 "λ & <text>") 1 "=1/3"}]
+  let styled : Phase2.Book := #[{name:="First",cells:=put (Sheet.blank 26000) 0 "=1/3",styles:=#[{cell:=0,bold:=true,italic:=true,underline:=true,fontFamily:="Courier New",foreground:="#123456"}],columns:=#[{column:=0,width:=146,alignment:="center"}]},{name:="Second",cells:=put emptySheet 0 "=First!A1"}]
+  let objects := styled.set! 0 {styled[0]! with objects:=#[{kind:="name",title:="INPUT",first:=0,last:=0}]}
+  for (label,book,active) in [("Native v2 checked save preserves Unicode and formulas",simple,0),("Native v3 checked save preserves styles dimensions and active tab",styled,1),("Native v4 checked save preserves workbook objects",objects,1)] do
+    let bytes ← unwrap (NativePersistence.encodeChecked book active)
+    let (restored,tab) ← unwrap (NativePersistence.decodeBytes bytes)
+    check label (decide (NativePersistence.capture restored tab = NativePersistence.capture book active))
+  check "Checked native encoding rejects an invalid active sheet" ((NativePersistence.encodeChecked simple 20).isError)
+  check "Checked native encoding rejects an empty workbook" ((NativePersistence.encodeChecked #[] 0).isError)
+  let hidden := simple.set! 0 {simple[0]! with cells:={simple[0]!.cells with entries:=simple[0]!.cells.entries.insert 50000 "must not disappear"}}
+  check "Checked native encoding rejects data that the serializer would discard" ((NativePersistence.encodeChecked hidden 0).isError)
+  check "Native byte decoder rejects malformed UTF-8" ((NativePersistence.decodeBytes ⟨#[255]⟩).isError)
+  IO.FS.withTempDir fun directory => do
+    let path := (directory / "checked.lcalc").toString
+    let m : Phase2.Model := {book:=objects,active:=1}
+    let bytes ← FileFormats.bytes m path ',' true
+    atomicWrite path bytes
+    let opened ← readDocument path
+    check "Actual native file write and open recover every persisted field" (decide (NativePersistence.capture opened.book opened.active = NativePersistence.capture m.book m.active))
+    let before ← IO.FS.readBinFile path
+    let rejected ← try discard <| encodeThenSave {book:=hidden} path (some before) ',' true; pure false catch _ => pure true
+    check "Failed round-trip verification leaves an existing file untouched" (rejected && (← IO.FS.readBinFile path) == before)
+    let missing := (directory / "never-created.lcalc").toString
+    let rejected ← try discard <| encodeThenSave {book:=hidden} missing none ',' true; pure false catch _ => pure true
+    check "Failed round-trip verification cannot create a new file" (rejected && !(← (System.FilePath.mk missing).pathExists))
+    let csv := (directory / "lossy.csv").toString
+    let original : Phase2.Model := {book:=Phase2.singleBook (put emptySheet 0 "=1+1")}
+    let opened ← FileFormats.read csv (← FileFormats.bytes original csv ',' true)
+    check "CSV is a concrete counterexample to universal workbook recovery" (opened.book[0]!.cells[0]! == "2" && original.book[0]!.cells[0]! == "=1+1" && Phase2.cellDisplay opened.book 0 0 == Phase2.cellDisplay original.book 0 0)
+  for name in ["Phase2-workbook","Features-gallery","Pivot-gallery","Math-gallery"] do
+    let (book,active) ← unwrap (Phase2.decodeBook (← IO.FS.readFile ("lean_calc/examples/"++name++".lcalc")))
+    let bytes ← unwrap (NativePersistence.encodeChecked book active)
+    let (restored,tab) ← unwrap (NativePersistence.decodeBytes bytes)
+    check ("Checked native round trip accepts the existing "++name++" gallery") (decide (NativePersistence.capture restored tab = NativePersistence.capture book active))
+  IO.println s!"{← passed.get} checked-persistence checks passed."
+
+def rangeShortcutTests : IO Unit := do
+  setupPerformanceTest
+  script "set ::testClipboard {}; proc clipboard {op args} {switch -- $op {clear {set ::testClipboard {}} append {append ::testClipboard [lindex $args end]} get {return $::testClipboard}}}; set ::answer no; proc tk_messageBox {args} {return $::answer}; proc calcPageRows {} {return 20}"
+  let s := put (put emptySheet 0 "2") 1 "=A1+$A$1+A$1+$A1"
+  let initial : Phase2.Model := {book:=#[{name:="Sheet1",cells:=s,styles:=#[{cell:=1,bold:=true,italic:=true}]}]}
+  model.set initial; selected.set 1; refresh
+  dispatch #["copy"]
+  dispatch #["goto","D3:E4"]
+  dispatch #["paste"]
+  let pasted ← model.get
+  check "Copying one formula fills every selected cell with adjusted mixed references" (pasted.sheet[55]! == "=C3+$A$1+C$1+$A3" && pasted.sheet[82]! == "=D4+$A$1+D$1+$A4" && pasted.sheet[56]! != "" && pasted.sheet[81]! != "")
+  check "Repeated paste carries formatting across the entire destination" ((Phase2.rectangle 55 82).indices.all fun i => (Presentation.styleAt pasted.book[0]! i).bold && (Presentation.styleAt pasted.book[0]! i).italic)
+  check "Range paste preserves the destination selection" ((← currentRect) == Phase2.rectangle 55 82)
+  check "Range paste creates exactly one undo step" (pasted.undo.length == initial.undo.length+1)
+  dispatch #["undo"]
+  check "Undo restores all values and formatting before range paste" ((← model.get).book == initial.book)
+  dispatch #["redo"]
+  check "Redo restores the complete repeated paste" ((← model.get).book == pasted.book)
+  let block := put (put (put (put emptySheet 0 "3") 1 "4") 26 "=A1") 27 "=B1"
+  model.set {book:=#[{name:="Source",cells:=block,styles:=#[{cell:=0,bold:=true}]},{name:="Target",cells:=emptySheet,styles:=#[{cell:=109,italic:=true}]}]}
+  selected.set 0; selectionAnchor.set none; refresh
+  dispatch #["goto","A1:B2"]; dispatch #["copy"]; dispatch #["sheet","1"]
+  dispatch #["goto","E5:H8"]; dispatch #["paste"]
+  let m ← model.get
+  check "A two-by-two clipboard tiles a four-by-four selection across sheets" (m.sheet[108]! == "3" && m.sheet[111]! == "4" && m.sheet[135]! == "=F5" && m.sheet[189]! == "=H7")
+  check "Tiled paste clears old destination styles where the source is unformatted" (!(Presentation.styleAt m.book[1]! 109).italic && (Presentation.styleAt m.book[1]! 162).bold)
+  dispatch #["goto","J1:L3"]
+  let before ← model.get
+  let rejected ← try dispatch #["paste"]; pure false catch _ => pure true
+  check "Mismatched selection dimensions reject paste without changing book or history" (rejected && (← model.get).book == before.book && (← model.get).undo.length == before.undo.length)
+  dispatch #["goto","Z100"]
+  let rejected ← try dispatch #["paste"]; pure false catch _ => pure true
+  check "Oversized paste at the sheet edge is rejected atomically" (rejected && (← model.get).book == before.book)
+  let table := #[#["=Z1","=$Z$1"]]
+  let m ← unwrap (Phase2.pasteSelection (singleModel emptySheet) (Phase2.rectangle 0 3) table (some (0,24)))
+  check "Leftward repeated paste adjusts references once without spurious boundary errors" (m.sheet[0]! == "=B1" && m.sheet[2]! == "=D1" && m.sheet[3]! == "=$Z$1")
+  cmd #["set","::testClipboard","external"]
+  dispatch #["goto","A1:B3"]; dispatch #["paste"]
+  let external ← model.get
+  check "External paste writes all six destination cells" ((Phase2.rectangle 0 53).indices.all fun i => external.sheet[i]! == "external")
+  dispatch #["goto","A1"]; dispatch #["cut"]; dispatch #["goto","C1:D2"]; dispatch #["paste"]
+  check "Cut moves the original block once even into a larger selection" ((← model.get).sheet[0]! == "" && (← model.get).sheet[2]! == "external" && (← model.get).sheet[3]! == "")
+  dispatch #["goto","J10:K11"]; dispatch #["type","=A1+$B$2"]; dispatch #["fillentry"]
+  check "Command-Return fills the selected range from the edited cell with relative adjustment" ((← model.get).sheet[243]! == "=#REF!+$B$2" && (← model.get).sheet[270]! == "=A1+$B$2")
+  let data := put (put (put emptySheet 0 "1") 26 "2") 104 "5"
+  check "Data-edge navigation stops at the end of a contiguous block" (jumpCell data 0 "down" == 26)
+  check "Data-edge navigation crosses gaps to the next occupied cell" (jumpCell data 26 "down" == 104 && jumpCell data 104 "up" == 26)
+  check "Data-edge navigation stops at sheet boundaries" (jumpCell emptySheet 0 "left" == 0 && jumpCell emptySheet 0 "down" == 2574)
+  dispatch #["goto","B2:C4"]; dispatch #["selectrow"]
+  check "Select row includes all columns of every selected row" ((← currentRect) == Phase2.rectangle 26 103)
+  dispatch #["goto","B2:C4"]; dispatch #["selectcolumn"]
+  check "Select column includes all rows of every selected column" ((← currentRect) == Phase2.rectangle 1 2576)
+  dispatch #["selectall"]
+  check "Select all covers the whole current sheet" ((← currentRect) == Phase2.rectangle 0 2599)
+  dispatch #["goto","A1"]; dispatch #["jump","pagedown"]
+  check "Page navigation uses the visible page size" ((← selected.get) == 520)
+  dispatch #["quicksheet"]
+  check "New-sheet shortcut adds and activates a uniquely named sheet" ((← model.get).book.size == 3 && (← model.get).active == 2)
+  dispatch #["prevsheet"]; dispatch #["nextsheet"]
+  check "Sheet shortcuts switch without wrapping past workbook boundaries" ((← model.get).active == 2)
+  script "set ::wmActions {}; proc wm {args} {lappend ::wmActions $args}; set ::answer cancel"
+  dispatch #["type","unsaved"]; dispatch #["close"]
+  check "Cancelling Close keeps the workbook and its pending edit" ((← model.get).sheet[0]! == "unsaved" && !(← tk #["set","::wmActions"]).contains 'w')
+  cmd #["set","::answer","no"]; dispatch #["close"]
+  check "Confirmed Close clears the document and withdraws its window" ((← filePath.get) == "" && (← model.get).sheet[0]! == "" && (← tk #["lindex",← tk #["set","::wmActions"],"end"]) == "withdraw .")
+  dispatch #["new"]
+  check "New reopens a window after Close" ((← tk #["lindex",← tk #["set","::wmActions"],"end"]) == "deiconify .")
+  -- Run the actual Tcl binding installer and router with only widget primitives
+  -- replaced. This checks the keyboard-to-command wiring without a desktop.
+  script "namespace eval ::tk::mac {}; array set ::bindings {}; proc bind {w key handler} {set ::bindings($w,$key) $handler}; foreach menu {file edit format data} {interp alias {} .menu.$menu {} noop}; proc winfo {op w} {if {$op eq {toplevel}} {return .}; if {$op eq {class}} {return Entry}}; proc event {args} {set ::lastEvent $args}; set ::lastEvent {}"
+  script shortcutsScript
+  cmd #["calcSetupShortcuts"]
+  check "Open Close Save and Redo shortcuts are installed on the grid" ((← tk #["set","::bindings(.grid,<Command-o>)"]) == "if {[calcShortcut %W open]} {break}" && (← tk #["set","::bindings(.grid,<Command-w>)"]) == "if {[calcShortcut %W close]} {break}" && (← tk #["set","::bindings(.grid,<Command-y>)"]) == "if {[calcShortcut %W redo]} {break}")
+  selected.set 0; selectionAnchor.set none; model.set (singleModel (put emptySheet 0 "=SUM(B1:C1)")); refresh
+  script "calcShortcut .grid.editor copy"
+  check "Copy from the nonediting cell overlay retains the cell formula and its origin" ((← cellClipboard.get).any (fun c => c.table == #[#["=SUM(B1:C1)"]] && c.rect.top == 0))
+  cmd #["set","::calcEditing","1"]; script "calcShortcut .grid.editor paste"
+  check "Paste while editing is routed to the text widget" ((← tk #["set","::lastEvent"]) == "generate .grid.editor <<Paste>>")
+  script "calcShortcut .formula copy"
+  check "Formula-bar Copy retains normal text-selection semantics" ((← tk #["set","::lastEvent"]) == "generate .formula <<Copy>>")
+  check "Control-U edits while Command-U underlines on Mac" ((← tk #["set","::bindings(.formula,<Control-u>)"]) == "if {[calcShortcut %W begin]} {break}" && (← tk #["set","::bindings(.grid,<Command-u>)"]) == "if {[calcShortcut %W format underline]} {break}")
+  IO.FS.withTempDir fun dir => do
+    let path := (dir / "shortcut.csv").toString
+    IO.FS.writeFile path "one;two\r\n"
+    cmd #["set","::shortcutOpenPath",path]
+    script "proc tk_getOpenFile {args} {return $::shortcutOpenPath}; proc raise {args} {}; set ::calcEditing 0; catch {eval [string map {%W .grid} $::bindings(.grid,<Command-o>)]}"
+    check "Executing the actual Command-O binding opens the chosen document" ((← model.get).sheet[0]! == "one" && (← model.get).sheet[1]! == "two" && (← csvDelimiter.get) == ';')
+    dispatch #["type","changed"]
+    script "catch {eval [string map {%W .grid.editor} $::bindings(.grid.editor,<Command-s>)]}"
+    check "Executing Command-S while editing saves to the opened file" ((← IO.FS.readFile path) == "changed;two\r\n")
+    script "catch {eval [string map {%W .grid} $::bindings(.grid,<Command-w>)]}"
+    check "Executing the actual Command-W binding closes the document" ((← filePath.get) == "" && (← tk #["lindex",← tk #["set","::wmActions"],"end"]) == "withdraw .")
+  IO.println s!"{← passed.get} range-and-shortcut checks passed."
+
+def screenshotRoundtripTests : IO Unit := do
+  setupPerformanceTest
+  script "proc tk_messageBox {args} {return yes}"
+  let mut cells := emptySheet
+  for row in [1:6] do cells := put cells (row*26) (toString row)
+  cells := put cells (6*26) "=SUM(A2:A6)"
+  cells := put cells (3*26+1) "=COS(A6)"
+  for row in [4:8] do cells := put cells (row*26+1) ("=SQRT(B"++toString row++")")
+  let originalBook : Phase2.Book := #[{name:="Table",cells:=cells,styles:=#[{cell:=156,bold:=true}],columns:=#[{column:=0,width:=105},{column:=1,width:=146,alignment:="e"}]}]
+  let dir : System.FilePath := "tmp/range-shortcuts"
+  IO.FS.createDirAll dir
+  let path := (← IO.FS.realPath (dir / "screenshot-table.xlsx").parent.get!).toString ++ "/screenshot-table.xlsx"
+  model.set {book:=originalBook}; saved.set #[]; selected.set 0; selectionAnchor.set none; filePath.set path; original.set (← readOptional path); refresh
+  discard <| saveFile false
+  let opened ← readDocument path
+  check "Screenshot reconstruction retains all cell addresses and formula sources through XLSX Save and Open" (opened.book[0]!.cells.entries.toList == cells.entries.toList)
+  check "Screenshot reconstruction retains the sum and every chained mathematical result" (cells.entries.toList.all fun (i,_) => Phase2.cellDisplay originalBook 0 i == Phase2.cellDisplay opened.book 0 i)
+  check "Screenshot reconstruction retains bold total and column dimensions" ((Presentation.styleAt opened.book[0]! 156).bold && opened.book[0]!.columns == originalBook[0]!.columns)
+  installDocument opened; refresh
+  check "Reloading XLSX updates the grid with all original table values" ((← tk #["lindex",← tk #["set","::testRows(6)"],"0"]) == "15" && (← tk #["lindex",← tk #["set","::testRows(7)"],"1"]) == Phase2.cellDisplay originalBook 0 183)
+  discard <| saveFile false
+  let twice ← readDocument path
+  check "A second XLSX Save and Open does not alter the reconstructed table" (twice.book[0]!.cells.entries.toList == cells.entries.toList && twice.book[0]!.styles == opened.book[0]!.styles)
+  IO.FS.writeBinFile (dir / "screenshot-table.lcalc") (← FileFormats.bytes {book:=originalBook} "table.lcalc" ',' true)
+  IO.println s!"{← passed.get} screenshot-roundtrip checks passed."
+
 def main (args : List String) : IO UInt32 := do
   try
     if args.contains "--version" || args.contains "--help" then
-      IO.println "LeanCalc 0.5.1 | Lean -> C -> native macOS\nUsage: LeanCalc [sheet.lcalc] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
+      IO.println "LeanCalc 0.6.2 | Lean -> C -> native macOS\nUsage: LeanCalc [spreadsheet] | --inspect-file path | --file-formats-test [--with-numbers] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
       return 0
+    if args.contains "--screenshot-roundtrip-test" then screenshotRoundtripTests; return 0
+    if args.contains "--range-shortcuts-test" then rangeShortcutTests; return 0
+    if args.contains "--persistence-test" then persistenceTests; return 0
+    if args.contains "--file-formats-test" then fileFormatTests (args.contains "--with-numbers"); return 0
     if args.contains "--document-open-test" then documentOpenTests; return 0
     if args.contains "--phase2-interaction-test" then phase2InteractionTests; return 0
     if args.contains "--stage3-interaction-test" then stage3InteractionTests; return 0
     if args.contains "--ods-test" then InterchangeTests.run; return 0
     if args.contains "--stage3-benchmark" then InterchangeTests.benchmark; return 0
     if args.contains "--stage3-test" then Stage3Tests.run; return 0
+    if args.head? == some "--inspect-file" && args.length == 2 then
+      let opened ← FileFormats.read args[1]! (← IO.FS.readBinFile args[1]!)
+      let sheets := opened.book.mapIdx fun si s => Json.mkObj [("name",toJson s.name),("styles",toJson s.styles),("cells",toJson (s.cells.entries.toList.map fun (i,v) => (address i,v,Phase2.cellDisplay opened.book si i)))]
+      IO.println (toJson sheets).pretty
+      return 0
     if args.head? == some "--ods-inspect" && args.length == 2 then
       let book ← OpenDocument.read args[1]!
       let sheets := book.mapIdx fun si s => Json.mkObj [("name",toJson s.name),("cells",toJson (s.cells.entries.toList.map fun (i,_) => (address i,Phase2.cellDisplay book si i)))]
@@ -1711,7 +2132,7 @@ def main (args : List String) : IO UInt32 := do
     if args.contains "--interaction-self-test" then interactionTests; return 0
     if args.contains "--gui-self-test" then guiTests; return 0
     if args.contains "--gui-render-benchmark" then guiRenderBenchmark; return 0
-    if args.length > 1 then throw <| IO.userError "Open one .lcalc file at a time."
+    if args.length > 1 then throw <| IO.userError "Open one spreadsheet at a time."
     if let some path := args.head? then loadFile path
     tkInit true
     setupUI

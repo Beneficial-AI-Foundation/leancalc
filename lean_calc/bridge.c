@@ -50,7 +50,7 @@ __attribute__((constructor)) static void calc_configure_main_thread(void) {
         diagnostic_stream = fdopen(dup(STDERR_FILENO), "w");
         if (!diagnostic_stream) { diagnostics = 0; tracing_startup = 0; }
     }
-    trace_startup("native executable entered (diagnostic build 0.5.1)");
+    trace_startup("native executable entered (diagnostic build 0.6.1)");
 }
 lean_object *calc_is_main_thread(void) {
     return lean_io_result_mk_ok(lean_box(pthread_main_np() != 0));
@@ -95,7 +95,7 @@ lean_object *calc_tk_init(uint8_t gui) {
             *slash = 0;
             if (gui) {
                 start_finder_diagnostics(resolved);
-                trace_startup("native GUI startup: LeanCalc 0.5.1");
+                trace_startup("native GUI startup: LeanCalc 0.6.2");
             }
             snprintf(library,sizeof(library),"%s/../Resources/tcl9.0",resolved);
             if (access(library,R_OK)==0) setenv("TCL_LIBRARY",library,1);

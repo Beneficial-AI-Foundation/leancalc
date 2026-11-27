@@ -6,9 +6,24 @@ structure CellStyle where
   cell : Nat
   numberFormat : String := "general"
   bold : Bool := false
+  italic : Bool := false
+  underline : Bool := false
+  strike : Bool := false
+  foreground : String := "#202124"
+  background : String := "#ffffff"
   fontFamily : String := "default"
   fontSize : Nat := 13
-  deriving Inhabited, BEq, ToJson, FromJson
+  deriving Inhabited, BEq, ToJson
+-- New fields are optional when loading earlier native workbooks; malformed
+-- present fields still fail decoding instead of silently reverting to defaults.
+def optionalJSON [FromJson α] (j : Json) (key : String) (fallback : α) : Except String α := do
+  discard j.getObj?
+  match j.getObjVal? key with
+  | .ok value => fromJson? value
+  | .error _ => pure fallback
+instance : FromJson CellStyle where
+  fromJson? j := do
+    return {cell:=← j.getObjValAs? Nat "cell", numberFormat:=← optionalJSON j "numberFormat" "general", bold:=← optionalJSON j "bold" false, italic:=← optionalJSON j "italic" false, underline:=← optionalJSON j "underline" false, strike:=← optionalJSON j "strike" false, foreground:=← optionalJSON j "foreground" "#202124",background:=← optionalJSON j "background" "#ffffff", fontFamily:=← optionalJSON j "fontFamily" "default",fontSize:=← optionalJSON j "fontSize" 13}
 structure ColumnStyle where
   column : Nat
   width : Nat := 105
@@ -37,6 +52,10 @@ def sheetIndex (b : Book) (name : String) : Option Nat :=
 def validName (s : String) : Bool :=
   s == trim s && s.length > 0 && s.length <= 31 &&
   !s.toList.any (fun c => c.toNat < 32 || "[]:*?/\\".contains c)
+def validColor (s : String) : Bool := s.length == 7 && s.startsWith "#" &&
+  (s.toList.drop 1).all (fun c => c.isDigit || "abcdefABCDEF".contains c)
+def validFont (s : String) : Bool := !s.isEmpty && s.length <= 128 &&
+  s.toList.all (fun c => c.toNat >= 32 && c != '\u007f')
 def validCell (s : String) := s.length <= 4096 && !s.contains '\u0000'
 
 structure Ref where
@@ -513,7 +532,7 @@ def validateBook (b : Book) : Except String Unit := do
 
     if s.styles.size > s.cells.size || s.columns.size > 26 then throw "Too many style records."
     for style in s.styles do
-      if style.fontSize < 8 || style.fontSize > 32 || !["default","serif","mono"].contains style.fontFamily || style.cell >= s.cells.size || !["general","number","currency","percent","scientific","fraction","date"].contains style.numberFormat then throw "Invalid cell style."
+      if style.fontSize < 6 || style.fontSize > 96 || !validFont style.fontFamily || !validColor style.foreground || !validColor style.background || style.cell >= s.cells.size || !["general","number","currency","percent","scientific","fraction","date"].contains style.numberFormat then throw "Invalid cell style."
     for col in s.columns do
       if col.column >= 26 || col.width < 35 || col.width > 600 || !["w","center","e"].contains col.alignment then throw "Invalid column style."
     for o in s.objects do
@@ -699,6 +718,36 @@ def pasteTable (m : Model) (dest : Nat) (table : Table) (origin : Option (Nat ×
   let b := m.book.set! m.active {m.book[m.active]! with cells:=s}
   validateBook b
   return updateBook m b m.active
+
+-- A single destination cell expands to the copied block. Larger selections
+-- must be exact multiples of the block, so a failed paste changes nothing.
+def pasteRectangle (selection : Rect) (table : Table) : Except String Rect := do
+  if table.isEmpty || table[0]!.isEmpty then throw "Empty clipboard."
+  let width := table[0]!.size
+  if table.any (fun row => row.size != width || !row.all validCell) then throw "Invalid or uneven clipboard rows."
+  if selection.top == selection.bottom && selection.left == selection.right then
+    return {selection with bottom:=selection.top+table.size-1,right:=selection.left+width-1}
+  if (selection.bottom-selection.top+1)%table.size != 0 || (selection.right-selection.left+1)%width != 0 then
+    throw "The selected range must be a multiple of the copied rows and columns, or select just one destination cell."
+  return selection
+
+def pasteSelection (m : Model) (selection : Rect) (table : Table) (origin : Option (Nat × Nat) := none) : Except String Model := do
+  let rect ← pasteRectangle selection table
+  if rect.bottom >= m.sheet.size/26 || rect.right >= 26 then throw "Paste would extend beyond the sheet."
+  let width := table[0]!.size
+  let mut expanded := #[]
+  for row in [0:rect.bottom-rect.top+1] do
+    let mut line := #[]
+    for col in [0:rect.right-rect.left+1] do
+      let raw := table[row%table.size]![col%width]!
+      let raw := match origin with
+        | none => raw
+        | some (r,c) => shiftFormula raw
+            (Int.ofNat (rect.top+row) - Int.ofNat (r+row%table.size))
+            (Int.ofNat (rect.left+col) - Int.ofNat (c+col%width))
+      line := line.push raw
+    expanded := expanded.push line
+  pasteTable m (rect.top*26+rect.left) expanded
 
 def fillRect (m : Model) (rect : Rect) (down : Bool) : Except String Model := do
   let mut table := extract m.sheet rect

@@ -11,7 +11,7 @@ static lean_object *bad(const char *s) { return lean_io_result_mk_error(lean_mk_
 lean_object *calc_zip_text(lean_object *path, lean_object *entry) {
     struct archive *a=archive_read_new(); struct archive_entry *e;
     archive_read_support_format_zip(a); archive_read_support_filter_none(a);
-    if (archive_read_open_filename(a,lean_string_cstr(path),65536)!=ARCHIVE_OK) {archive_read_free(a);return bad("Cannot read ODS ZIP archive.");}
+    if (archive_read_open_filename(a,lean_string_cstr(path),65536)!=ARCHIVE_OK) {archive_read_free(a);return bad("Cannot read spreadsheet ZIP archive.");}
     char *data=NULL; size_t used=0; int found=0, ok=1;
     while (archive_read_next_header(a,&e)==ARCHIVE_OK) {
         if (strcmp(archive_entry_pathname(e),lean_string_cstr(entry))) {archive_read_data_skip(a);continue;}
@@ -21,7 +21,7 @@ lean_object *calc_zip_text(lean_object *path, lean_object *entry) {
         if(!ok)break;
     }
     archive_read_free(a);
-    if(!ok || !found || memchr(data,0,used)) {free(data);return bad("Missing, duplicate, encrypted, oversized, or invalid ODS XML entry.");}
+    if(!ok || !found || memchr(data,0,used)) {free(data);return bad("Missing, duplicate, encrypted, oversized, or invalid spreadsheet XML entry.");}
     data[used]=0;lean_object *result=lean_io_result_mk_ok(lean_mk_string(data));free(data);return result;
 }
 typedef struct {char *s;size_t n,cap;int ok,nodes;} Buf;
@@ -30,6 +30,9 @@ static void quote(Buf *b,const char *s) {add(b,"\"");for(const unsigned char *p=
 static const char *prefix(const xmlChar *uri) {
  if(!uri)return "";
  const char *u=(const char*)uri;
+ if(!strcmp(u,"http://schemas.openxmlformats.org/spreadsheetml/2006/main") || !strcmp(u,"http://purl.oclc.org/ooxml/spreadsheetml/main"))return "x";
+ if(!strcmp(u,"http://schemas.openxmlformats.org/officeDocument/2006/relationships") || !strcmp(u,"http://purl.oclc.org/ooxml/officeDocument/relationships"))return "r";
+ if(!strcmp(u,"http://schemas.openxmlformats.org/package/2006/relationships"))return "rel";
  if(!strcmp(u,"urn:oasis:names:tc:opendocument:xmlns:office:1.0"))return "office";
  if(!strcmp(u,"urn:oasis:names:tc:opendocument:xmlns:table:1.0"))return "table";
  if(!strcmp(u,"urn:oasis:names:tc:opendocument:xmlns:text:1.0"))return "text";
@@ -67,7 +70,23 @@ lean_object *calc_xml_tree(lean_object *text) {
  const char *s=lean_string_cstr(text);size_t size=strlen(s);
  if(size>LIMIT||strstr(s,"<!DOCTYPE")||strstr(s,"<!ENTITY"))return bad("DTD/entities or oversized XML are not supported.");
  xmlDoc *doc=xmlReadMemory(s,(int)size,"content.xml",NULL,XML_PARSE_NONET|XML_PARSE_NOERROR|XML_PARSE_NOWARNING);
- if(!doc)return bad("Invalid ODS XML.");
+ if(!doc)return bad("Invalid spreadsheet XML.");
  Buf b={.ok=1};xmlNode *root=xmlDocGetRootElement(doc);if(root)node(&b,root,0);else b.ok=0;xmlFreeDoc(doc);
- lean_object *r=b.ok?lean_io_result_mk_ok(lean_mk_string(b.s)):bad("ODS XML exceeds structural limits.");free(b.s);return r;
+ lean_object *r=b.ok?lean_io_result_mk_ok(lean_mk_string(b.s)):bad("spreadsheet XML exceeds structural limits.");free(b.s);return r;
+}
+
+lean_object *calc_zip_has(lean_object *path, lean_object *entry) {
+ struct archive *a=archive_read_new(); struct archive_entry *e; int found=0,status;
+ archive_read_support_format_zip(a); archive_read_support_filter_none(a);
+ if(archive_read_open_filename(a,lean_string_cstr(path),65536)!=ARCHIVE_OK){archive_read_free(a);return bad("Cannot read spreadsheet ZIP archive.");}
+ while((status=archive_read_next_header(a,&e))==ARCHIVE_OK){
+  const char *name=archive_entry_pathname(e);
+  if(name && !strcmp(name,lean_string_cstr(entry))){
+   if(++found>1 || archive_entry_size(e)>LIMIT || archive_entry_is_encrypted(e)){archive_read_free(a);return bad("Duplicate, encrypted or oversized spreadsheet part.");}
+  }
+  archive_read_data_skip(a);
+ }
+ archive_read_free(a);
+ if(status!=ARCHIVE_EOF)return bad("Damaged spreadsheet ZIP archive.");
+ return lean_io_result_mk_ok(lean_box(found!=0));
 }

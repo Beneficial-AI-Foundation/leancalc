@@ -11,10 +11,10 @@ APP = ROOT/'dist/LeanCalc.app/Contents'
 def verify():
     info = plistlib.loads((APP/'Info.plist').read_bytes())
     documents = info['CFBundleDocumentTypes']
-    assert {ext for d in documents for ext in d['CFBundleTypeExtensions']} == {'lcalc','csv','ods'}
+    assert {ext for d in documents for ext in d['CFBundleTypeExtensions']} == {'lcalc','csv','ods','xlsx','numbers','xls','tsv','txt'}
     assert all(d['LSItemContentTypes'] and d['CFBundleTypeRole'] in ('Editor','Viewer') for d in documents)
     native = info['UTExportedTypeDeclarations'][0]
-    assert native['UTTypeIdentifier'] == documents[0]['LSItemContentTypes'][0]
+    assert native['UTTypeIdentifier'] == next(d for d in documents if 'lcalc' in d['CFBundleTypeExtensions'])['LSItemContentTypes'][0]
     assert native['UTTypeTagSpecification']['public.filename-extension'] == ['lcalc']
     assert (APP/'Resources/native-startup.tcl').read_bytes() == (ROOT/'lean_calc/mac_documents.tcl').read_bytes()
     icon = (APP/'Resources'/info['CFBundleIconFile']).read_bytes()
@@ -39,6 +39,6 @@ def verify():
             found.add(tag)
         pos += length
     assert found == set(expected), found
-    print('Bundle verified: three document formats, startup event handler, ten valid icon representations.')
+    print('Bundle verified: eight document extensions, startup event handler, ten valid icon representations.')
 if __name__ == '__main__':
     verify()
