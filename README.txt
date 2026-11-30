@@ -36,6 +36,25 @@ Features
   LaunchServices -10822 prevents launching Numbers in this restricted session.
   Old directory-package Numbers files require conversion in Numbers first.
 
+Releases for macOS, Linux and Windows (VeriLib)
+-----------------------------------------------
+Release downloads are built, certified and signed by VeriLib from a tagged
+commit (.github/workflows/verilib-release.yml), following veriapps-build.toml:
+
+  macOS arm64    LeanCalc-macos-arm64.zip       SRC/release_macos.sh
+  Linux x86_64   LeanCalc-linux-x86_64.tar.gz   Debian 12 recipe in veriapps-build.toml (X11/XWayland)
+  Windows x86_64 LeanCalc-windows-x86_64.zip    SRC/release_windows.ps1 (MSYS2 CLANG64, offline)
+
+Every input is a pinned source archive (Tcl/Tk 9.0.4; GMP 6.3.0 and libuv 1.53.0
+on macOS; zlib 1.4, libxml2 2.15.4 and libarchive 3.8.11 on Linux and Windows);
+the release builds use neither Homebrew nor SRC/vendor/tcltk-9.0.4. Each build
+re-checks the proofs and must regenerate SRC/verification.json byte for byte,
+runs the headless native test suite (532 checks), and is run twice: both outputs
+must be identical. The certificate covers the Lake project in SRC/LEAN.
+On Linux and Windows, Numbers/legacy XLS conversion is unavailable (it needs
+Apple Numbers) and PDF export uses the standard PDF fonts (Latin-1 text).
+Linux needs X11 or XWayland with libX11, libXft and fontconfig.
+
 Build from this checkout
 ------------------------
 Prerequisites: Apple Command Line Tools, Lean 4.35.0-rc3, Python 3.9 or later,
@@ -158,8 +177,9 @@ For editor support or library-only checks (no macOS native linking):
   lake build LeanCalcCode
   lake build LeanCalcSpec
   lake build LeanCalcProof
-The default lake build target is implementation only. Build products are stored
-in .lean-calc-build/lake at the repository root. No external Lean package is needed.
+A plain `lake build` builds all three libraries (they are the default targets,
+which is also what VeriLib certifies). Build products are stored in SRC/LEAN/.lake.
+No external Lean package is needed.
 See SRC/LEAN/README.txt for the ordered reading guide and exact proof scope.
 
 Primary versus secondary specifications

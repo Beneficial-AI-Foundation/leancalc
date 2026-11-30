@@ -806,7 +806,7 @@
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Editing.lean": "01c62ae116398b43c724087c11069be130377c68e8b0c2f5985d8c8cb5718e01",
     "SRC/LEAN/SPEC/LeanCalcSpec.lean": "af7f7d2e6502381a009edb45f7369d752510e736807633b35302e88dadb66d06",
     "SRC/LEAN/PROOF/LeanCalcProofs.lean": "a716a6e535cb524d110ba1b8784f9d8c6b508dd931f45c682f6c3c48becc3371",
-    "SRC/check_proofs.py": "a133e86ad78157d2a7b407a2fa3cc7ea373819a6f7b150931c3b6d86e47f3009",
+    "SRC/check_proofs.py": "9121b582e17105aac9a6acb3d007d5fb8ba0900a1e0ce88cab69c1473e80bdef",
     "SRC/source_layout.py": "2f4032e64ba7108a3f64b70af9104246061bf05def6bbc6879d5082314065cb4",
     "SRC/specifications.json": "43da28baf2f0f7e20de2717f13ae0edaa712781435200b5792229c11bace0d0f",
     "SRC/LEAN/lakefile.toml": "30cfe6435cbfc9a6a84b673918679d404100ab08c630f71430aec0598ada5a1b",

@@ -127,7 +127,9 @@ def main():
         'sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked},
         'scope': 'Lean definitions and specified IO continuations only; native code, compiler correctness, runtime, OS, full privacy, all formulas and whole-app crash freedom are not certified.'
     }
-    (SOURCE / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8', newline='\n')
+    # LF on every platform (Path.write_text has no newline= before Python 3.10, macOS ships 3.9).
+    with open(SOURCE / 'verification.json', 'w', encoding='utf-8', newline='\n') as stream:
+        stream.write(json.dumps(evidence, indent=2) + '\n')
     (SOURCE / 'verification.log').write_text('\n'.join(log) + f'\nPASS: {len(names)} public universal theorems; standard-axiom audit passed.\n', encoding='utf-8')
     print(f'PASS: {len(names)} public universal theorems; fresh production imports; standard-axiom audit passed.')
 
