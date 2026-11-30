@@ -52,9 +52,14 @@ refactor; all original assumptions and conclusions have been retained.
 Building
 --------
 From this directory, with the pinned toolchain:
-  lake build                 # CODE only (default)
+  lake build                 # all three libraries (the default targets)
+  lake build LeanCalcCode     # CODE only
   lake build LeanCalcSpec     # CODE plus contracts
   lake build LeanCalcProof    # all three libraries
+
+This folder (SRC/LEAN) is the Lake project VeriLib atomizes and certifies:
+https://github.com/Beneficial-AI-Foundation/leancalc/tree/SRC/LEAN@main
+Lake builds into SRC/LEAN/.lake, where VeriLib's analysis expects it.
 
 From the repository root:
   python3 SRC/check_proofs.py # fresh objects, all 78 pairs, allowed-axiom audit

@@ -1,7 +1,10 @@
 name = "leancalc"
 version = "0.6.2"
-defaultTargets = ["LeanCalcCode"]
-buildDir = "../../.lean-calc-build/lake"
+# All three libraries are default targets: `lake build` checks the implementation, the
+# specifications and the proofs, and VeriLib's atomizer (probe-lean) analyses exactly the
+# default targets of this package. The build directory stays .lake (probe-lean reads
+# .lake/build/lib/lean of this folder). The application itself is built by SRC/build.py.
+defaultTargets = ["LeanCalcCode", "LeanCalcSpec", "LeanCalcProof"]
 
 [[lean_lib]]
 name = "LeanCalcCode"
