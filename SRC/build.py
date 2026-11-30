@@ -52,6 +52,16 @@ NATIVE_TESTS = [('--self-test', 61), ('--interaction-self-test', 17), ('--phase2
                 ('--persistence-test', 15), ('--range-shortcuts-test', 34), ('--screenshot-roundtrip-test', 5)]
 
 
+def remove_tree(path):
+    """shutil.rmtree that also removes read-only files (Tcl installs its message catalogs
+    read-only, which Windows refuses to delete)."""
+    import stat
+    def retry(function, name, _):
+        os.chmod(name, stat.S_IWRITE)
+        function(name)
+    shutil.rmtree(path, onerror=retry)
+
+
 def run(*args):
     print('+', ' '.join(map(str, args)), flush=True)
     subprocess.run(list(map(str, args)), cwd=ROOT, check=True)
@@ -187,7 +197,7 @@ def build_macos(parser, options, toolchain):
     generated = compile_lean(toolchain / 'bin/lean')
     # Only replace our own build artifact after successful Lean compilation.
     if APP.exists():
-        shutil.rmtree(APP)
+        remove_tree(APP)
     contents = APP / 'Contents'
     binaries = contents / 'MacOS'
     libraries = contents / 'Frameworks'
@@ -337,7 +347,7 @@ def build_linux(parser, options, toolchain):
     generated = compile_lean(toolchain / 'bin/lean')
     tree = TREE
     if tree.exists():
-        shutil.rmtree(tree)
+        remove_tree(tree)
     binaries, libraries = tree / 'bin', tree / 'lib'
     resources, licenses = tree / 'share/leancalc', tree / 'share/licenses/leancalc'
     for folder in (binaries, libraries, resources, licenses):
@@ -477,7 +487,7 @@ def build_windows(parser, options, toolchain):
     generated = compile_lean(toolchain / 'bin/lean.exe')
     tree = TREE
     if tree.exists():
-        shutil.rmtree(tree)
+        remove_tree(tree)
     resources, licenses = tree / 'lib', tree / 'licenses'
     for folder in (resources, licenses):
         folder.mkdir(parents=True, exist_ok=True)
