@@ -17,7 +17,8 @@ credentials*
 /tmp/
 /output/
 /.lean-calc-build/
-/lean_calc/generated/
+/SRC/LEAN/.lake/
+/SRC/generated/
 __pycache__/
 *.py[cod]
 *.olean

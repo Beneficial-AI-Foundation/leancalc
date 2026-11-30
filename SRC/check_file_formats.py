@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Independent ZIP/XML fixtures exercise the native XLSX reader, without Python at runtime."""
+from pathlib import Path
+import json
+import subprocess
+import tempfile
+import zipfile
+import xml.etree.ElementTree as ET
+ROOT = Path(__file__).resolve().parent.parent
+BINARY = ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
+NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
+RELS = 'http://schemas.openxmlformats.org/package/2006/relationships'
+
+def main():
+    result = subprocess.run([str(BINARY), '--file-formats-test'], cwd=ROOT, text=True, capture_output=True, check=True)
+    print(result.stdout, end='')
+    with zipfile.ZipFile(ROOT/'tmp/file-formats/styled.xlsx') as archive:
+        base = {n: archive.read(n) for n in archive.namelist()}
+    style = ET.fromstring(base['xl/styles.xml'])
+    assert style.find('{'+NS+'}fonts')[1].find('{'+NS+'}i') is not None
+    assert ET.fromstring(base['xl/worksheets/sheet1.xml']).find('.//{'+NS+'}f').text == 'A1*3'
+    columns = ET.fromstring(base['xl/worksheets/sheet1.xml']).find('{'+NS+'}cols')
+    assert abs(float(columns[0].attrib['width'])*7+5 - 146) < 1e-6
+    xfs = style.find('{'+NS+'}cellXfs')
+    first = ET.fromstring(base['xl/worksheets/sheet1.xml']).find('.//{'+NS+'}c')
+    assert xfs[int(first.attrib['s'])].find('{'+NS+'}alignment').attrib['horizontal'] == 'center'
+    print('PASS: Independent XML inspection validates XLSX formulas fonts widths and cell alignment')
+    def sheet(content):
+        return f'<worksheet xmlns="{NS}"><sheetData><row r="1">{content}</row></sheetData></worksheet>'
+    with tempfile.TemporaryDirectory() as temp:
+        path = Path(temp)/'external.xlsx'
+        def read(changes, rejected=None):
+            content = dict(base, **changes)
+            content.pop('LeanCalc/creator.txt', None)
+            with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED) as z:
+                for name,value in content.items(): z.writestr(name,value)
+            r = subprocess.run([str(BINARY),'--inspect-file',str(path)],text=True,capture_output=True)
+            if rejected:
+                assert r.returncode and rejected in r.stderr, (r.returncode,r.stderr)
+                return
+            assert r.returncode == 0, r.stderr
+            return json.loads(r.stdout)
+        shared=f'<sst xmlns="{NS}"><si><r><t>λ </t></r><r><t>&amp; text</t></r></si><si><t>=1+1</t></si></sst>'
+        rels=base['xl/_rels/workbook.xml.rels'].decode().replace('</Relationships>', '<Relationship Id="shared" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/></Relationships>')
+        b=read({'xl/sharedStrings.xml':shared,'xl/_rels/workbook.xml.rels':rels,'xl/worksheets/sheet1.xml':sheet('<c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c>')})
+        cells={c[0]:c[1] for c in b[0]['cells']}
+        assert cells['A1']==['λ & text','λ & text'] and cells['B1']==["'=1+1",'=1+1']
+        print('PASS: External rich shared strings preserve Unicode and formula-looking text')
+        b=read({'xl/worksheets/sheet1.xml':sheet('<c r="B1"><f t="shared" si="0"/><v>4</v></c><c r="A1"><f t="shared" si="0" ref="A1:B1">COLUMN()*2</f><v>2</v></c>')})
+        assert dict((c[0],c[1][0]) for c in b[0]['cells'])['B1']=='=COLUMN()*2'
+        print('PASS: Shared formulas resolve even when the dependent precedes the anchor')
+        b=read({'xl/worksheets/sheet1.xml':sheet('<c r="A1"><f t="shared" si="0">A2+$B$2</f><v>0</v></c><c r="B1"><f t="shared" si="0"/><v>0</v></c>')})
+        assert dict((c[0],c[1][0]) for c in b[0]['cells'])['B1']=='=B2+$B$2'
+        print('PASS: Shared formula relocation preserves absolute references')
+        b=read({'xl/worksheets/sheet1.xml':sheet('<c r="A1" t="str"><f>"_xlfn.SAVERAGE("</f><v>_xlfn.SAVERAGE(</v></c>')})
+        assert b[0]['cells'][0][1][0]=='="_xlfn.SAVERAGE("'
+        print('PASS: Excel formula import never rewrites quoted string contents')
+        for name,changes,error in [
+            ('Out-of-bounds data',{'xl/worksheets/sheet1.xml':sheet('<c r="AA1"><v>9</v></c>')},'beyond column Z'),
+            ('Duplicate cell addresses',{'xl/worksheets/sheet1.xml':sheet('<c r="A1"><v>1</v></c><c r="A1"><v>2</v></c>')},'Duplicate Excel'),
+            ('Missing shared formula anchors',{'xl/worksheets/sheet1.xml':sheet('<c r="A1"><f t="shared" si="7"/></c>')},'Missing shared'),
+            ('Missing shared strings',{'xl/worksheets/sheet1.xml':sheet('<c r="A1" t="s"><v>1000</v></c>')},'outside the string table'),
+            ('External workbook parts',{'_rels/.rels':base['_rels/.rels'].decode().replace('Target="xl/workbook.xml"','Target="https://example.invalid/workbook.xml" TargetMode="External"')},'External workbook'),
+            ('Package traversal',{'_rels/.rels':base['_rels/.rels'].decode().replace('Target="xl/workbook.xml"','Target="../../workbook.xml"')},'escapes its package'),
+            ('DTD/entity declarations',{'xl/worksheets/sheet1.xml':'<!DOCTYPE worksheet [<!ENTITY secret SYSTEM "file:///nonexistent">]>'+sheet('<c r="A1" t="inlineStr"><is><t>&secret;</t></is></c>')},'DTD'),
+        ]:
+            read(changes,rejected=error)
+            print(f'PASS: {name} are rejected by the native XLSX reader')
+        date_styles=base['xl/styles.xml'].decode().replace('numFmtId="0"','numFmtId="14"')
+        b=read({'xl/styles.xml':date_styles,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>1</v></c>')})
+        assert b[0]['cells'][0][1][0]=='2'
+        print('PASS: Excel early-1900 date serials map to the native calendar')
+        wb=base['xl/workbook.xml'].decode().replace('<bookViews>','<workbookPr date1904="1"/><bookViews>')
+        b=read({'xl/styles.xml':date_styles,'xl/workbook.xml':wb,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>0</v></c>')})
+        assert b[0]['cells'][0][1][0]=='1462'
+        print('PASS: Excel 1904 date serials map to the native calendar')
+        read({'xl/styles.xml':date_styles,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>60</v></c>')},rejected='fictitious')
+        print('PASS: Fictitious Excel leap-day cells receive an explicit diagnostic')
+        # Both font defaults and rejection of malformed new fields are important
+        # for native documents produced before these formatting controls existed.
+    # Reconstructed from BUGS screenshots; inspect actual saved OOXML, including
+    # cached results, independently of LeanCalc's own reader.
+    subprocess.run([str(BINARY), '--screenshot-roundtrip-test'], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    with zipfile.ZipFile(ROOT/'tmp/range-shortcuts/screenshot-table.xlsx') as z:
+        sheetxml = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+        sx = ET.fromstring(z.read('xl/styles.xml'))
+        cells = {c.attrib['r']: c for c in sheetxml.findall('.//{'+NS+'}c')}
+        assert set(cells) == {'A2','A3','A4','A5','A6','A7','B4','B5','B6','B7','B8'}
+        for row in range(2,7): assert float(cells[f'A{row}'].find('{'+NS+'}v').text) == row-1
+        assert cells['A7'].find('{'+NS+'}f').text == 'SUM(A2:A6)'
+        assert float(cells['A7'].find('{'+NS+'}v').text) == 15
+        assert cells['B4'].find('{'+NS+'}f').text == 'COS(A6)'
+        import math
+        value = math.cos(5)
+        for row in range(4,9):
+            c = cells[f'B{row}']
+            assert abs(float(c.find('{'+NS+'}v').text)-value) < 1e-12
+            if row > 4: assert c.find('{'+NS+'}f').text == f'SQRT(B{row-1})'
+            value = math.sqrt(value)
+        xf = sx.find('{'+NS+'}cellXfs')[int(cells['A7'].attrib['s'])]
+        assert sx.find('{'+NS+'}fonts')[int(xf.attrib['fontId'])].find('{'+NS+'}b') is not None
+    print('PASS: Independent XML confirms reconstructed XLSX addresses formulas cached math and bold total')
+    print('Independent XLSX fixtures passed.')
+
+if __name__ == '__main__': main()
