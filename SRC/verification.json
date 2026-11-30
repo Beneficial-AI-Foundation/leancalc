@@ -1,5 +1,5 @@
 {
-  "toolchain": "Lean (version 4.35.0-rc3, arm64-apple-darwin24.6.0, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
+  "toolchain": "Lean (version 4.35.0-rc3, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
   "theorem_count": 78,
   "theorems": [
     "blank_read",
@@ -784,8 +784,8 @@
     "SRC/LEAN/CODE/Features.lean": "4c35b2112a0d3a8cdfc7b422158ed9e9504ec18cd35d13ff33b72c6f7e47a95d",
     "SRC/LEAN/CODE/Presentation.lean": "254ac7e92354c0441ed173e00332bbb78fbbd3991859d683d94067f791ce1e93",
     "SRC/LEAN/CODE/Stage3Tests.lean": "bebb5b0d9e36108ac59fcadb878017619175431ba6ec6dae6fb97f600457ef56",
-    "SRC/LEAN/CODE/OpenDocument.lean": "bc9cf1e08fecdcb9037da5ae32ed7b5672398a3068a3cfb4912eaebd82c1a4ec",
-    "SRC/LEAN/CODE/Excel.lean": "2be86a72a2db275ff95cff9d26d675af4b68e35854eb9559a247c912805c11c4",
+    "SRC/LEAN/CODE/OpenDocument.lean": "a4e34e6baf7e5dadcf38cdc9c52136ca3a47a55a65168636ce3b8b5fa0b01a91",
+    "SRC/LEAN/CODE/Excel.lean": "1510dd37bbf39f168f0d46b936c2bcda06d02831ddbe306b0b9781fe0ddfc88e",
     "SRC/LEAN/CODE/NativePersistence.lean": "54b7d2baab965dd2d146723c3ba953ddec41590609185e3ac25abea803e36b95",
     "SRC/LEAN/CODE/FileFormats.lean": "e5e12882d7c7f1d923f57a9e793426e1b275fc89b2cc92098b2914eaf5f44984",
     "SRC/LEAN/CODE/InterchangeTests.lean": "0e5a09df31b511f2b6842f5534ae1953654c2a8ed60d87478e76b280dd8d71d3",
@@ -806,10 +806,10 @@
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Editing.lean": "01c62ae116398b43c724087c11069be130377c68e8b0c2f5985d8c8cb5718e01",
     "SRC/LEAN/SPEC/LeanCalcSpec.lean": "af7f7d2e6502381a009edb45f7369d752510e736807633b35302e88dadb66d06",
     "SRC/LEAN/PROOF/LeanCalcProofs.lean": "a716a6e535cb524d110ba1b8784f9d8c6b508dd931f45c682f6c3c48becc3371",
-    "SRC/check_proofs.py": "aba0bf66f180aff6a3c0b6704228210c5aa562cca46edd6a867c0310921700f2",
-    "SRC/source_layout.py": "84c75168ba9db311f69d945b9901aadaa4bed0456f8a32e69e2782ca5a2f807d",
+    "SRC/check_proofs.py": "a133e86ad78157d2a7b407a2fa3cc7ea373819a6f7b150931c3b6d86e47f3009",
+    "SRC/source_layout.py": "2f4032e64ba7108a3f64b70af9104246061bf05def6bbc6879d5082314065cb4",
     "SRC/specifications.json": "43da28baf2f0f7e20de2717f13ae0edaa712781435200b5792229c11bace0d0f",
-    "SRC/LEAN/lakefile.toml": "2b883de3c916667be98df89b75c3bfa09fb7ee1e2bee3adec027b137c86638ea",
+    "SRC/LEAN/lakefile.toml": "30cfe6435cbfc9a6a84b673918679d404100ab08c630f71430aec0598ada5a1b",
     "SRC/LEAN/lean-toolchain": "bc84812c94489d1e3e191baa1dc10d5eb684382d7fe9d2a5ab085e72c1c67e47"
   },
   "scope": "Lean definitions and specified IO continuations only; native code, compiler correctness, runtime, OS, full privacy, all formulas and whole-app crash freedom are not certified."

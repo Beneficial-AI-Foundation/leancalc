@@ -10,13 +10,16 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
+# The embedded Python of the Windows release build does not put the script's folder on sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from source_layout import LEAN_SOURCE, CODE_MODULES, SPEC_MODULES, PROOF_MODULES, module_path, check_layers
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'SRC'
 BUILD = ROOT / '.lean-calc-build/proofs'
-LEAN = Path.home() / '.elan/toolchains/leanprover--lean4---v4.35.0-rc3/bin/lean'
+LEAN = Path(os.environ.get('LEANCALC_LEAN', str(Path.home() / '.elan/toolchains/leanprover--lean4---v4.35.0-rc3/bin/lean')))
 PERMITTED = {'propext', 'Classical.choice', 'Quot.sound'}
 
 
@@ -38,7 +41,7 @@ def audit_dependencies(output, names):
 def main():
     BUILD.mkdir(parents=True, exist_ok=True)
     graph = check_layers()
-    source_text = (LEAN_SOURCE / 'PROOF/LeanCalcProofs.lean').read_text()
+    source_text = (LEAN_SOURCE / 'PROOF/LeanCalcProofs.lean').read_text(encoding='utf-8')
     names = re.findall(r'^theorem (\w+)', source_text, re.M)
     if not names or len(set(names)) != len(names):
         raise RuntimeError('Expected uniquely named public proof theorems')
@@ -46,7 +49,7 @@ def main():
     descriptions = {}
     kinds = {}
     for module in SPEC_MODULES:
-        text = (LEAN_SOURCE / module_path(module)).read_text()
+        text = (LEAN_SOURCE / module_path(module)).read_text(encoding='utf-8')
         documented = {name: (kind.lower(), ' '.join(description.split()))
                       for kind, description, name in re.findall(
             r'/--(PRIMARY|SECONDARY) SPEC\s+((?:(?!-/).)*)-/\s*abbrev (\w+) : Prop :=', text, re.S)}
@@ -62,7 +65,7 @@ def main():
                 raise RuntimeError(f'Specification classification/path mismatch: {name}')
     if set(contracts) != set(names):
         raise RuntimeError(f'Spec/proof coverage mismatch: {set(contracts) ^ set(names)}')
-    catalogue = json.loads((SOURCE / 'specifications.json').read_text())
+    catalogue = json.loads((SOURCE / 'specifications.json').read_text(encoding='utf-8'))
     if len(catalogue) != len(contracts) or {item['name']: item['module'] for item in catalogue} != contracts:
         raise RuntimeError('Specification reading catalogue differs from Lean declarations')
     if any(item.get('kind') != kinds[item['name']] for item in catalogue):
@@ -84,7 +87,7 @@ def main():
         env = dict(os.environ, LEAN_PATH=str(fresh))
         def run(*args):
             command = [str(LEAN), *map(str, args)]
-            result = subprocess.run(command, cwd=ROOT, env=env, text=True, capture_output=True)
+            result = subprocess.run(command, cwd=ROOT, env=env, text=True, encoding='utf-8', capture_output=True)
             log.append('$ ' + ' '.join(map(str, args)) + '\n' + result.stdout + result.stderr)
             if result.returncode:
                 raise RuntimeError(result.stdout + result.stderr)
@@ -99,14 +102,17 @@ def main():
         audit = fresh / 'Audit.lean'
         audit.write_text('import PROOF.LeanCalcProofs\n' + ''.join(
             f'example : LeanCalcSpec.{name} := LeanCalcProofs.{name}\n'
-            f'#print axioms LeanCalcProofs.{name}\n' for name in names))
+            f'#print axioms LeanCalcProofs.{name}\n' for name in names), encoding='utf-8')
         output = run('-DwarningAsError=true', audit)
         axioms = audit_dependencies(output, names)
     tracked = [LEAN_SOURCE / module_path(m) for m in CODE_MODULES + SPEC_MODULES + PROOF_MODULES]
     tracked += [Path(__file__).resolve(), SOURCE / 'source_layout.py', SOURCE / 'specifications.json',
                 LEAN_SOURCE / 'lakefile.toml', LEAN_SOURCE / 'lean-toolchain']
+    # Proof checking is platform-independent: the record omits the host triple, so the
+    # macOS, Linux and Windows release builds of the same toolchain reproduce it exactly.
+    toolchain = re.sub(r'^(Lean \(version [^,]+), [^,]+, (commit )', r'\1, \2', version)
     evidence = {
-        'toolchain': version,
+        'toolchain': toolchain,
         'theorem_count': len(names),
         'theorems': names,
         'theorem_axioms': axioms,
@@ -118,11 +124,11 @@ def main():
         'specification_modules': contracts,
         'dependency_graph': graph,
         'fresh_production_imports': list(CODE_MODULES),
-        'sha256': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked},
+        'sha256': {p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in tracked},
         'scope': 'Lean definitions and specified IO continuations only; native code, compiler correctness, runtime, OS, full privacy, all formulas and whole-app crash freedom are not certified.'
     }
-    (SOURCE / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n')
-    (SOURCE / 'verification.log').write_text('\n'.join(log) + f'\nPASS: {len(names)} public universal theorems; standard-axiom audit passed.\n')
+    (SOURCE / 'verification.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8', newline='\n')
+    (SOURCE / 'verification.log').write_text('\n'.join(log) + f'\nPASS: {len(names)} public universal theorems; standard-axiom audit passed.\n', encoding='utf-8')
     print(f'PASS: {len(names)} public universal theorems; fresh production imports; standard-axiom audit passed.')
 
 
