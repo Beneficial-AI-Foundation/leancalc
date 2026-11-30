@@ -16,11 +16,10 @@ def build_icon(destination):
             name = f'icon_{points}x{points}' + ('@2x' if scale == 2 else '') + '.png'
             subprocess.run(['/usr/bin/sips', '-z', str(pixels), str(pixels), str(source),
                             '--out', str(iconset / name)], check=True, capture_output=True)
-    result = subprocess.run(['/usr/bin/iconutil', '-c', 'icns', str(iconset), '-o', str(destination)], capture_output=True)
-    if result.returncode == 0:
-        return
-    # Same standard PNG-based ICNS packaging used for the sibling LeanWord app.
-    # Some managed macOS installations cannot use iconutil's encoder.
+    # Same standard PNG-based ICNS packaging used for the sibling LeanWord app, always:
+    # iconutil's output differs between macOS versions (macOS 15 stores the 16 and 32
+    # pixel sizes in other formats, which verify_bundle.py rejects), and some managed
+    # macOS installations cannot use its encoder at all. This packing is byte-stable.
     representations = [
         (b'icp4', 'icon_16x16.png'), (b'ic11', 'icon_16x16@2x.png'),
         (b'icp5', 'icon_32x32.png'), (b'ic12', 'icon_32x32@2x.png'),

@@ -38,6 +38,17 @@ JOBS=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}
 CFLAGS="${CFLAGS:-} -O2 -g0 -ffile-prefix-map=$WORK=/interchange"
 export CC CFLAGS
 mkdir -p "$WORK" "$PREFIX/licenses"
+# libxml2's configure insists on a pkg-config, but with every optional package disabled
+# (python, readline, zlib, icu, ...) it never asks it for one. This stub answers the version
+# probe only, so no pkg-config of the build machine can add a dependency.
+cat > "$WORK/pkg-config-stub" <<'STUB'
+#!/bin/sh
+case "$1" in --atleast-pkgconfig-version) exit 0 ;; --version) echo 0.29.2; exit 0 ;; esac
+exit 1
+STUB
+chmod +x "$WORK/pkg-config-stub"
+PKG_CONFIG="$WORK/pkg-config-stub"
+export PKG_CONFIG
 
 echo "$SOURCES" | while read -r name file sha; do
     [ -n "$name" ] || continue

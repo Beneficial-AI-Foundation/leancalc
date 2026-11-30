@@ -48,7 +48,7 @@ step() { echo; echo "=== $*"; }
 
 [ "$(uname -s)" = Darwin ] || fail "macOS required"
 [ "$(uname -m)" = arm64 ] || fail "Apple silicon (arm64) required"
-for tool in /usr/bin/clang /usr/bin/make /usr/bin/python3 /usr/bin/codesign /usr/bin/xcrun /usr/bin/install_name_tool /usr/bin/strip /usr/bin/sips /usr/bin/iconutil /usr/bin/zip /usr/bin/ditto; do
+for tool in /usr/bin/clang /usr/bin/make /usr/bin/python3 /usr/bin/codesign /usr/bin/xcrun /usr/bin/install_name_tool /usr/bin/strip /usr/bin/sips /usr/bin/zip /usr/bin/ditto; do
     [ -x "$tool" ] || fail "missing $tool (install the Xcode Command Line Tools)"
 done
 [ -x "$TOOLCHAIN/bin/lean" ] || fail "Lean toolchain not found at $TOOLCHAIN (set LEAN_TOOLCHAIN)"
