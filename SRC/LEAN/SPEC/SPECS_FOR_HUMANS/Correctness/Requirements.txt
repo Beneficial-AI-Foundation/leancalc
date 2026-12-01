@@ -1,0 +1,21 @@
+Correctness: requested scope and current evidence
+=================================================
+
+Requested example: saving and reloading an unaltered file retrieves the original.
+
+Already proved for accepted native .lcalc serialization in Persistence.lean:
+- native_file_roundtrip combines unchanged-data recovery and the public native
+  reader guarantee. Read-back data must equal accepted save data; every captured
+  persisted field and the active sheet are recovered. File location is not
+  captured, and the theorem does not establish disk-write success.
+- Rejected decoding or detected information loss prevents accepted output.
+
+"Original" means NativePersistence.capture: sheet names, declared sizes, sparse
+cell entries, cell styles (including text layout), column styles, objects and
+the active sheet. It does not include transient UI state or undo history. Disk
+write success/durability, external changes and foreign/lossy file formats are
+not certified by these statements.
+
+Arithmetic.lean covers its stated exact arithmetic and conditional semantics.
+Editing.lean covers logical cell contents, workbook snapshots and undo/redo.
+The retained-history length bound is in Stability/Bounds.lean.

@@ -1,485 +1,331 @@
 [
   {
-    "name": "eval_error",
-    "group": "Correctness",
-    "description": "An explicit error expression returns that same error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
+    "name": "calculation_results_no_effects",
+    "group": "Security",
+    "description": "The step that returns a cell’s calculated value or error does nothing else: it does not access files or communicate outside the app. The same holds when returning the exact answer to arithmetic using only numbers, +, -, multiplication and division, with no division by zero and enough calculation allowance.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
     "kind": "primary"
   },
   {
-    "name": "exact_evaluation",
-    "group": "Correctness",
-    "description": "Every expression described by Exact evaluates to the specified rational result, with precisely the specified work cost, when depth and work budgets suffice.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "absolute_value",
-    "group": "Correctness",
-    "description": "ABS returns the input unchanged when nonnegative and negates a negative input.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "abs_nonnegative",
-    "group": "Correctness",
-    "description": "The ABS helper never returns a negative rational number.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "abs_negation_invariant",
-    "group": "Correctness",
-    "description": "Changing the sign of an input does not change its absolute value.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "sign_value",
-    "group": "Correctness",
-    "description": "SIGN returns minus one, zero, or one according to the sign of its input.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "not_value",
-    "group": "Correctness",
-    "description": "NOT returns one for zero and zero for every nonzero numeric input.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "int_floor",
-    "group": "Correctness",
-    "description": "INT rounds a rational down to its mathematical floor, including negative values.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "mod_value",
-    "group": "Correctness",
-    "description": "For a nonzero divisor, MOD returns x minus y times floor(x/y).",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "quotient_value",
-    "group": "Correctness",
-    "description": "For a nonzero divisor, QUOTIENT returns the ratio truncated toward zero.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "saverage_correct",
-    "group": "Correctness",
-    "description": "SAVERAGE returns the exact sum divided by the number of arguments; an empty list returns a division error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "product_correct",
-    "group": "Correctness",
-    "description": "PRODUCT returns the mathematical product for a nonempty list and the spreadsheet convention zero for an empty list.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "sumsq_correct",
-    "group": "Correctness",
-    "description": "SUMSQ returns the exact sum of the squares of all arguments.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "population_variance_correct",
-    "group": "Correctness",
-    "description": "For a nonempty population, VAR.P is the exact mean squared deviation from the exact mean.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "sample_variance_correct",
-    "group": "Correctness",
-    "description": "For at least two observations, VAR.S divides the exact sum of squared deviations by n minus one.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "variance_alias",
-    "group": "Correctness",
-    "description": "VAR produces exactly the same result as VAR.S for every list of numeric arguments.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "if_zero_lazy",
-    "group": "Correctness",
-    "description": "When IF's condition evaluates to zero, only the false branch is evaluated; the other branch can even contain an error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "if_nonzero_lazy",
-    "group": "Correctness",
-    "description": "When IF's condition evaluates to a nonzero number, only the true branch is evaluated.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "iferror_success",
-    "group": "Correctness",
-    "description": "IFERROR preserves a successful first result and its remaining work budget without evaluating the fallback.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "iferror_failure",
-    "group": "Correctness",
-    "description": "When the first expression fails, IFERROR evaluates its fallback using the original post-tick budget.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "kind": "primary"
-  },
-  {
-    "name": "native_public_read_roundtrip",
-    "group": "Persistence",
-    "description": "The public native read function recovers those same persisted fields from every accepted serialization.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "kind": "primary"
-  },
-  {
-    "name": "native_reload_identical_bytes",
-    "group": "Persistence",
-    "description": "If the bytes read back equal the accepted bytes written, decoding recovers the original persisted fields; the filesystem equality is an explicit assumption.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "kind": "primary"
-  },
-  {
-    "name": "native_rejects_decode_failure",
-    "group": "Persistence",
-    "description": "If decoding the proposed native output fails, the serializer rejects it with the decoder's message.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "kind": "primary"
-  },
-  {
-    "name": "native_rejects_information_loss",
-    "group": "Persistence",
-    "description": "If decoding changes any captured persisted field or active tab, the native serializer rejects the output.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "kind": "primary"
-  },
-  {
-    "name": "native_utf8_roundtrip",
-    "group": "Persistence",
-    "description": "Encoding any Lean string as UTF-8 and decoding it recovers exactly that string, including Unicode.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "kind": "primary"
-  },
-  {
-    "name": "native_invalid_utf8_rejected",
-    "group": "Persistence",
-    "description": "The native decoder rejects invalid UTF-8 bytes with an explicit error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "kind": "primary"
-  },
-  {
-    "name": "cancelled_save_no_effects",
-    "group": "FilePrivacy",
-    "description": "An empty selected save path returns false without performing any IO in saveToPath.",
-    "module": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "kind": "primary"
-  },
-  {
-    "name": "detected_conflict_no_write",
-    "group": "FilePrivacy",
-    "description": "If the observed disk bytes differ from the expected bytes, the final save continuation raises a conflict error without writing.",
-    "module": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "kind": "primary"
-  },
-  {
-    "name": "native_encoding_failure_no_write",
-    "group": "FilePrivacy",
-    "description": "A rejected native serialization raises its error before encodeThenSave can check or write the disk.",
-    "module": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "kind": "primary"
-  },
-  {
-    "name": "cancel_prompt_no_effects",
-    "group": "FilePrivacy",
-    "description": "A post-prompt answer other than yes or no returns false without IO; this statement begins after the prompt.",
-    "module": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "kind": "primary"
-  },
-  {
-    "name": "discard_prompt_no_save",
-    "group": "FilePrivacy",
-    "description": "Choosing no at the unsaved-changes prompt returns true without invoking Save in the post-prompt continuation.",
-    "module": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
+    "name": "native_read_error_is_effect_free",
+    "group": "Security",
+    "description": "When already-read .lcalc file data cannot be understood, the step that handles it reports the error without accessing files or communicating outside the app.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
     "kind": "primary"
   },
   {
     "name": "exact_workbook_noninterference",
     "group": "Privacy",
-    "description": "For a closed Exact expression and sufficient budgets, changing the workbook, current sheet or reference history cannot change its evaluation result.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy",
+    "description": "For arithmetic using only numbers, +, -, multiplication and division, with no division by zero, changing the workbook, active sheet or previously followed cell references cannot change the result or steps used, provided the calculation limits allow it to finish.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
     "kind": "primary"
   },
   {
-    "name": "exact_io_no_effects",
+    "name": "detected_conflict_no_write",
     "group": "Privacy",
-    "description": "The IO adapter for a successful Exact evaluation is equal to returning the number with pure; it performs no IO primitives.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy",
+    "description": "If the final save check finds that the file’s contents or existence differ from what was expected, it reports a conflict and writes nothing.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
     "kind": "primary"
   },
   {
-    "name": "calculation_adapter_is_effect_free",
+    "name": "native_encoding_failure_no_write",
     "group": "Privacy",
-    "description": "The real cell-calculation adapter only returns the computed value or raises the computed error, without IO primitives in either branch.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy",
+    "description": "If preparing a .lcalc file fails its checks, that save step reports the error before checking or writing any file on disk.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
     "kind": "primary"
   },
   {
-    "name": "native_read_error_is_effect_free",
+    "name": "cancelled_save_no_effects",
     "group": "Privacy",
-    "description": "Given already supplied invalid native bytes, the read adapter only raises the decode error without further IO primitives.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy",
+    "description": "If no destination is selected, the save step reports that nothing was saved and takes no further action.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "kind": "primary"
+  },
+  {
+    "name": "unsaved_prompt_no_save",
+    "group": "Privacy",
+    "description": "After the unsaved-changes question, choosing No allows the pending action to continue without saving. Any answer other than Yes or No cancels that action. These response-handling steps perform no further file access or communication.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
     "kind": "primary"
   },
   {
     "name": "navigation_bounded",
     "group": "Stability",
-    "description": "Starting inside a sheet with complete 26-column rows, moving in any direction keeps the selected cell inside the sheet.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "On a sheet made of complete 26-column rows, moving from a cell inside the sheet always leaves the selection inside the sheet.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "resolved_indices_bounded",
     "group": "Stability",
-    "description": "Successful reference resolution returns a sheet and cell index inside the actual workbook storage.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "Whenever a cell reference is successfully located, both its sheet and its cell exist in the workbook.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "write_outside",
     "group": "Stability",
-    "description": "Writing at or beyond the sheet size leaves the sheet unchanged.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "An attempt to change a cell beyond the sheet’s last cell leaves the sheet unchanged.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "extract_bounded",
+    "name": "extraction_bounds",
     "group": "Stability",
-    "description": "An extracted region is no larger than either the source sheet or the requested interval.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "extract_reversed",
-    "group": "Stability",
-    "description": "An empty or reversed extraction interval produces a zero-sized sheet.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "Taking a section of a sheet produces no more cells than either the original sheet or the requested section allows. If the section’s end is at or before its start, the result has no cells.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "valid_cell_contract",
     "group": "Stability",
-    "description": "The cell-input validator accepts exactly strings of at most 4096 characters with no NUL character.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "The cell-text check accepts text exactly when it has at most 4,096 characters and contains no null character (an invisible character used by some software to mark the end of text).",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "tick_zero",
+    "name": "changed_edit_history_bound",
     "group": "Stability",
-    "description": "A work-budget tick at zero returns the visible limit error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "After a change to the workbook, Undo stores at most 100 earlier workbook states.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "eval_depth_zero",
+    "name": "calculation_limits",
     "group": "Stability",
-    "description": "Cell evaluation at depth zero returns the limit error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "Calculating a cell or formula reports #LIMIT! when no further levels of calculation are allowed. Calculating a formula, or requesting another calculation step, also reports #LIMIT! when no steps remain. #LIMIT! means a calculation limit has been reached.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "expr_depth_zero",
+    "name": "invalid_references",
     "group": "Stability",
-    "description": "Expression evaluation at depth zero returns the limit error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "expr_budget_zero",
-    "group": "Stability",
-    "description": "Expression evaluation with zero work budget returns the limit error, whatever its depth budget.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "eval_invalid_sheet",
-    "group": "Stability",
-    "description": "Evaluation with an out-of-bounds sheet index returns a reference error before reading a cell.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "eval_invalid_cell",
-    "group": "Stability",
-    "description": "Evaluation with an out-of-bounds cell index returns a reference error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "If calculation limits allow the initial check, trying to calculate a cell on a nonexistent sheet or beyond a sheet’s last cell reports #REF! (invalid cell reference), before reading that cell.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "eval_cycle",
     "group": "Stability",
-    "description": "Revisiting an in-bounds cell already on the evaluation path returns a cycle error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "If calculation limits allow the check, returning to an existing cell already being calculated reports #CYCLE!: the calculation depends on itself, directly or through other cells.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "division_by_zero",
+    "name": "division_zero_errors",
     "group": "Stability",
-    "description": "Division whose denominator evaluates to zero returns the division-by-zero error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "Dividing by zero reports #DIV/0! when both sides have successfully calculated as numbers. MOD and QUOTIENT also report #DIV/0! for a zero second number, as does raising zero to a negative power, such as 0^-1. #DIV/0! means division by zero.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "mod_zero_error",
+    "name": "function_input_counts",
     "group": "Stability",
-    "description": "MOD with a zero divisor returns the division-by-zero error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "quotient_zero_error",
-    "group": "Stability",
-    "description": "QUOTIENT with a zero divisor returns the division-by-zero error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "abs_wrong_arity",
-    "group": "Stability",
-    "description": "ABS with any argument count other than one returns a value error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "mod_wrong_arity",
-    "group": "Stability",
-    "description": "MOD with any argument count other than two returns a value error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "ABS requires one number and MOD requires two. Supplying any other number of numeric inputs reports #VALUE! (invalid input).",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "round_digit_limit",
     "group": "Stability",
-    "description": "ROUND rejects a digit count whose truncated magnitude exceeds 100 with a numeric error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "ROUND reports #NUM! (invalid number) if its rounding-position setting is outside -100 to 100 after dropping any fractional part. For example, 100.9 is treated as 100.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "factorial_domain",
     "group": "Stability",
-    "description": "FACT rejects a numeric input below zero or above 170 with a numeric error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "FACT, which multiplies the whole numbers from 1 up to a chosen number, reports #NUM! (invalid number) for an input below 0 or above 170.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "logarithm_domain",
     "group": "Stability",
-    "description": "LOG rejects a nonpositive argument, a nonpositive base, or base one with a numeric error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "kind": "primary"
-  },
-  {
-    "name": "power_zero_negative",
-    "group": "Stability",
-    "description": "Raising zero to a negative exponent returns the division-by-zero error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "LOG asks what power of one number produces another. It reports #NUM! (invalid number) if either number is zero or negative, or if the number being raised to a power is 1.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
     "name": "sample_variance_too_small",
     "group": "Stability",
-    "description": "VAR.S with fewer than two observations returns the division-by-zero error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability",
+    "description": "VAR.S, which measures how spread out a sample’s numbers are, reports #DIV/0! if given fewer than two numbers.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
     "kind": "primary"
   },
   {
-    "name": "blank_read",
-    "group": "Editing",
-    "description": "Every read from a newly created blank sheet returns an empty string.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "exact_evaluation",
+    "group": "Correctness",
+    "description": "Once a formula has been read as arithmetic using only numbers, +, -, multiplication and division, its calculation gives the exact answer without rounding, counting one step per number or operation. Division must be by a nonzero number, and the calculation limits must allow it to finish.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "write_size",
-    "group": "Editing",
-    "description": "Writing a cell never changes the sheet's declared size.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "if_selected_branch",
+    "group": "Correctness",
+    "description": "When IF’s test successfully gives a number, zero selects the “if false” choice and any other number selects “if true”. Only the selected choice is calculated, using the allowance left after the test. Errors in the unused choice do not affect the result.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "read_write",
-    "group": "Editing",
-    "description": "Reading a valid cell immediately after writing it returns the value written.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "iferror_alternative",
+    "group": "Correctness",
+    "description": "IFERROR returns a successful first result without calculating the alternative or using more steps. If the first calculation fails, it tries the alternative with the step allowance available before that attempt, after charging one step for IFERROR itself.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "read_other",
-    "group": "Editing",
-    "description": "Writing one cell leaves every other cell's value unchanged.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "eval_error",
+    "group": "Correctness",
+    "description": "If calculation limits allow the initial check, a formula already marked with an error returns that same error.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "dense_size",
-    "group": "Editing",
-    "description": "Converting sparse sheet storage to an array preserves the declared number of cells.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "absolute_value_properties",
+    "group": "Correctness",
+    "description": "ABS removes a number’s minus sign, if present, and leaves zero and positive numbers unchanged. Its underlying calculation is never negative and gives the same result for a number and its negative: for example, 3 and -3 both give 3.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "undo_empty",
-    "group": "Editing",
-    "description": "Undo with an empty undo history leaves the entire model unchanged.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "sign_value",
+    "group": "Correctness",
+    "description": "SIGN returns -1 for a negative number, 0 for zero, and 1 for a positive number.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "redo_empty",
-    "group": "Editing",
-    "description": "Redo with an empty redo history leaves the entire model unchanged.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "not_value",
+    "group": "Correctness",
+    "description": "For numeric inputs, NOT returns 1 for zero and 0 for every other number.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "undo_then_redo_snapshot",
-    "group": "Editing",
-    "description": "When undo history is nonempty, Undo followed by Redo restores the original workbook snapshot and active sheet.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "int_floor",
+    "group": "Correctness",
+    "description": "INT rounds down to the nearest whole number: for example, 2.7 becomes 2 and -2.7 becomes -3.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "redo_then_undo_snapshot",
-    "group": "Editing",
-    "description": "When redo history is nonempty, Redo followed by Undo restores the original workbook snapshot and active sheet.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "mod_value",
+    "group": "Correctness",
+    "description": "For a nonzero second number, MOD gives the remainder after division, with the same sign as that second number unless the remainder is zero. For example, MOD(-7, 3) is 2.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "quotient_value",
+    "group": "Correctness",
+    "description": "For a nonzero second number, QUOTIENT divides the two numbers and drops the fractional part: for example, -7 divided by 3 gives -2.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "saverage_correct",
+    "group": "Correctness",
+    "description": "SAVERAGE adds the supplied numbers and divides by how many there are, without rounding. With no numbers, it reports #DIV/0! (division by zero).",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "product_correct",
+    "group": "Correctness",
+    "description": "PRODUCT multiplies all supplied numbers together. With no numbers, it returns 0.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "sumsq_correct",
+    "group": "Correctness",
+    "description": "SUMSQ multiplies each supplied number by itself, then adds the results without rounding.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "population_variance_correct",
+    "group": "Correctness",
+    "description": "With at least one number, VAR.P measures spread by averaging the numbers, subtracting that average from each number, multiplying each difference by itself, and averaging those results. All calculations are exact, without rounding.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "sample_variance_correct",
+    "group": "Correctness",
+    "description": "With at least two numbers, VAR.S averages them, subtracts that average from each number, multiplies each difference by itself, adds those results, and divides by one less than the number of inputs. All calculations are exact, without rounding.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "variance_alias",
+    "group": "Correctness",
+    "description": "For any list of numbers, VAR gives exactly the same answer or error as VAR.S.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "cell_write_integrity",
+    "group": "Correctness",
+    "description": "Changing an existing cell stores exactly the supplied contents. Changing any cell leaves every other cell’s stored contents and the sheet’s size unchanged. This concerns stored entries, not the displayed results of formulas that depend on them.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "undo_redo_restore",
+    "group": "Correctness",
+    "description": "If an undo is available, Undo followed immediately by Redo restores the workbook and active sheet. Likewise, an available Redo followed immediately by Undo restores them. This concerns the workbook and active sheet, not every editing or screen setting.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
     "name": "changed_edit_clears_redo",
-    "group": "Editing",
-    "description": "A real workbook change clears the redo history so an abandoned future cannot be replayed.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "group": "Correctness",
+    "description": "Changing the workbook clears the previous Redo choices, so previously undone edits cannot be reapplied through Redo.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
-    "name": "changed_edit_history_bound",
-    "group": "Editing",
-    "description": "After a real workbook change, the stored undo history contains at most 100 snapshots.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "name": "empty_undo_redo",
+    "group": "Correctness",
+    "description": "If there is nothing to undo, Undo changes nothing in the stored workbook or editing state. The same applies to Redo when there is nothing to redo.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "blank_read",
+    "group": "Correctness",
+    "description": "Every cell read from a newly created blank sheet returns empty text.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "dense_size",
+    "group": "Correctness",
+    "description": "When the app expands its compact sheet storage into a list with an entry for every cell, the number of cells stays unchanged.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "native_file_roundtrip",
+    "group": "Correctness",
+    "description": "If .lcalc data passes the save checks and is later read back unchanged, interpreting that data restores the sheet names and sizes, stored cell contents, cell and column formatting, inserted objects and active sheet exactly. The app’s .lcalc reader also restores these items from the accepted data. Disk reliability, file location, Undo history and other screen settings are outside this promise.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "kind": "primary"
+  },
+  {
+    "name": "native_save_verification",
+    "group": "Correctness",
+    "description": "The .lcalc save check reads the proposed file data back before accepting it. It rejects data that cannot be read, reporting the reason, or that changes any sheet name or size, stored cell content, cell or column formatting, inserted object, or the active sheet.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "kind": "primary"
+  },
+  {
+    "name": "native_text_preservation",
+    "group": "Correctness",
+    "description": "Converting text to UTF-8 (a standard way of storing text characters as numbers) and back preserves it exactly, including characters from different languages. The .lcalc reader reports an error if supplied data does not follow UTF-8’s rules.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
     "kind": "primary"
   },
   {

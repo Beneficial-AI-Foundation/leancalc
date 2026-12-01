@@ -4,6 +4,8 @@ import Init.Data.String.Lemmas
 
 /- Kernel-checked properties of production LeanCalc definitions.
    These do not certify native code, the OS, or all spreadsheet features. -/
+-- Named premises in the component contracts document their assumptions.
+set_option linter.unusedVariables false
 set_option linter.unusedSimpArgs false
 namespace LeanCalcProofs
 open LeanCalcSpec
@@ -14,8 +16,9 @@ theorem blank_read : LeanCalcSpec.blank_read := by
   intro size i
   simp [Sheet.blank, Sheet.get]
 
-theorem write_size : LeanCalcSpec.write_size := by
-  unfold LeanCalcSpec.write_size
+private theorem write_size :
+    ∀ (s : Sheet) (i : Nat) (v : String),
+    (s.setIfInBounds i v).size = s.size := by
   intro s i v
   unfold Sheet.setIfInBounds
   split <;> simp only
@@ -25,14 +28,16 @@ theorem write_outside : LeanCalcSpec.write_outside := by
   intro s i v h
   simp [Sheet.setIfInBounds, h]
 
-theorem read_write : LeanCalcSpec.read_write := by
-  unfold LeanCalcSpec.read_write
+private theorem read_write :
+    ∀ (s : Sheet) (i : Nat) (v : String) (h : i < s.size),
+    (s.setIfInBounds i v).get i = v := by
   intro s i v h
   simp [Sheet.setIfInBounds, Nat.not_le.mpr h, Sheet.get]
   split <;> simp_all
 
-theorem read_other : LeanCalcSpec.read_other := by
-  unfold LeanCalcSpec.read_other
+private theorem read_other :
+    ∀ (s : Sheet) (i j : Nat) (v : String) (h : j ≠ i),
+    (s.setIfInBounds i v).get j = s.get j := by
   intro s i j v h
   unfold Sheet.setIfInBounds
   split
@@ -45,14 +50,17 @@ theorem extract_size : LeanCalcSpec.extract_size := by
   intro s first last
   rfl
 
-theorem extract_bounded : LeanCalcSpec.extract_bounded := by
-  unfold LeanCalcSpec.extract_bounded
+private theorem extract_bounded :
+    ∀ (s : Sheet) (first last : Nat),
+    (s.extract first last).size ≤ s.size ∧
+    (s.extract first last).size ≤ last-first := by
   intro s first last
   simp only [extract_size]
   omega
 
-theorem extract_reversed : LeanCalcSpec.extract_reversed := by
-  unfold LeanCalcSpec.extract_reversed
+private theorem extract_reversed :
+    ∀ (s : Sheet) (first last : Nat) (h : last ≤ first),
+    (s.extract first last).size = 0 := by
   intro s first last h
   simp only [extract_size]
   omega
@@ -74,8 +82,8 @@ theorem navigation_bounded : LeanCalcSpec.navigation_bounded := by
   split <;> first | (split <;> omega) | omega
 
 -- Evaluation limits and terminal values.
-theorem tick_zero : LeanCalcSpec.tick_zero := by
-  unfold LeanCalcSpec.tick_zero
+private theorem tick_zero :
+    tick.run 0 = .error "#LIMIT!" := by
   rfl
 
 theorem tick_succ : LeanCalcSpec.tick_succ := by
@@ -83,18 +91,23 @@ theorem tick_succ : LeanCalcSpec.tick_succ := by
   intro budget
   rfl
 
-theorem eval_depth_zero : LeanCalcSpec.eval_depth_zero := by
-  unfold LeanCalcSpec.eval_depth_zero
+private theorem eval_depth_zero :
+    ∀ (b : Phase2.Book) (seen : List (Nat × Nat)) (si i budget : Nat),
+    (Phase2.eval 0 b seen si i).run budget = .error "#LIMIT!" := by
   intro b seen si i budget
   rfl
 
-theorem expr_depth_zero : LeanCalcSpec.expr_depth_zero := by
-  unfold LeanCalcSpec.expr_depth_zero
+private theorem expr_depth_zero :
+    ∀ (b : Phase2.Book) (seen : List (Nat × Nat)) (si budget : Nat)
+    (e : Phase2.Expr),
+    (Phase2.evalExpr 0 b seen si e).run budget = .error "#LIMIT!" := by
   intro b seen si budget e
   rfl
 
-theorem expr_budget_zero : LeanCalcSpec.expr_budget_zero := by
-  unfold LeanCalcSpec.expr_budget_zero
+private theorem expr_budget_zero :
+    ∀ (fuel : Nat) (b : Phase2.Book) (seen : List (Nat × Nat))
+    (si : Nat) (e : Phase2.Expr),
+    (Phase2.evalExpr fuel b seen si e).run 0 = .error "#LIMIT!" := by
   intro fuel b seen si e
   cases fuel <;> rfl
 
@@ -255,8 +268,12 @@ theorem exact_workbook_noninterference : LeanCalcSpec.exact_workbook_noninterfer
 
 /-- The actual IO adapter is pure on a successful exact evaluation.
 This is not a theorem about rendering, clipboard, or the whole event handler. -/
-theorem exact_io_no_effects : LeanCalcSpec.exact_io_no_effects := by
-  unfold LeanCalcSpec.exact_io_no_effects
+private theorem exact_io_no_effects :
+    ∀ {e q depth cost} (h : Exact e q depth cost)
+    (b : Phase2.Book) (seen : List (Nat × Nat)) (si fuel budget : Nat)
+    (hf : depth ≤ fuel) (hb : cost ≤ budget),
+    unwrap ((Phase2.evalExpr fuel b seen si e).run' budget) =
+      (pure (.number q) : IO Phase2.Value) := by
   intro e q depth cost h b seen si fuel budget hf hb
   have he := exact_evaluation h b seen si fuel budget hf hb
   change Phase2.evalExpr fuel b seen si e budget = _ at he
@@ -265,20 +282,33 @@ theorem exact_io_no_effects : LeanCalcSpec.exact_io_no_effects := by
   rfl
 
 -- IF is lazy: the other branch may be any expression, including an error.
-theorem if_zero_lazy : LeanCalcSpec.if_zero_lazy := by
-  unfold LeanCalcSpec.if_zero_lazy
+private theorem if_zero_lazy :
+    ∀ (fuel n k : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (si : Nat) (condition yes no : Phase2.Expr)
+    (h : (Phase2.evalExpr fuel b seen si condition).run n = .ok (.number 0,k)),
+    (Phase2.evalExpr (fuel+1) b seen si (.call "IF" [condition,yes,no])).run (n+1) =
+      (Phase2.evalExpr fuel b seen si no).run k := by
   intro fuel n k b seen si condition yes no h
   rw [Phase2.evalExpr]
   simp [tick_succ, h, Phase2.number]
 
-theorem if_nonzero_lazy : LeanCalcSpec.if_nonzero_lazy := by
-  unfold LeanCalcSpec.if_nonzero_lazy
+private theorem if_nonzero_lazy :
+    ∀ (fuel n k : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (si : Nat) (condition yes no : Phase2.Expr) (q : Rat)
+    (hq : q ≠ 0)
+    (h : (Phase2.evalExpr fuel b seen si condition).run n = .ok (.number q,k)),
+    (Phase2.evalExpr (fuel+1) b seen si (.call "IF" [condition,yes,no])).run (n+1) =
+      (Phase2.evalExpr fuel b seen si yes).run k := by
   intro fuel n k b seen si condition yes no q hq h
   rw [Phase2.evalExpr]
   simp [tick_succ, h, hq, Phase2.number]
 
-theorem division_by_zero : LeanCalcSpec.division_by_zero := by
-  unfold LeanCalcSpec.division_by_zero
+private theorem division_by_zero :
+    ∀ (fuel n k l : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (si : Nat) (a c : Phase2.Expr) (x : Rat)
+    (ha : (Phase2.evalExpr fuel b seen si a).run n = .ok (.number x,k))
+    (hc : (Phase2.evalExpr fuel b seen si c).run k = .ok (.number 0,l)),
+    (Phase2.evalExpr (fuel+1) b seen si (.bin "/" a c)).run (n+1) = .error "#DIV/0!" := by
   intro fuel n k l b seen si a c x ha hc
   rw [Phase2.evalExpr]
   simp [tick_succ, ha, hc, Phase2.number]
@@ -301,23 +331,29 @@ theorem resolved_indices_bounded : LeanCalcSpec.resolved_indices_bounded := by
           omega
 
 -- Undo/redo preserve the recorded workbook snapshot, including the active sheet.
-theorem undo_empty : LeanCalcSpec.undo_empty := by
-  unfold LeanCalcSpec.undo_empty
+private theorem undo_empty :
+    ∀ (m : Phase2.Model) (h : m.undo = []),
+    Phase2.undoModel m = m := by
   intro m h
   simp [Phase2.undoModel, h]
 
-theorem redo_empty : LeanCalcSpec.redo_empty := by
-  unfold LeanCalcSpec.redo_empty
+private theorem redo_empty :
+    ∀ (m : Phase2.Model) (h : m.redo = []),
+    Phase2.redoModel m = m := by
   intro m h
   simp [Phase2.redoModel, h]
 
-theorem undo_then_redo_snapshot : LeanCalcSpec.undo_then_redo_snapshot := by
-  unfold LeanCalcSpec.undo_then_redo_snapshot
+private theorem undo_then_redo_snapshot :
+    ∀ (m : Phase2.Model) (s : Phase2.Snapshot)
+    (rest : List Phase2.Snapshot) (h : m.undo = s::rest),
+    (Phase2.redoModel (Phase2.undoModel m)).toSnapshot = m.toSnapshot := by
   intro m s rest h
   simp [Phase2.undoModel, Phase2.redoModel, h]
 
-theorem redo_then_undo_snapshot : LeanCalcSpec.redo_then_undo_snapshot := by
-  unfold LeanCalcSpec.redo_then_undo_snapshot
+private theorem redo_then_undo_snapshot :
+    ∀ (m : Phase2.Model) (s : Phase2.Snapshot)
+    (rest : List Phase2.Snapshot) (h : m.redo = s::rest),
+    (Phase2.undoModel (Phase2.redoModel m)).toSnapshot = m.toSnapshot := by
   intro m s rest h
   simp [Phase2.undoModel, Phase2.redoModel, h]
 
@@ -352,8 +388,10 @@ private theorem squares_fold (xs : List Rat) (start : Rat) :
   | nil => simp [sumSpec, Rat.add_zero]
   | cons x xs ih => simp [List.foldl, sumSpec, ih, Rat.add_assoc]
 
-theorem absolute_value : LeanCalcSpec.absolute_value := by
-  unfold LeanCalcSpec.absolute_value
+private theorem absolute_value :
+    ∀ (q : Rat),
+    MathFunctions.apply "ABS" [q] =
+    .ok (if q < 0 then -q else q) := by
   intro q
   simp [MathFunctions.apply, MathFunctions.absQ]
 
@@ -377,8 +415,9 @@ theorem mod_value : LeanCalcSpec.mod_value := by
   intro x y hy
   simp [MathFunctions.apply, hy]
 
-theorem mod_zero_error : LeanCalcSpec.mod_zero_error := by
-  unfold LeanCalcSpec.mod_zero_error
+private theorem mod_zero_error :
+    ∀ (x : Rat),
+    MathFunctions.apply "MOD" [x,0] = .error "#DIV/0!" := by
   intro x
   simp [MathFunctions.apply]
 
@@ -387,8 +426,9 @@ theorem quotient_value : LeanCalcSpec.quotient_value := by
   intro x y hy
   simp [MathFunctions.apply, hy]
 
-theorem quotient_zero_error : LeanCalcSpec.quotient_zero_error := by
-  unfold LeanCalcSpec.quotient_zero_error
+private theorem quotient_zero_error :
+    ∀ (x : Rat),
+    MathFunctions.apply "QUOTIENT" [x,0] = .error "#DIV/0!" := by
   intro x
   simp [MathFunctions.apply]
 
@@ -412,14 +452,15 @@ theorem discard_prompt_decomposition : LeanCalcSpec.discard_prompt_decomposition
   unfold LeanCalcSpec.discard_prompt_decomposition
   rfl
 
-theorem cancel_prompt_no_effects : LeanCalcSpec.cancel_prompt_no_effects := by
-  unfold LeanCalcSpec.cancel_prompt_no_effects
+private theorem cancel_prompt_no_effects :
+    ∀ (answer : String) (hy : answer ≠ "yes") (hn : answer ≠ "no"),
+    discardDecision answer = pure false := by
   intro answer hy hn
   simp [discardDecision, hy]
   rw [show (answer == "no") = false from beq_eq_false_iff_ne.mpr hn]
 
-theorem discard_prompt_no_save : LeanCalcSpec.discard_prompt_no_save := by
-  unfold LeanCalcSpec.discard_prompt_no_save
+private theorem discard_prompt_no_save :
+    discardDecision "no" = pure true := by
   rfl
 
 
@@ -431,24 +472,28 @@ theorem abs_matches_rational_abs : LeanCalcSpec.abs_matches_rational_abs := by
   · exact (Rat.abs_of_nonpos (Rat.le_of_lt ‹q < 0›)).symm
   · exact (Rat.abs_of_nonneg (Rat.not_lt.mp ‹¬q < 0›)).symm
 
-theorem abs_nonnegative : LeanCalcSpec.abs_nonnegative := by
-  unfold LeanCalcSpec.abs_nonnegative
+private theorem abs_nonnegative :
+    ∀ (q : Rat),
+    0 ≤ MathFunctions.absQ q := by
   intro q
   rw [abs_matches_rational_abs]
   exact Rat.abs_nonneg
 
-theorem abs_negation_invariant : LeanCalcSpec.abs_negation_invariant := by
-  unfold LeanCalcSpec.abs_negation_invariant
+private theorem abs_negation_invariant :
+    ∀ (q : Rat),
+    MathFunctions.absQ (-q) = MathFunctions.absQ q := by
   intro q
   simp [abs_matches_rational_abs]
 
-theorem abs_wrong_arity : LeanCalcSpec.abs_wrong_arity := by
-  unfold LeanCalcSpec.abs_wrong_arity
+private theorem abs_wrong_arity :
+    ∀ (xs : List Rat) (h : xs.length ≠ 1),
+    MathFunctions.apply "ABS" xs = .error "#VALUE!" := by
   intro xs h
   simp [MathFunctions.apply, h]
 
-theorem mod_wrong_arity : LeanCalcSpec.mod_wrong_arity := by
-  unfold LeanCalcSpec.mod_wrong_arity
+private theorem mod_wrong_arity :
+    ∀ (xs : List Rat) (h : xs.length ≠ 2),
+    MathFunctions.apply "MOD" xs = .error "#VALUE!" := by
   intro xs h
   simp [MathFunctions.apply, h]
 
@@ -467,20 +512,25 @@ theorem logarithm_domain : LeanCalcSpec.logarithm_domain := by
   intro x base h
   rcases h with h | h | h <;> simp [MathFunctions.apply, h]
 
-theorem power_zero_negative : LeanCalcSpec.power_zero_negative := by
-  unfold LeanCalcSpec.power_zero_negative
+private theorem power_zero_negative :
+    ∀ (y : Rat) (h : y < 0),
+    MathFunctions.power 0 y = .error "#DIV/0!" := by
   intro y h
   simp [MathFunctions.power, h]
 
 -- A visible error is returned before attempting to read an invalid cell.
-theorem eval_invalid_sheet : LeanCalcSpec.eval_invalid_sheet := by
-  unfold LeanCalcSpec.eval_invalid_sheet
+private theorem eval_invalid_sheet :
+    ∀ (fuel budget si i : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (h : b.size ≤ si),
+    (Phase2.eval (fuel+1) b seen si i).run (budget+1) = .error "#REF!" := by
   intro fuel budget si i b seen h
   rw [Phase2.eval]
   simp [tick_succ, h]
 
-theorem eval_invalid_cell : LeanCalcSpec.eval_invalid_cell := by
-  unfold LeanCalcSpec.eval_invalid_cell
+private theorem eval_invalid_cell :
+    ∀ (fuel budget si i : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (h : b[si]!.cells.size ≤ i),
+    (Phase2.eval (fuel+1) b seen si i).run (budget+1) = .error "#REF!" := by
   intro fuel budget si i b seen h
   rw [Phase2.eval]
   simp [tick_succ, h]
@@ -570,27 +620,36 @@ theorem sample_variance_too_small : LeanCalcSpec.sample_variance_too_small := by
     (match x n with | .ok v => .ok v | .error e => f e n)
   cases x n <;> rfl
 
-theorem iferror_success : LeanCalcSpec.iferror_success := by
-  unfold LeanCalcSpec.iferror_success
+private theorem iferror_success :
+    ∀ (fuel n k : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (si : Nat) (a fallback : Phase2.Expr) (v : Phase2.Value)
+    (h : (Phase2.evalExpr fuel b seen si a).run n = .ok (v,k)),
+    (Phase2.evalExpr (fuel+1) b seen si (.call "IFERROR" [a,fallback])).run (n+1) = .ok (v,k) := by
   intro fuel n k b seen si a fallback v h
   rw [Phase2.evalExpr]
   simp [tick_succ, h]
 
-theorem iferror_failure : LeanCalcSpec.iferror_failure := by
-  unfold LeanCalcSpec.iferror_failure
+private theorem iferror_failure :
+    ∀ (fuel n : Nat) (b : Phase2.Book)
+    (seen : List (Nat × Nat)) (si : Nat) (a fallback : Phase2.Expr) (error : String)
+    (h : (Phase2.evalExpr fuel b seen si a).run n = .error error),
+    (Phase2.evalExpr (fuel+1) b seen si (.call "IFERROR" [a,fallback])).run (n+1) =
+      (Phase2.evalExpr fuel b seen si fallback).run n := by
   intro fuel n b seen si a fallback error h
   rw [Phase2.evalExpr]
   simp [tick_succ, h]
 
 
 /-- UTF-8 adds no loss to any serialized native document, including Unicode. -/
-theorem native_utf8_roundtrip : LeanCalcSpec.native_utf8_roundtrip := by
-  unfold LeanCalcSpec.native_utf8_roundtrip
+private theorem native_utf8_roundtrip :
+    ∀ (text : String),
+    String.fromUTF8? text.toUTF8 = some text := by
   intro text
   simp [String.fromUTF8?, String.isValidUTF8, String.fromUTF8]
 
-theorem native_invalid_utf8_rejected : LeanCalcSpec.native_invalid_utf8_rejected := by
-  unfold LeanCalcSpec.native_invalid_utf8_rejected
+private theorem native_invalid_utf8_rejected :
+    ∀ (bytes : ByteArray) (h : ¬ bytes.IsValidUTF8),
+    NativePersistence.decodeBytes bytes = .error "Native file must be UTF-8." := by
   intro bytes h
   simp [NativePersistence.decodeBytes, String.fromUTF8?, h]
 
@@ -611,15 +670,21 @@ theorem native_accepted_roundtrip : LeanCalcSpec.native_accepted_roundtrip := by
       exact ⟨restored,tab,hd,same⟩
     · contradiction
 
-theorem native_rejects_decode_failure : LeanCalcSpec.native_rejects_decode_failure := by
-  unfold LeanCalcSpec.native_rejects_decode_failure
+private theorem native_rejects_decode_failure :
+    ∀ (book : Phase2.Book) (active : Nat) (message : String)
+    (h : NativePersistence.decodeBytes (Phase2.encodeBook book active).toUTF8 = .error message),
+    NativePersistence.encodeChecked book active = .error ("Native save verification failed: "++message) := by
   intro book active message h
   unfold NativePersistence.encodeChecked
   dsimp only
   rw [h]
 
-theorem native_rejects_information_loss : LeanCalcSpec.native_rejects_information_loss := by
-  unfold LeanCalcSpec.native_rejects_information_loss
+private theorem native_rejects_information_loss :
+    ∀ (book restored : Phase2.Book) (active tab : Nat)
+    (h : NativePersistence.decodeBytes (Phase2.encodeBook book active).toUTF8 = .ok (restored,tab))
+    (different : NativePersistence.capture restored tab ≠ NativePersistence.capture book active),
+    NativePersistence.encodeChecked book active =
+      .error "Native save verification failed: the encoded workbook would lose information." := by
   intro book restored active tab h different
   unfold NativePersistence.encodeChecked
   dsimp only
@@ -630,8 +695,13 @@ theorem native_rejects_information_loss : LeanCalcSpec.native_rejects_informatio
 /-- The physical file may be read from another location; only its unchanged
     bytes matter here. Filesystem durability and concurrent writers are outside
     this pure decoding theorem. -/
-theorem native_reload_identical_bytes : LeanCalcSpec.native_reload_identical_bytes := by
-  unfold LeanCalcSpec.native_reload_identical_bytes
+private theorem native_reload_identical_bytes :
+    ∀ (book : Phase2.Book) (active : Nat)
+    (written readBack : ByteArray)
+    (saved : NativePersistence.encodeChecked book active = .ok written)
+    (disk : readBack = written),
+    ∃ restored tab, NativePersistence.decodeBytes readBack = .ok (restored,tab) ∧
+      NativePersistence.capture restored tab = NativePersistence.capture book active := by
   intro book active written readBack saved disk
   subst readBack
   exact native_accepted_roundtrip book active written saved
@@ -644,8 +714,12 @@ theorem native_bytes_use_checked_serializer : LeanCalcSpec.native_bytes_use_chec
 
 /-- The real calculation adapter only returns a value or an IO error. Neither
     branch invokes an IO primitive. Native externs and rendering are excluded. -/
-theorem calculation_adapter_is_effect_free : LeanCalcSpec.calculation_adapter_is_effect_free := by
-  unfold LeanCalcSpec.calculation_adapter_is_effect_free
+private theorem calculation_adapter_is_effect_free :
+    ∀ (book : Phase2.Book) (sheet cell : Nat),
+    unwrap (Phase2.cellValue book sheet cell) =
+      match Phase2.cellValue book sheet cell with
+      | .ok v => (pure v : IO Phase2.Value)
+      | .error e => throw (IO.userError e) := by
   intro book sheet cell
   cases Phase2.cellValue book sheet cell <;> rfl
 
@@ -670,12 +744,66 @@ theorem native_encoding_failure_no_write : LeanCalcSpec.native_encoding_failure_
   rfl
 
 /-- The public read path, not just an isolated decoder, recovers accepted bytes. -/
-theorem native_public_read_roundtrip : LeanCalcSpec.native_public_read_roundtrip := by
-  unfold LeanCalcSpec.native_public_read_roundtrip
+private theorem native_public_read_roundtrip :
+    ∀ (book : Phase2.Book) (active : Nat) (bytes : ByteArray)
+    (path : String) (ext : FileFormats.extension path = "lcalc")
+    (accepted : NativePersistence.encodeChecked book active = .ok bytes),
+    ∃ restored tab, FileFormats.read path bytes = pure ({book:=restored,active:=tab} : FileFormats.Opened) ∧
+      NativePersistence.capture restored tab = NativePersistence.capture book active := by
   intro book active bytes path ext accepted
   obtain ⟨restored,tab,decoded,same⟩ := native_accepted_roundtrip book active bytes accepted
   exact ⟨restored,tab,native_read_success_is_pure path bytes restored tab ext decoded,same⟩
 
 
+
+
+-- Combined reader-facing contracts retain every original clause.
+theorem calculation_results_no_effects : LeanCalcSpec.calculation_results_no_effects := by
+  exact ⟨calculation_adapter_is_effect_free, exact_io_no_effects⟩
+
+theorem unsaved_prompt_no_save : LeanCalcSpec.unsaved_prompt_no_save := by
+  exact ⟨cancel_prompt_no_effects, discard_prompt_no_save⟩
+
+theorem extraction_bounds : LeanCalcSpec.extraction_bounds := by
+  exact ⟨extract_bounded, extract_reversed⟩
+
+theorem calculation_limits : LeanCalcSpec.calculation_limits := by
+  exact ⟨eval_depth_zero, expr_depth_zero, expr_budget_zero, tick_zero⟩
+
+theorem invalid_references : LeanCalcSpec.invalid_references := by
+  exact ⟨eval_invalid_sheet, eval_invalid_cell⟩
+
+theorem division_zero_errors : LeanCalcSpec.division_zero_errors := by
+  exact ⟨division_by_zero, mod_zero_error, quotient_zero_error, power_zero_negative⟩
+
+theorem function_input_counts : LeanCalcSpec.function_input_counts := by
+  exact ⟨abs_wrong_arity, mod_wrong_arity⟩
+
+theorem absolute_value_properties : LeanCalcSpec.absolute_value_properties := by
+  exact ⟨absolute_value, abs_nonnegative, abs_negation_invariant⟩
+
+theorem if_selected_branch : LeanCalcSpec.if_selected_branch := by
+  exact ⟨if_zero_lazy, if_nonzero_lazy⟩
+
+theorem iferror_alternative : LeanCalcSpec.iferror_alternative := by
+  exact ⟨iferror_success, iferror_failure⟩
+
+theorem cell_write_integrity : LeanCalcSpec.cell_write_integrity := by
+  exact ⟨read_write, read_other, write_size⟩
+
+theorem empty_undo_redo : LeanCalcSpec.empty_undo_redo := by
+  exact ⟨undo_empty, redo_empty⟩
+
+theorem undo_redo_restore : LeanCalcSpec.undo_redo_restore := by
+  exact ⟨undo_then_redo_snapshot, redo_then_undo_snapshot⟩
+
+theorem native_file_roundtrip : LeanCalcSpec.native_file_roundtrip := by
+  exact ⟨native_reload_identical_bytes, native_public_read_roundtrip⟩
+
+theorem native_save_verification : LeanCalcSpec.native_save_verification := by
+  exact ⟨native_rejects_information_loss, native_rejects_decode_failure⟩
+
+theorem native_text_preservation : LeanCalcSpec.native_text_preservation := by
+  exact ⟨native_utf8_roundtrip, native_invalid_utf8_rejected⟩
 
 end LeanCalcProofs

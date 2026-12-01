@@ -1,0 +1,21 @@
+Security: requested scope and current evidence
+==============================================
+
+Requested application-wide policy (not yet proved):
+- No outside computer can connect to or issue commands to the application.
+- No information is sent to or received from another computer, except through
+  the OS when the user explicitly opens or saves a file on a remote volume.
+- File-read restriction: the supplied sentence ended at "the app won't read";
+  its intended scope still needs clarification. No rule is inferred from it.
+
+Checked evidence in Effects.lean:
+Two named propositions state that particular calculation/decoding adapters
+perform no IO primitives in their specified branches. They therefore provide
+local evidence relevant to both networking and file access. They do not quantify
+over the app's complete execution, event handlers or native libraries.
+
+A whole-app isolation proof needs an explicit event/effect model tied to all
+production handlers and foreign functions, including Tcl/Tk, converters and OS
+file access. Absence of socket calls in application source is not such a proof.
+Remote-volume IO must be represented as an authorized file capability, rather
+than described as arbitrary permission for application networking.

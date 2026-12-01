@@ -17,19 +17,34 @@ ByteArray equality instance exist only here. Proofs cannot silently drift to a
 different claim: the checker also kernel-checks every contract/theorem pairing.
 
 Reading order (SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean)
---------------------------------------------------------------------
-1. Correctness.lean: exact arithmetic, aggregate statistics and lazy conditionals.
-2. Persistence.lean: lossless recovery of accepted native bytes and rejection
-   of detectable information loss. Unchanged disk bytes are an explicit premise.
-3. FilePrivacy.lean: save cancellation, detected disk conflicts and failed native
-   encoding cannot write in the specified continuations.
-4. Privacy.lean: closed-formula workbook independence and effect-free adapters.
-5. Stability.lean: storage/navigation bounds, work limits and reported errors.
-6. Editing.lean: cell isolation, snapshots, undo/redo and history limits.
+------------------------------------------------------
+The actual library directory is SPEC (singular). The 47 primary specs now live
+in four subfolders, each with a Requirements.txt describing the requested scope,
+current evidence and gaps. The 69 original clauses are grouped into 47 primary
+contracts. Merged contracts conjoin the complete original clauses; their component
+proofs are private lemmas. No hypothesis or conclusion has been dropped.
 
-The six files above live in SPEC/SPECS_FOR_HUMANS/. Their 69 primary specs are
-user-facing promises, each introduced by the exact comment marker /--PRIMARY SPEC.
-Each guarantee retains its explicit hypotheses and the group's stated scope.
+Security/ (2 specs)
+  Effects.lean: effect-free calculation and decoding adapters. These are local
+  no-IO results, not a whole-app network-isolation proof.
+Privacy/ (5 specs)
+  FileSaving.lean: save cancellation, conflicts and rejected serialization.
+  Calculation.lean: closed-expression workbook noninterference.
+  The requested preferences exception and Privacy mode are not implemented/proved.
+Stability/ (15 specs)
+  Bounds.lean: logical storage/navigation bounds, work limits, history length
+  and reported errors. Native memory isolation, crash freedom and allocation
+  capacity remain outside the proved model; Requirements.txt gives the details.
+Correctness/ (25 specs)
+  Arithmetic.lean: exact arithmetic, aggregate statistics and lazy conditionals.
+  Persistence.lean: recovery of accepted native bytes; unchanged read-back bytes
+  are an explicit premise. This includes the user's save/reload example.
+  Editing.lean: cell isolation, snapshots and undo/redo.
+
+Each primary promise starts with /--PRIMARY SPEC and retains its hypotheses.
+The compile manifest uses dependency order; the reading catalogue lists the
+four categories in the user's order. Supporting specs stay in their existing
+SECONDARY_SPECS layout.
 
 Nine supporting specs live in SPEC/SECONDARY_SPECS/, introduced by
 /--SECONDARY SPEC. These are evaluator base cases, arithmetic/storage identities,
@@ -43,11 +58,10 @@ Exact, sumSpec, productSpec and discardDecision definitions stay beside the
 primary statements that need their vocabulary; their ordinary doc comments are
 not additional promises. Private proof lemmas and all proof bodies stay in PROOF.
 
-All 78 named propositions still have matching kernel-checked theorems. These are
+All 56 named propositions still have matching kernel-checked theorems. These are
 not blanket claims that every spreadsheet function is correct, the app never crashes, or all app activity is private.
 Native code, the OS, allocation failure, clipboard sharing and foreign-format
-converters are outside the proved model. No new theorem is claimed by this
-refactor; all original assumptions and conclusions have been retained.
+converters are outside the proved model. The merged contracts preserve all original assumptions and conclusions.
 
 Building
 --------
@@ -57,13 +71,17 @@ From this directory, with the pinned toolchain:
   lake build LeanCalcProof    # all three libraries
 
 From the repository root:
-  python3 SRC/check_proofs.py # fresh objects, all 78 pairs, allowed-axiom audit
+  python3 SRC/check_proofs.py # fresh objects, all 56 pairs, allowed-axiom audit
   python3 SRC/build.py        # native app, regression suite, proofs and PDFs
 
 source_layout.py is the shared ordered module manifest. It rejects unlisted Lean
 files and forbidden imports. verification.json records checked source hashes,
-specification coverage and classification, dependency graph and each theorem's
+specification coverage and classification, four-category counts, dependency graph and each theorem's
 standard axioms. Marker/path/catalogue mismatches and primary imports of secondary
 specs are rejected.
 The only permitted axioms are propext, Classical.choice and Quot.sound; sorryAx
 and arbitrary additional axioms are rejected. No proofs are linked into the app.
+
+The plain-English PRIMARY SPEC comments match column C in specs.csv. Each file
+and spreadsheet block starts with broader promises, followed by details. The
+proof checker rejects differences in wording, names, grouping or reading order.

@@ -78,7 +78,8 @@ def needsForeignWarning (path : String) (present ours : Bool) :=
 def lossy (m : Model) (path : String) : Bool :=
   if textFormat path then m.book.size > 1 ||
     m.book.any (fun s => !s.styles.isEmpty || !s.columns.isEmpty || !s.objects.isEmpty || s.cells.any (fun v => (trim v).startsWith "="))
-  else ["xlsx","numbers"].contains (extension path) && m.book.any (fun s => !s.objects.isEmpty)
+  else (["xlsx","numbers"].contains (extension path) && m.book.any (fun s => !s.objects.isEmpty)) ||
+    (extension path != "lcalc" && m.book.any (fun s => s.styles.any (·.textLayout != "clip")))
 
 def bytes (m : Model) (path : String) (delimiter : Char) (created : Bool) : IO ByteArray := do
   match extension path with

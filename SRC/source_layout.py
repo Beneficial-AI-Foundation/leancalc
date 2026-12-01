@@ -10,9 +10,14 @@ CODE_MODULES = tuple('CODE.' + name for name in (
     'AdvancedTests', 'Incremental', 'Features', 'Presentation', 'Stage3Tests',
     'OpenDocument', 'Excel', 'NativePersistence', 'FileFormats', 'InterchangeTests',
     'FeatureTests', 'LeanCalc'))
-SPEC_GROUPS = ('Correctness', 'Persistence', 'FilePrivacy', 'Privacy', 'Stability', 'Editing')
-PRIMARY_SPEC_MODULES = tuple('SPEC.SPECS_FOR_HUMANS.' + name for name in SPEC_GROUPS)
-SECONDARY_SPEC_MODULES = tuple('SPEC.SECONDARY_SPECS.' + name for name in SPEC_GROUPS)
+SPEC_CATEGORIES = ('Security', 'Privacy', 'Stability', 'Correctness')
+# Topological compile order; the reader-facing catalogue uses category order.
+PRIMARY_SPEC_MODULES = tuple('SPEC.SPECS_FOR_HUMANS.' + name for name in (
+    'Correctness.Arithmetic', 'Security.Effects', 'Privacy.FileSaving',
+    'Privacy.Calculation', 'Stability.Bounds', 'Correctness.Persistence',
+    'Correctness.Editing'))
+SECONDARY_SPEC_MODULES = tuple('SPEC.SECONDARY_SPECS.' + name for name in (
+    'Correctness', 'Persistence', 'FilePrivacy', 'Privacy', 'Stability', 'Editing'))
 SPEC_MODULES = (PRIMARY_SPEC_MODULES + ('SPEC.SPECS_FOR_HUMANS.LeanCalcSpec',) +
                 SECONDARY_SPEC_MODULES + ('SPEC.LeanCalcSpec',))
 PROOF_MODULES = ('PROOF.LeanCalcProofs',)

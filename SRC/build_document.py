@@ -20,7 +20,7 @@ def main():
     binary = ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
     runtime_sources = [LEAN_SOURCE / module_path(m) for m in CODE_MODULES]
     runtime_sources += [ROOT/'SRC'/name for name in ('objects.tcl', 'mac_documents.tcl',
-        'bridge.c', 'interchange.c', 'pdf_bridge.m', 'formatting.tcl', 'shortcuts.tcl', 'convert_numbers.applescript')]
+        'bridge.c', 'interchange.c', 'pdf_bridge.m', 'formatting.tcl', 'shortcuts.tcl', 'grid_layout.tcl', 'convert_numbers.applescript')]
     if any(p.stat().st_mtime > binary.stat().st_mtime for p in runtime_sources):
         raise RuntimeError('Application source changed; run python3 SRC/build.py first.')
     result = subprocess.run([str(binary), '--self-test'], check=True, capture_output=True, text=True)
@@ -47,13 +47,19 @@ def main():
     if '19 save-and-tabs checks passed' not in save_tabs.stdout:
         raise RuntimeError('Expected 19 save-and-tabs checks.')
     extra_names = []
-    for option, log, expected in [('--math-test', 'math-test-results.log', 82), ('--stage3-test', 'stage3-test-results.log', 30), ('--ods-test', 'ods-test-results.log', 15), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 8), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
+    for option, log, expected in [('--grid-layout-test', 'grid-layout-test-results.log', 22), ('--math-test', 'math-test-results.log', 82), ('--stage3-test', 'stage3-test-results.log', 30), ('--ods-test', 'ods-test-results.log', 15), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 8), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
         extra = subprocess.run([str(binary), option], cwd=ROOT, check=True, capture_output=True, text=True)
         (ROOT/'SRC'/log).write_text(extra.stdout)
         passed = [line.removeprefix('PASS: ') for line in extra.stdout.splitlines() if line.startswith('PASS: ')]
         if len(passed) != expected:
             raise RuntimeError(f'{option}: expected {expected} checks, got {len(passed)}')
         extra_names.extend(passed)
+    layout = subprocess.run(['/usr/bin/tclsh', str(ROOT/'SRC/check_grid_layout.tcl')], cwd=ROOT, check=True, capture_output=True, text=True)
+    (ROOT/'SRC/text-rendering-test-results.log').write_text(layout.stdout)
+    layout_names = [line.removeprefix('PASS: ') for line in layout.stdout.splitlines() if line.startswith('PASS: ')]
+    if len(layout_names) != 8:
+        raise RuntimeError(f'Expected 8 text-rendering adapter checks, got {len(layout_names)}')
+    extra_names.extend(layout_names)
     formats = subprocess.run([sys.executable, str(ROOT/'SRC/check_file_formats.py')], cwd=ROOT, check=True, capture_output=True, text=True)
     (ROOT/'SRC/file-format-test-results.log').write_text(formats.stdout)
     format_names = [line.removeprefix('PASS: ') for line in formats.stdout.splitlines() if line.startswith('PASS: ')]
