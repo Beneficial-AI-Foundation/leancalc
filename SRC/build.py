@@ -42,14 +42,16 @@ TREE = ROOT / 'dist/LeanCalc'
 VERSION = 'leanprover--lean4---v4.35.0-rc3'
 RELEASE, BUILD_NUMBER = '0.6.2', 14
 NATIVE_SOURCES = ('bridge.c', 'interchange.c', 'pdf_bridge.m', 'pdf_portable.c')
-SCRIPTS = ('objects.tcl', 'shortcuts.tcl', 'formatting.tcl', 'mac_documents.tcl', 'convert_numbers.applescript')
+SCRIPTS = ('objects.tcl', 'grid_layout.tcl', 'shortcuts.tcl', 'formatting.tcl', 'mac_documents.tcl',
+           'convert_numbers.applescript')
 # Headless native checks (Tcl without a display): option and number of PASS lines.
 # The timing-based --performance-self-test and the display-bound GUI tests are not here.
 NATIVE_TESTS = [('--self-test', 61), ('--interaction-self-test', 17), ('--phase2-self-test', 87),
                 ('--phase2-interaction-test', 23), ('--formula-picking-test', 25), ('--save-tabs-test', 19),
                 ('--math-test', 82), ('--stage3-test', 30), ('--ods-test', 15), ('--stage3-interaction-test', 8),
                 ('--features-test', 81), ('--features-interaction-test', 13), ('--document-open-test', 17),
-                ('--persistence-test', 15), ('--range-shortcuts-test', 34), ('--screenshot-roundtrip-test', 5)]
+                ('--persistence-test', 15), ('--range-shortcuts-test', 34), ('--screenshot-roundtrip-test', 5),
+                ('--grid-layout-test', 22)]
 
 
 def remove_tree(path):
@@ -71,6 +73,7 @@ def sync_literals(release):
     """Keep the Tcl/AppleScript sources and their compiled Lean string literals synchronized.
     In a release build the committed Lean sources must already be synchronized."""
     for file, definition, script in [('LeanCalc.lean', 'objectUIScript', 'objects.tcl'),
+                                     ('LeanCalc.lean', 'gridLayoutScript', 'grid_layout.tcl'),
                                      ('LeanCalc.lean', 'shortcutsScript', 'shortcuts.tcl'),
                                      ('LeanCalc.lean', 'formattingScript', 'formatting.tcl'),
                                      ('FileFormats.lean', 'numbersScript', 'convert_numbers.applescript')]:

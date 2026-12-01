@@ -49,6 +49,7 @@ def formatCells (m : Model) (rect : Rect) (format : String) : Model := Id.run do
       else if format == "strike" then {previous with strike:=!anchor.strike}
       else if format.startsWith "textcolor:" then {previous with foreground:=format.drop 10 |>.toString}
       else if format.startsWith "fillcolor:" then {previous with background:=format.drop 10 |>.toString}
+      else if ["wrap","clip","overflow"].contains format then {previous with textLayout:=format}
       else if format == "clearformat" then {cell:=i}
       else if format.startsWith "font:" then {previous with fontFamily:=format.drop 5 |>.toString}
       else if format.startsWith "size:" then {previous with fontSize:=(format.drop 5 |>.toString.toNat?).getD 13}

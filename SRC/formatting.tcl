@@ -1,5 +1,5 @@
 # Formatting commands send data as Tcl arguments; workbook strings are not scripts.
-proc calcSyncFormat {family size bold italic underline strike foreground background numberFormat} {
+proc calcSyncFormat {family size bold italic underline strike foreground background numberFormat {textLayout clip}} {
     set ::calcFont $family
     set ::calcFontSize $size
     set ::calcBold $bold
@@ -8,6 +8,7 @@ proc calcSyncFormat {family size bold italic underline strike foreground backgro
     set ::calcStrike $strike
     set ::calcTextColor $foreground
     set ::calcFillColor $background
+    set ::calcTextLayout $textLayout
     set ::calcNumberFormat [string totitle $numberFormat]
     if {[winfo exists .toolbar.text]} {.toolbar.text configure -foreground $foreground}
     if {[winfo exists .toolbar.fill]} {.toolbar.fill configure -background $background}

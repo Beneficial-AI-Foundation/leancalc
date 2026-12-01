@@ -5,6 +5,7 @@ No generated application .olean is reused. Native/OS components are not proved.
 Run from any directory; output evidence is written only after all checks pass.
 """
 from pathlib import Path
+import csv
 import hashlib
 import json
 import os
@@ -14,7 +15,7 @@ import sys
 import tempfile
 # The embedded Python of the Windows release build does not put the script's folder on sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from source_layout import LEAN_SOURCE, CODE_MODULES, SPEC_MODULES, PROOF_MODULES, module_path, check_layers
+from source_layout import LEAN_SOURCE, CODE_MODULES, SPEC_MODULES, PROOF_MODULES, SPEC_CATEGORIES, module_path, check_layers
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'SRC'
@@ -65,6 +66,10 @@ def main():
                 raise RuntimeError(f'Specification classification/path mismatch: {name}')
     if set(contracts) != set(names):
         raise RuntimeError(f'Spec/proof coverage mismatch: {set(contracts) ^ set(names)}')
+    categories = {name: module.split('.')[2] for name, module in contracts.items()
+                  if kinds[name] == 'primary'}
+    if set(categories.values()) != set(SPEC_CATEGORIES):
+        raise RuntimeError('Primary specs must use exactly the four user-facing categories')
     catalogue = json.loads((SOURCE / 'specifications.json').read_text(encoding='utf-8'))
     if len(catalogue) != len(contracts) or {item['name']: item['module'] for item in catalogue} != contracts:
         raise RuntimeError('Specification reading catalogue differs from Lean declarations')
@@ -72,6 +77,49 @@ def main():
         raise RuntimeError('Specification catalogue classification differs from Lean markers')
     if any(' '.join(item['description'].split()) != descriptions[item['name']] for item in catalogue):
         raise RuntimeError('Specification catalogue descriptions differ from Lean documentation')
+    if any(item.get('group') != categories[item['name']]
+           for item in catalogue if item['kind'] == 'primary'):
+        raise RuntimeError('Primary specification category differs from its folder')
+    # The human reading order and wording must agree in Lean and the spreadsheet.
+    with (ROOT / 'specs.csv').open(newline='', encoding='utf-8') as csv_file:
+        rows = list(csv.reader(csv_file))
+    if not rows or rows[0] != ['Folder', 'Filename', 'Specification description', 'Lean name']:
+        raise RuntimeError('Unexpected specification spreadsheet header')
+    seen_categories, csv_names, block_names = [], [], []
+    category = None
+    heading = None
+    def check_block():
+        if not block_names:
+            raise RuntimeError('Empty specification spreadsheet group')
+        module = contracts[block_names[0]]
+        expected = [name for name in contracts if contracts[name] == module]
+        if block_names != expected:
+            raise RuntimeError(f'Spreadsheet/Lean reading order differs for {module}')
+    for row in rows[1:]:
+        if len(row) != 4:
+            raise RuntimeError('Specification spreadsheet must have four columns')
+        folder, label, description, name = row
+        if folder or label:
+            if description or name or (folder and label):
+                raise RuntimeError('Invalid spreadsheet heading row')
+            if heading is not None:
+                check_block()
+            block_names = []
+            heading = label or None
+            if folder:
+                category = folder
+                seen_categories.append(folder)
+        else:
+            if (heading is None or name not in categories or
+                category != categories[name] or description != descriptions[name]):
+                raise RuntimeError(f'Spreadsheet description/category differs from Lean: {name}')
+            csv_names.append(name)
+            block_names.append(name)
+    if heading is not None:
+        check_block()
+    if (seen_categories != list(SPEC_CATEGORIES) or len(csv_names) != len(set(csv_names)) or
+        set(csv_names) != set(categories)):
+        raise RuntimeError('Spreadsheet primary-spec coverage/category order mismatch')
     # Fail-closed negative controls for the audit parser.
     for bad in ('', "'LeanCalcProofs.bad' depends on axioms: [sorryAx]",
                 "'LeanCalcProofs.bad' depends on axioms: [arbitraryAssumption]"):
@@ -106,7 +154,7 @@ def main():
         output = run('-DwarningAsError=true', audit)
         axioms = audit_dependencies(output, names)
     tracked = [LEAN_SOURCE / module_path(m) for m in CODE_MODULES + SPEC_MODULES + PROOF_MODULES]
-    tracked += [Path(__file__).resolve(), SOURCE / 'source_layout.py', SOURCE / 'specifications.json',
+    tracked += [Path(__file__).resolve(), SOURCE / 'source_layout.py', SOURCE / 'specifications.json', ROOT / 'specs.csv',
                 LEAN_SOURCE / 'lakefile.toml', LEAN_SOURCE / 'lean-toolchain']
     # Proof checking is platform-independent: the record omits the host triple, so the
     # macOS, Linux and Windows release builds of the same toolchain reproduce it exactly.
@@ -121,6 +169,8 @@ def main():
         'primary_specification_count': list(kinds.values()).count('primary'),
         'secondary_specification_count': list(kinds.values()).count('secondary'),
         'specification_kinds': kinds,
+        'primary_specification_categories': categories,
+        'primary_category_counts': {category: list(categories.values()).count(category) for category in SPEC_CATEGORIES},
         'specification_modules': contracts,
         'dependency_graph': graph,
         'fresh_production_imports': list(CODE_MODULES),

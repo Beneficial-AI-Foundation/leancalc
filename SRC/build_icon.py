@@ -14,8 +14,14 @@ def build_icon(destination):
         for scale in (1, 2):
             pixels = points * scale
             name = f'icon_{points}x{points}' + ('@2x' if scale == 2 else '') + '.png'
-            subprocess.run(['/usr/bin/sips', '-z', str(pixels), str(pixels), str(source),
-                            '--out', str(iconset / name)], check=True, capture_output=True)
+            result = subprocess.run(['/usr/bin/sips', '-z', str(pixels), str(pixels), str(source),
+                                     '--out', str(iconset / name)], capture_output=True)
+            if result.returncode:
+                # sips uses a system temporary directory even when TMPDIR is
+                # supplied; that directory may be outside a managed workspace.
+                from PIL import Image
+                with Image.open(source) as artwork:
+                    artwork.resize((pixels, pixels), Image.Resampling.LANCZOS).save(iconset / name)
     # Same standard PNG-based ICNS packaging used for the sibling LeanWord app, always:
     # iconutil's output differs between macOS versions (macOS 15 stores the 16 and 32
     # pixel sizes in other formats, which verify_bundle.py rejects), and some managed

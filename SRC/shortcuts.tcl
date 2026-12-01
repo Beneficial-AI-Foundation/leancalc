@@ -107,6 +107,11 @@ proc calcFormatDialog {} {
     ttk::combobox $f.number -textvariable ::calcNumberFormat -values {General Number Currency Percent Date Fraction Scientific} -state readonly
     bind $f.number <<ComboboxSelected>> {calc format [string tolower $::calcNumberFormat]}
     grid $f.nl $f.number -padx 4 -pady 5
+    ttk::label $f.tl -text {Text layout}
+    foreach {id label} {wrap Wrap clip Clip overflow Overflow} {
+        ttk::radiobutton $f.$id -text $label -variable ::calcTextLayout -value $id -command [list calc format $id]
+    }
+    grid $f.tl $f.wrap $f.clip $f.overflow -padx 4 -pady 8
     ttk::button $f.text -text {Text color…} -command {calcChooseColor textcolor}
     ttk::button $f.fill -text {Fill color…} -command {calcChooseColor fillcolor}
     ttk::button $f.done -text Done -command {destroy .cellformat; focus .grid}

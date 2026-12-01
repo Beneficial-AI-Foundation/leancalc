@@ -13,6 +13,7 @@ structure CellStyle where
   background : String := "#ffffff"
   fontFamily : String := "default"
   fontSize : Nat := 13
+  textLayout : String := "clip"
   deriving Inhabited, BEq, ToJson
 -- New fields are optional when loading earlier native workbooks; malformed
 -- present fields still fail decoding instead of silently reverting to defaults.
@@ -23,7 +24,7 @@ def optionalJSON [FromJson α] (j : Json) (key : String) (fallback : α) : Excep
   | .error _ => pure fallback
 instance : FromJson CellStyle where
   fromJson? j := do
-    return {cell:=← j.getObjValAs? Nat "cell", numberFormat:=← optionalJSON j "numberFormat" "general", bold:=← optionalJSON j "bold" false, italic:=← optionalJSON j "italic" false, underline:=← optionalJSON j "underline" false, strike:=← optionalJSON j "strike" false, foreground:=← optionalJSON j "foreground" "#202124",background:=← optionalJSON j "background" "#ffffff", fontFamily:=← optionalJSON j "fontFamily" "default",fontSize:=← optionalJSON j "fontSize" 13}
+    return {cell:=← j.getObjValAs? Nat "cell", numberFormat:=← optionalJSON j "numberFormat" "general", bold:=← optionalJSON j "bold" false, italic:=← optionalJSON j "italic" false, underline:=← optionalJSON j "underline" false, strike:=← optionalJSON j "strike" false, foreground:=← optionalJSON j "foreground" "#202124",background:=← optionalJSON j "background" "#ffffff", fontFamily:=← optionalJSON j "fontFamily" "default",fontSize:=← optionalJSON j "fontSize" 13,textLayout:=← optionalJSON j "textLayout" "clip"}
 structure ColumnStyle where
   column : Nat
   width : Nat := 105
@@ -532,9 +533,9 @@ def validateBook (b : Book) : Except String Unit := do
 
     if s.styles.size > s.cells.size || s.columns.size > 26 then throw "Too many style records."
     for style in s.styles do
-      if style.fontSize < 6 || style.fontSize > 96 || !validFont style.fontFamily || !validColor style.foreground || !validColor style.background || style.cell >= s.cells.size || !["general","number","currency","percent","scientific","fraction","date"].contains style.numberFormat then throw "Invalid cell style."
+      if !["wrap","clip","overflow"].contains style.textLayout || style.fontSize < 6 || style.fontSize > 96 || !validFont style.fontFamily || !validColor style.foreground || !validColor style.background || style.cell >= s.cells.size || !["general","number","currency","percent","scientific","fraction","date"].contains style.numberFormat then throw "Invalid cell style."
     for col in s.columns do
-      if col.column >= 26 || col.width < 35 || col.width > 600 || !["w","center","e"].contains col.alignment then throw "Invalid column style."
+      if col.column >= 26 || col.width < 35 || col.width > 1000000 || !["w","center","e"].contains col.alignment then throw "Invalid column style."
     for o in s.objects do
       if o.kind == "validation" then
         if o.options.isEmpty || !["number","whole","list"].contains o.options[0]! then throw "Unknown validation rule."
