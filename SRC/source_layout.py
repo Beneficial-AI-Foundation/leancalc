@@ -38,7 +38,7 @@ def check_layers():
     graph = {}
     allowed = {'CODE': {'CODE'}, 'SPEC': {'CODE', 'SPEC'}, 'PROOF': {'CODE', 'SPEC', 'PROOF'}}
     for module in modules:
-        text = (LEAN_SOURCE / module_path(module)).read_text()
+        text = (LEAN_SOURCE / module_path(module)).read_text(encoding='utf-8')
         imports = []
         for line in text.splitlines():
             line = line.split('--', 1)[0].strip()
