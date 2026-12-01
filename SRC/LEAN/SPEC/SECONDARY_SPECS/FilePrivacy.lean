@@ -1,4 +1,4 @@
-import SPEC.SPECS_FOR_HUMANS.FilePrivacy
+import SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving
 
 /-!
 # Supporting specifications: FilePrivacy

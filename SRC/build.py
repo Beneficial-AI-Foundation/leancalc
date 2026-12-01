@@ -52,7 +52,7 @@ def main():
     updated_ui = '\n'.join(lines) + '\n'
     if updated_ui != ui_text:
         ui_source.write_text(updated_ui)
-    for file, definition, script in [('LeanCalc.lean','shortcutsScript','shortcuts.tcl'), ('LeanCalc.lean','formattingScript','formatting.tcl'), ('FileFormats.lean','numbersScript','convert_numbers.applescript')]:
+    for file, definition, script in [('LeanCalc.lean','gridLayoutScript','grid_layout.tcl'), ('LeanCalc.lean','shortcutsScript','shortcuts.tcl'), ('LeanCalc.lean','formattingScript','formatting.tcl'), ('FileFormats.lean','numbersScript','convert_numbers.applescript')]:
         path = LEAN_SOURCE / 'CODE' / file
         text = path.read_text()
         literal = 'def ' + definition + ' : String := ' + json.dumps((SOURCE / script).read_text(), ensure_ascii=False)

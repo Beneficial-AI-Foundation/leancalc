@@ -59,7 +59,7 @@ NEXT ACCEPTANCE SESSION
    style differences/rejections; expand the declared subset where needed.
 5. Record desktop/Calc versions and results before marking these exit gates done.
 
-Section 3 records 78 checked public theorems about production Lean definitions.
+Section 3 records 56 checked public theorems about production Lean definitions.
 Fresh-source compilation and per-theorem axiom audit: python3 SRC/check_proofs.py
 Broader crash, privacy, and complete formula-correctness goals remain open.
 
@@ -84,3 +84,10 @@ is still required; headless tests check the actual binding installer/router.
 Desktop test attempted for 0.6.2: --gui-self-test exits 134 during macOS
 Tk initialization, before the window appears. New GUI checks are retained for
 a desktop run; no claim is made that these visual/event checks passed here.
+
+30 November 2026 grid-layout changes: divider click auto-fit, persistent dragged
+widths, row/column header selection, and native Wrap/Clip/Overflow text settings.
+Headless model/gesture and rendering-adapter checks are included in the build.
+The desktop --gui-self-test now includes these interactions, but that suite
+could not run in this managed session (GUI startup aborted and computer-use
+access to LeanCalc was unavailable). Real-window visual acceptance is pending.

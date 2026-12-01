@@ -1,63 +1,34 @@
 {
   "toolchain": "Lean (version 4.35.0-rc3, arm64-apple-darwin24.6.0, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
-  "theorem_count": 78,
+  "theorem_count": 56,
   "theorems": [
     "blank_read",
-    "write_size",
     "write_outside",
-    "read_write",
-    "read_other",
     "extract_size",
-    "extract_bounded",
-    "extract_reversed",
     "dense_size",
     "valid_cell_contract",
     "navigation_bounded",
-    "tick_zero",
     "tick_succ",
-    "eval_depth_zero",
-    "expr_depth_zero",
-    "expr_budget_zero",
     "eval_number",
     "eval_error",
     "exact_evaluation",
     "exact_workbook_noninterference",
-    "exact_io_no_effects",
-    "if_zero_lazy",
-    "if_nonzero_lazy",
-    "division_by_zero",
     "resolved_indices_bounded",
-    "undo_empty",
-    "redo_empty",
-    "undo_then_redo_snapshot",
-    "redo_then_undo_snapshot",
     "changed_edit_clears_redo",
     "changed_edit_history_bound",
-    "absolute_value",
     "sign_value",
     "not_value",
     "int_floor",
     "mod_value",
-    "mod_zero_error",
     "quotient_value",
-    "quotient_zero_error",
     "saverage_correct",
     "product_correct",
     "sumsq_correct",
     "discard_prompt_decomposition",
-    "cancel_prompt_no_effects",
-    "discard_prompt_no_save",
     "abs_matches_rational_abs",
-    "abs_nonnegative",
-    "abs_negation_invariant",
-    "abs_wrong_arity",
-    "mod_wrong_arity",
     "round_digit_limit",
     "factorial_domain",
     "logarithm_domain",
-    "power_zero_negative",
-    "eval_invalid_sheet",
-    "eval_invalid_cell",
     "eval_cycle",
     "save_file_decomposition",
     "cancelled_save_no_effects",
@@ -66,28 +37,30 @@
     "sample_variance_correct",
     "variance_alias",
     "sample_variance_too_small",
-    "iferror_success",
-    "iferror_failure",
-    "native_utf8_roundtrip",
-    "native_invalid_utf8_rejected",
     "native_accepted_roundtrip",
-    "native_rejects_decode_failure",
-    "native_rejects_information_loss",
-    "native_reload_identical_bytes",
     "native_bytes_use_checked_serializer",
-    "calculation_adapter_is_effect_free",
     "native_read_success_is_pure",
     "native_read_error_is_effect_free",
     "native_encoding_failure_no_write",
-    "native_public_read_roundtrip"
+    "calculation_results_no_effects",
+    "unsaved_prompt_no_save",
+    "extraction_bounds",
+    "calculation_limits",
+    "invalid_references",
+    "division_zero_errors",
+    "function_input_counts",
+    "absolute_value_properties",
+    "if_selected_branch",
+    "iferror_alternative",
+    "cell_write_integrity",
+    "empty_undo_redo",
+    "undo_redo_restore",
+    "native_file_roundtrip",
+    "native_save_verification",
+    "native_text_preservation"
   ],
   "theorem_axioms": {
     "blank_read": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "write_size": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -97,27 +70,7 @@
       "Quot.sound",
       "propext"
     ],
-    "read_write": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "read_other": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "extract_size": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "extract_bounded": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "extract_reversed": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -136,23 +89,7 @@
       "Quot.sound",
       "propext"
     ],
-    "tick_zero": [],
     "tick_succ": [],
-    "eval_depth_zero": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "expr_depth_zero": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "expr_budget_zero": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "eval_number": [
       "Classical.choice",
       "Quot.sound",
@@ -173,47 +110,7 @@
       "Quot.sound",
       "propext"
     ],
-    "exact_io_no_effects": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "if_zero_lazy": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "if_nonzero_lazy": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "division_by_zero": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "resolved_indices_bounded": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "undo_empty": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "redo_empty": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "undo_then_redo_snapshot": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "redo_then_undo_snapshot": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -224,11 +121,6 @@
       "propext"
     ],
     "changed_edit_history_bound": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "absolute_value": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -253,17 +145,7 @@
       "Quot.sound",
       "propext"
     ],
-    "mod_zero_error": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "quotient_value": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "quotient_zero_error": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -288,37 +170,7 @@
       "Quot.sound",
       "propext"
     ],
-    "cancel_prompt_no_effects": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "discard_prompt_no_save": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "abs_matches_rational_abs": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "abs_nonnegative": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "abs_negation_invariant": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "abs_wrong_arity": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "mod_wrong_arity": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -334,21 +186,6 @@
       "propext"
     ],
     "logarithm_domain": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "power_zero_negative": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "eval_invalid_sheet": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "eval_invalid_cell": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -393,52 +230,12 @@
       "Quot.sound",
       "propext"
     ],
-    "iferror_success": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "iferror_failure": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "native_utf8_roundtrip": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "native_invalid_utf8_rejected": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "native_accepted_roundtrip": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "native_rejects_decode_failure": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "native_rejects_information_loss": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "native_reload_identical_bytes": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
     "native_bytes_use_checked_serializer": [
-      "Classical.choice",
-      "Quot.sound",
-      "propext"
-    ],
-    "calculation_adapter_is_effect_free": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -458,7 +255,82 @@
       "Quot.sound",
       "propext"
     ],
-    "native_public_read_roundtrip": [
+    "calculation_results_no_effects": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "unsaved_prompt_no_save": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "extraction_bounds": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "calculation_limits": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "invalid_references": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "division_zero_errors": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "function_input_counts": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "absolute_value_properties": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "if_selected_branch": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "iferror_alternative": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "cell_write_integrity": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "empty_undo_redo": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "undo_redo_restore": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "native_file_roundtrip": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "native_save_verification": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "native_text_preservation": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -469,15 +341,15 @@
     "Quot.sound",
     "propext"
   ],
-  "specification_count": 78,
-  "primary_specification_count": 69,
+  "specification_count": 56,
+  "primary_specification_count": 47,
   "secondary_specification_count": 9,
   "specification_kinds": {
-    "eval_error": "primary",
     "exact_evaluation": "primary",
-    "absolute_value": "primary",
-    "abs_nonnegative": "primary",
-    "abs_negation_invariant": "primary",
+    "if_selected_branch": "primary",
+    "iferror_alternative": "primary",
+    "eval_error": "primary",
+    "absolute_value_properties": "primary",
     "sign_value": "primary",
     "not_value": "primary",
     "int_floor": "primary",
@@ -489,59 +361,37 @@
     "population_variance_correct": "primary",
     "sample_variance_correct": "primary",
     "variance_alias": "primary",
-    "if_zero_lazy": "primary",
-    "if_nonzero_lazy": "primary",
-    "iferror_success": "primary",
-    "iferror_failure": "primary",
-    "native_public_read_roundtrip": "primary",
-    "native_reload_identical_bytes": "primary",
-    "native_rejects_decode_failure": "primary",
-    "native_rejects_information_loss": "primary",
-    "native_utf8_roundtrip": "primary",
-    "native_invalid_utf8_rejected": "primary",
-    "cancelled_save_no_effects": "primary",
+    "calculation_results_no_effects": "primary",
+    "native_read_error_is_effect_free": "primary",
     "detected_conflict_no_write": "primary",
     "native_encoding_failure_no_write": "primary",
-    "cancel_prompt_no_effects": "primary",
-    "discard_prompt_no_save": "primary",
+    "cancelled_save_no_effects": "primary",
+    "unsaved_prompt_no_save": "primary",
     "exact_workbook_noninterference": "primary",
-    "exact_io_no_effects": "primary",
-    "calculation_adapter_is_effect_free": "primary",
-    "native_read_error_is_effect_free": "primary",
     "navigation_bounded": "primary",
     "resolved_indices_bounded": "primary",
     "write_outside": "primary",
-    "extract_bounded": "primary",
-    "extract_reversed": "primary",
+    "extraction_bounds": "primary",
     "valid_cell_contract": "primary",
-    "tick_zero": "primary",
-    "eval_depth_zero": "primary",
-    "expr_depth_zero": "primary",
-    "expr_budget_zero": "primary",
-    "eval_invalid_sheet": "primary",
-    "eval_invalid_cell": "primary",
+    "changed_edit_history_bound": "primary",
+    "calculation_limits": "primary",
+    "invalid_references": "primary",
     "eval_cycle": "primary",
-    "division_by_zero": "primary",
-    "mod_zero_error": "primary",
-    "quotient_zero_error": "primary",
-    "abs_wrong_arity": "primary",
-    "mod_wrong_arity": "primary",
+    "division_zero_errors": "primary",
+    "function_input_counts": "primary",
     "round_digit_limit": "primary",
     "factorial_domain": "primary",
     "logarithm_domain": "primary",
-    "power_zero_negative": "primary",
     "sample_variance_too_small": "primary",
-    "blank_read": "primary",
-    "write_size": "primary",
-    "read_write": "primary",
-    "read_other": "primary",
-    "dense_size": "primary",
-    "undo_empty": "primary",
-    "redo_empty": "primary",
-    "undo_then_redo_snapshot": "primary",
-    "redo_then_undo_snapshot": "primary",
+    "native_file_roundtrip": "primary",
+    "native_save_verification": "primary",
+    "native_text_preservation": "primary",
+    "cell_write_integrity": "primary",
+    "undo_redo_restore": "primary",
     "changed_edit_clears_redo": "primary",
-    "changed_edit_history_bound": "primary",
+    "empty_undo_redo": "primary",
+    "blank_read": "primary",
+    "dense_size": "primary",
     "eval_number": "secondary",
     "abs_matches_rational_abs": "secondary",
     "native_accepted_roundtrip": "secondary",
@@ -552,76 +402,109 @@
     "tick_succ": "secondary",
     "extract_size": "secondary"
   },
+  "primary_specification_categories": {
+    "exact_evaluation": "Correctness",
+    "if_selected_branch": "Correctness",
+    "iferror_alternative": "Correctness",
+    "eval_error": "Correctness",
+    "absolute_value_properties": "Correctness",
+    "sign_value": "Correctness",
+    "not_value": "Correctness",
+    "int_floor": "Correctness",
+    "mod_value": "Correctness",
+    "quotient_value": "Correctness",
+    "saverage_correct": "Correctness",
+    "product_correct": "Correctness",
+    "sumsq_correct": "Correctness",
+    "population_variance_correct": "Correctness",
+    "sample_variance_correct": "Correctness",
+    "variance_alias": "Correctness",
+    "calculation_results_no_effects": "Security",
+    "native_read_error_is_effect_free": "Security",
+    "detected_conflict_no_write": "Privacy",
+    "native_encoding_failure_no_write": "Privacy",
+    "cancelled_save_no_effects": "Privacy",
+    "unsaved_prompt_no_save": "Privacy",
+    "exact_workbook_noninterference": "Privacy",
+    "navigation_bounded": "Stability",
+    "resolved_indices_bounded": "Stability",
+    "write_outside": "Stability",
+    "extraction_bounds": "Stability",
+    "valid_cell_contract": "Stability",
+    "changed_edit_history_bound": "Stability",
+    "calculation_limits": "Stability",
+    "invalid_references": "Stability",
+    "eval_cycle": "Stability",
+    "division_zero_errors": "Stability",
+    "function_input_counts": "Stability",
+    "round_digit_limit": "Stability",
+    "factorial_domain": "Stability",
+    "logarithm_domain": "Stability",
+    "sample_variance_too_small": "Stability",
+    "native_file_roundtrip": "Correctness",
+    "native_save_verification": "Correctness",
+    "native_text_preservation": "Correctness",
+    "cell_write_integrity": "Correctness",
+    "undo_redo_restore": "Correctness",
+    "changed_edit_clears_redo": "Correctness",
+    "empty_undo_redo": "Correctness",
+    "blank_read": "Correctness",
+    "dense_size": "Correctness"
+  },
+  "primary_category_counts": {
+    "Security": 2,
+    "Privacy": 5,
+    "Stability": 15,
+    "Correctness": 25
+  },
   "specification_modules": {
-    "eval_error": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "exact_evaluation": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "absolute_value": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "abs_nonnegative": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "abs_negation_invariant": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "sign_value": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "not_value": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "int_floor": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "mod_value": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "quotient_value": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "saverage_correct": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "product_correct": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "sumsq_correct": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "population_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "sample_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "variance_alias": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "if_zero_lazy": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "if_nonzero_lazy": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "iferror_success": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "iferror_failure": "SPEC.SPECS_FOR_HUMANS.Correctness",
-    "native_public_read_roundtrip": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "native_reload_identical_bytes": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "native_rejects_decode_failure": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "native_rejects_information_loss": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "native_utf8_roundtrip": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "native_invalid_utf8_rejected": "SPEC.SPECS_FOR_HUMANS.Persistence",
-    "cancelled_save_no_effects": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "detected_conflict_no_write": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "native_encoding_failure_no_write": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "cancel_prompt_no_effects": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "discard_prompt_no_save": "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-    "exact_workbook_noninterference": "SPEC.SPECS_FOR_HUMANS.Privacy",
-    "exact_io_no_effects": "SPEC.SPECS_FOR_HUMANS.Privacy",
-    "calculation_adapter_is_effect_free": "SPEC.SPECS_FOR_HUMANS.Privacy",
-    "native_read_error_is_effect_free": "SPEC.SPECS_FOR_HUMANS.Privacy",
-    "navigation_bounded": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "resolved_indices_bounded": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "write_outside": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "extract_bounded": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "extract_reversed": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "valid_cell_contract": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "tick_zero": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "eval_depth_zero": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "expr_depth_zero": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "expr_budget_zero": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "eval_invalid_sheet": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "eval_invalid_cell": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "eval_cycle": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "division_by_zero": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "mod_zero_error": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "quotient_zero_error": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "abs_wrong_arity": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "mod_wrong_arity": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "round_digit_limit": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "factorial_domain": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "logarithm_domain": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "power_zero_negative": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "sample_variance_too_small": "SPEC.SPECS_FOR_HUMANS.Stability",
-    "blank_read": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "write_size": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "read_write": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "read_other": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "dense_size": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "undo_empty": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "redo_empty": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "undo_then_redo_snapshot": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "redo_then_undo_snapshot": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "changed_edit_clears_redo": "SPEC.SPECS_FOR_HUMANS.Editing",
-    "changed_edit_history_bound": "SPEC.SPECS_FOR_HUMANS.Editing",
+    "exact_evaluation": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "if_selected_branch": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "iferror_alternative": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "eval_error": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "absolute_value_properties": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "sign_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "not_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "int_floor": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "mod_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "quotient_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "saverage_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "product_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "sumsq_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "population_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "sample_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "variance_alias": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "calculation_results_no_effects": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
+    "native_read_error_is_effect_free": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
+    "detected_conflict_no_write": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "native_encoding_failure_no_write": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "cancelled_save_no_effects": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "unsaved_prompt_no_save": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "exact_workbook_noninterference": "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
+    "navigation_bounded": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "resolved_indices_bounded": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "write_outside": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "extraction_bounds": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "valid_cell_contract": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "changed_edit_history_bound": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "calculation_limits": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "invalid_references": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "eval_cycle": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "division_zero_errors": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "function_input_counts": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "round_digit_limit": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "factorial_domain": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "logarithm_domain": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "sample_variance_too_small": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "native_file_roundtrip": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "native_save_verification": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "native_text_preservation": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "cell_write_integrity": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "undo_redo_restore": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "changed_edit_clears_redo": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "empty_undo_redo": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "blank_read": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "dense_size": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
     "eval_number": "SPEC.SECONDARY_SPECS.Correctness",
     "abs_matches_rational_abs": "SPEC.SECONDARY_SPECS.Correctness",
     "native_accepted_roundtrip": "SPEC.SECONDARY_SPECS.Persistence",
@@ -694,32 +577,37 @@
       "CODE.FeatureTests",
       "CODE.FileFormats"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Correctness": [
+    "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic": [
       "CODE.Phase2"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Persistence": [
+    "SPEC.SPECS_FOR_HUMANS.Security.Effects": [
+      "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "CODE.LeanCalc"
+    ],
+    "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving": [
+      "CODE.LeanCalc"
+    ],
+    "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation": [
+      "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "CODE.LeanCalc"
+    ],
+    "SPEC.SPECS_FOR_HUMANS.Stability.Bounds": [
+      "CODE.LeanCalc"
+    ],
+    "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence": [
       "CODE.FileFormats"
     ],
-    "SPEC.SPECS_FOR_HUMANS.FilePrivacy": [
-      "CODE.LeanCalc"
-    ],
-    "SPEC.SPECS_FOR_HUMANS.Privacy": [
-      "SPEC.SPECS_FOR_HUMANS.Correctness",
-      "CODE.LeanCalc"
-    ],
-    "SPEC.SPECS_FOR_HUMANS.Stability": [
-      "CODE.LeanCalc"
-    ],
-    "SPEC.SPECS_FOR_HUMANS.Editing": [
+    "SPEC.SPECS_FOR_HUMANS.Correctness.Editing": [
       "CODE.Phase2"
     ],
     "SPEC.SPECS_FOR_HUMANS.LeanCalcSpec": [
-      "SPEC.SPECS_FOR_HUMANS.Correctness",
-      "SPEC.SPECS_FOR_HUMANS.Persistence",
-      "SPEC.SPECS_FOR_HUMANS.FilePrivacy",
-      "SPEC.SPECS_FOR_HUMANS.Privacy",
-      "SPEC.SPECS_FOR_HUMANS.Stability",
-      "SPEC.SPECS_FOR_HUMANS.Editing"
+      "SPEC.SPECS_FOR_HUMANS.Security.Effects",
+      "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+      "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
+      "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+      "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+      "SPEC.SPECS_FOR_HUMANS.Correctness.Editing"
     ],
     "SPEC.SECONDARY_SPECS.Correctness": [
       "CODE.LeanCalc"
@@ -728,7 +616,7 @@
       "CODE.LeanCalc"
     ],
     "SPEC.SECONDARY_SPECS.FilePrivacy": [
-      "SPEC.SPECS_FOR_HUMANS.FilePrivacy"
+      "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving"
     ],
     "SPEC.SECONDARY_SPECS.Privacy": [
       "CODE.LeanCalc"
@@ -777,38 +665,40 @@
     "SRC/LEAN/CODE/SparseGrid.lean": "aeae93aee84cb22f31d23a2a7cce316cef95f66d2e95fffde25748db33089264",
     "SRC/LEAN/CODE/LeanCalcCore.lean": "ee09f8ffa95908e943d2ddda25ca29b61fb57fae667a217a670bb113bb1a819f",
     "SRC/LEAN/CODE/MathFunctions.lean": "448e99f9e8a5072a2aeb2ce9bd498dcf547c8caf69a98c0ed11820cd1aaa5998",
-    "SRC/LEAN/CODE/Phase2.lean": "89fac11e559e582cd88fef5684dfbb840cd503411f290776d4e7a4fccc90387d",
+    "SRC/LEAN/CODE/Phase2.lean": "67675a83510c267b89223d83a9903ab8d0b830e84f6d38f68bfd605b58976da8",
     "SRC/LEAN/CODE/Phase2Tests.lean": "586772268ac4d62061804b46e90c9e526d2ba01920297614aa82993bfb114c2e",
     "SRC/LEAN/CODE/AdvancedTests.lean": "c97d4875b50c73544ffa3203b2cccb0cc861c00c7be58957cfabff10973916bd",
     "SRC/LEAN/CODE/Incremental.lean": "45a112d57c1837af2677737e960195047edb145553c1e32c7b3e1f4e17db5cd3",
     "SRC/LEAN/CODE/Features.lean": "4c35b2112a0d3a8cdfc7b422158ed9e9504ec18cd35d13ff33b72c6f7e47a95d",
-    "SRC/LEAN/CODE/Presentation.lean": "254ac7e92354c0441ed173e00332bbb78fbbd3991859d683d94067f791ce1e93",
+    "SRC/LEAN/CODE/Presentation.lean": "9d61bd1c2a97a3c41ec128283e8e1ebd4e87189919e50f7929dc8c1eff21d89a",
     "SRC/LEAN/CODE/Stage3Tests.lean": "bebb5b0d9e36108ac59fcadb878017619175431ba6ec6dae6fb97f600457ef56",
     "SRC/LEAN/CODE/OpenDocument.lean": "bc9cf1e08fecdcb9037da5ae32ed7b5672398a3068a3cfb4912eaebd82c1a4ec",
     "SRC/LEAN/CODE/Excel.lean": "2be86a72a2db275ff95cff9d26d675af4b68e35854eb9559a247c912805c11c4",
     "SRC/LEAN/CODE/NativePersistence.lean": "54b7d2baab965dd2d146723c3ba953ddec41590609185e3ac25abea803e36b95",
-    "SRC/LEAN/CODE/FileFormats.lean": "e5e12882d7c7f1d923f57a9e793426e1b275fc89b2cc92098b2914eaf5f44984",
+    "SRC/LEAN/CODE/FileFormats.lean": "3b3ee9e799f735f1b62b7f8c09650b0f1aff6b15b1952b4dd67de48f7fd73101",
     "SRC/LEAN/CODE/InterchangeTests.lean": "0e5a09df31b511f2b6842f5534ae1953654c2a8ed60d87478e76b280dd8d71d3",
     "SRC/LEAN/CODE/FeatureTests.lean": "45cdccee4f406c86f6a029208f06739fdd0b3b3329f1f33efa442093609e366d",
-    "SRC/LEAN/CODE/LeanCalc.lean": "07043d08d11c319e5f451d8197f1496f3133f4e91ece4c8f2c98d979b7950725",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness.lean": "46308f71415b94b8cf1e99801ad81e39a982e0327a19946aa2e19636a716031c",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Persistence.lean": "d6b35b7615e91d5228fd5a9153562f36b0af3581a46e2d63bed3eaa36883baf1",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/FilePrivacy.lean": "9a9181bc4b23b71ada4496ae0b60038d524efff83b009b1cf1220abff049d372",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy.lean": "a54c15b95e976aceafc968a70ed621a0f0ff6bedb907ea5c66a29be1f2a14cf0",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Stability.lean": "aed336c342d9603354bc2ae9c0fe7c7b6bf2aac346bf02d49bf6517fce318a4d",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Editing.lean": "68e2e6131572f68e7fabc5bad3e379ba1afae87fcb06f1089d0b83b347ac8b2c",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean": "75e5a0fabf8e06d85558da786ea3175a153c9cdf67efcf06fd17c7f12aacedc6",
+    "SRC/LEAN/CODE/LeanCalc.lean": "f9a66c8d94edf41db00049e20597537b933878f08dc85f210b60f7b55dcbe405",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Arithmetic.lean": "a6a264fc7a6db797d5058db7a0315b2684b346a174b0414a1831f98ca3dc1a4d",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Security/Effects.lean": "162c27551e05ca2a1d13240df2f4648d85b8091490266306777b050379870868",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy/FileSaving.lean": "0a3b668007cd757b8e959d4b9b61b942eb8e761c44d4076a30311ea96a78427e",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy/Calculation.lean": "e4ef4b012da75946ab5037dcdb3c95ef31a672bdd523d796bf7fff4a39a0c06d",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Stability/Bounds.lean": "57936838a1eed6a706aa7931b7590b464958e6bb194a4177e6a686534b0d4c8e",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Persistence.lean": "01d07f0588bbcffc79c281ed88e6cd3cc9e828630586eedc07859ad540ecae61",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Editing.lean": "b178d9fac75a20717783d6ad6bc02cce6f5476a8b6fa63bdc8f7d2eaf007b183",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean": "6d7b6b0f243036fe4fab25d6d12d3c453fd76e468fa0e95f68114deb9c32f7d3",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Correctness.lean": "9e94c144d4b4cc31e963807629984f83fda18512cc1dd4371178a8c6d871a102",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Persistence.lean": "a8e0601f77508bb462115cbeff0643191ebbc20824582ada403a831c3f55f0df",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/FilePrivacy.lean": "c10217a9e1030d1290655453c0e1c308ad10274c8a4b5ac505100011b61ebcbf",
+    "SRC/LEAN/SPEC/SECONDARY_SPECS/FilePrivacy.lean": "c012792de09ec266f6bf1d73054ff7c940d54d4fd747304ce5fdb959914df053",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Privacy.lean": "50e5de5cbd7376825971cb21e63b6bf22ee4ab93d3a22be80eb582846f2da1c0",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Stability.lean": "f4baa30dc9078715effd092aed8ebb2138367d29db310a6bc3bede532f420487",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Editing.lean": "01c62ae116398b43c724087c11069be130377c68e8b0c2f5985d8c8cb5718e01",
     "SRC/LEAN/SPEC/LeanCalcSpec.lean": "af7f7d2e6502381a009edb45f7369d752510e736807633b35302e88dadb66d06",
-    "SRC/LEAN/PROOF/LeanCalcProofs.lean": "a716a6e535cb524d110ba1b8784f9d8c6b508dd931f45c682f6c3c48becc3371",
-    "SRC/check_proofs.py": "aba0bf66f180aff6a3c0b6704228210c5aa562cca46edd6a867c0310921700f2",
-    "SRC/source_layout.py": "84c75168ba9db311f69d945b9901aadaa4bed0456f8a32e69e2782ca5a2f807d",
-    "SRC/specifications.json": "43da28baf2f0f7e20de2717f13ae0edaa712781435200b5792229c11bace0d0f",
+    "SRC/LEAN/PROOF/LeanCalcProofs.lean": "8fb2f52c3657b5168ec66878006a8e694ba0ca29b16480fc313c88d4a7de49ef",
+    "SRC/check_proofs.py": "83ecf94d15ab344f24329d9087ee8f8bf98214f3922fb2c564cd9953bca51f70",
+    "SRC/source_layout.py": "aae256bab903d767593aeb1940babdbdc77cc1dca9bf15ee09c11030ed28daca",
+    "SRC/specifications.json": "f58a2379f4e9782e3acb15b0fc85197478d54db13dee6b97840a5b48eff863c3",
+    "specs.csv": "b61ded31218854cd655bcc8b5aaaf80a6f47cc52377e7859e7738f608bb557d2",
     "SRC/LEAN/lakefile.toml": "2b883de3c916667be98df89b75c3bfa09fb7ee1e2bee3adec027b137c86638ea",
     "SRC/LEAN/lean-toolchain": "bc84812c94489d1e3e191baa1dc10d5eb684382d7fe9d2a5ab085e72c1c67e47"
   },

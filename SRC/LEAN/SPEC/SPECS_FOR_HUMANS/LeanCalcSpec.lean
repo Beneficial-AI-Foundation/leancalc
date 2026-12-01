@@ -1,10 +1,13 @@
-import SPEC.SPECS_FOR_HUMANS.Correctness
-import SPEC.SPECS_FOR_HUMANS.Persistence
-import SPEC.SPECS_FOR_HUMANS.FilePrivacy
-import SPEC.SPECS_FOR_HUMANS.Privacy
-import SPEC.SPECS_FOR_HUMANS.Stability
-import SPEC.SPECS_FOR_HUMANS.Editing
+import SPEC.SPECS_FOR_HUMANS.Security.Effects
+import SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving
+import SPEC.SPECS_FOR_HUMANS.Privacy.Calculation
+import SPEC.SPECS_FOR_HUMANS.Stability.Bounds
+import SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic
+import SPEC.SPECS_FOR_HUMANS.Correctness.Persistence
+import SPEC.SPECS_FOR_HUMANS.Correctness.Editing
 
-/-! User-facing specification catalogue. Read the six groups in import order.
-Each PRIMARY SPEC description is a promise with the precise premises stated
-in Lean. Definitions such as Exact provide vocabulary, not extra promises. -/
+/-! User-facing catalogue, organized into Security, Privacy, Stability and
+Correctness. Every PRIMARY SPEC retains its explicit hypotheses and conclusion.
+Requirements.txt in each folder distinguishes broader requested guarantees
+from the checked propositions; it does not introduce axioms or placeholder proofs.
+-/
