@@ -48,9 +48,9 @@ commit (.github/workflows/verilib-release.yml), following veriapps-build.toml:
 Every input is a pinned source archive (Tcl/Tk 9.0.4; GMP 6.3.0 and libuv 1.53.0
 on macOS; zlib 1.4, libxml2 2.15.4 and libarchive 3.8.11 on Linux and Windows);
 the release builds use neither Homebrew nor SRC/vendor/tcltk-9.0.4. Each build
-re-checks the proofs and must regenerate SRC/verification.json byte for byte,
-runs the headless native test suite (554 checks), and is run twice: both outputs
-must be identical. The certificate covers the Lake project in SRC/LEAN.
+re-checks the proofs, regenerates the proof record SRC/verification.json and
+ships it inside the app (next to LeanCalc.pdf), runs the headless native test
+suite (554 checks), and is run twice: both outputs must be identical. The certificate covers the Lake project in SRC/LEAN.
 On Linux and Windows, Numbers/legacy XLS conversion is unavailable (it needs
 Apple Numbers) and PDF export uses the standard PDF fonts (Latin-1 text).
 Linux needs X11 or XWayland with libX11, libXft and fontconfig.

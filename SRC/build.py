@@ -18,8 +18,11 @@ the system libxml2 and libarchive instead.
 
 --release (all platforms): no LaTeX manual rebuild (the committed LeanCalc.pdf is shipped),
 the Tcl/AppleScript literals in the Lean sources and SRC/release-sources.json must already
-match their sources (nothing in the tree is rewritten), and the headless native test suite
-runs instead of build_document.py's.
+match their sources (nothing in the tree is rewritten), SRC/verification.json must record
+exactly these Lean sources (the release steps regenerate it with SRC/check_proofs.py first),
+and the headless native test suite runs instead of build_document.py's.
+
+Every build ships SRC/verification.json, the proof record, next to LeanCalc.pdf.
 """
 import argparse
 import hashlib
@@ -32,7 +35,7 @@ import subprocess
 import sys
 # The embedded Python of the Windows release build does not put the script's folder on sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from source_layout import LEAN_SOURCE, CODE_MODULES, module_path, check_layers
+from source_layout import LEAN_SOURCE, CODE_MODULES, SPEC_MODULES, PROOF_MODULES, module_path, check_layers
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'SRC'
@@ -106,6 +109,26 @@ def source_manifest(release):
         target.write_text(text, encoding='utf-8')
 
 
+def proof_record(release):
+    """SRC/verification.json, shipped in the app. In a release build it must be the record
+    of exactly these sources: every file it lists has the recorded sha256, and it lists every
+    Lean module. Only SRC/check_proofs.py (Lean) can write it; this check needs no Lean."""
+    path = SOURCE / 'verification.json'
+    if release:
+        record = json.loads(path.read_text(encoding='utf-8'))
+        hashes = record.get('sha256', {})
+        stale = sorted(name for name, digest in hashes.items()
+                       if not (ROOT / name).is_file() or
+                       hashlib.sha256((ROOT / name).read_bytes()).hexdigest() != digest)
+        modules = CODE_MODULES + SPEC_MODULES + PROOF_MODULES
+        missing = sorted(m for m in modules if (LEAN_SOURCE / module_path(m)).relative_to(ROOT).as_posix() not in hashes)
+        if stale or missing:
+            raise SystemExit('SRC/verification.json is not the proof record of these sources '
+                             f'(changed: {", ".join(stale) or "none"}; unrecorded: {", ".join(missing) or "none"}); '
+                             'run python3 SRC/check_proofs.py first.')
+    return path
+
+
 def compile_lean(lean):
     """Lean -> C for every CODE module, in dependency order; returns the generated C files."""
     check_layers()
@@ -170,6 +193,7 @@ def main():
     BUILD.mkdir(exist_ok=True)
     sync_literals(options.release)
     source_manifest(options.release)
+    proof_record(options.release)
     if sys.platform == 'win32':
         return build_windows(parser, options, toolchain)
     if not (toolchain / 'bin/lean').exists():
@@ -300,6 +324,7 @@ def build_macos(parser, options, toolchain):
             run(binaries / 'LeanCalc', '--gui-self-test')
         run(sys.executable, SOURCE / 'build_document.py')
     shutil.copy2(ROOT / 'LeanCalc.pdf', resources / 'LeanCalc.pdf')
+    shutil.copy2(proof_record(options.release), resources / 'verification.json')
     for library in sorted(libraries.glob('*.dylib')):
         run('/usr/bin/codesign', '--force', '--sign', '-', library)
     run('/usr/bin/codesign', '--force', '--sign', '-', APP)
@@ -385,6 +410,7 @@ def build_linux(parser, options, toolchain):
     copy_licenses(licenses, toolchain, interchange)
     shutil.copy2(SOURCE / 'README.txt', resources / 'README.txt')
     shutil.copy2(ROOT / 'LeanCalc.pdf', resources / 'LeanCalc.pdf')
+    shutil.copy2(proof_record(options.release), resources / 'verification.json')
     native_tests(binaries / 'LeanCalc', options.gui_test)
     diagnostic = tree / 'diagnose-leancalc.sh'
     shutil.copy2(SOURCE / 'diagnose-leancalc.sh', diagnostic)
@@ -548,6 +574,7 @@ def build_windows(parser, options, toolchain):
                 shutil.copy2(item, licenses / ('mingw-w64-' + item.name))
     shutil.copy2(SOURCE / 'README.txt', tree / 'README.txt')
     shutil.copy2(ROOT / 'LeanCalc.pdf', tree / 'LeanCalc.pdf')
+    shutil.copy2(proof_record(options.release), tree / 'verification.json')
     native_tests(tree / 'LeanCalc.exe', options.gui_test)
     epoch = int(os.environ.get('SOURCE_DATE_EPOCH', '315532800'))
     deterministic_zip(tree, WINDOWS_ZIP, epoch)

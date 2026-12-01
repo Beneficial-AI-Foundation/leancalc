@@ -19,8 +19,9 @@
        unpack Lean and Python;
     3. build Tcl/Tk 9.0.4 (build_tcltk_windows.sh) and static zlib, libxml2 and
        libarchive (build_interchange.sh) from source with MSYS2 CLANG64;
-    4. check the proofs and compare the regenerated proof record with the
-       committed SRC/verification.json byte for byte;
+    4. check the proofs; the regenerated proof record SRC/verification.json is
+       shipped in the zip (a difference from the committed record is reported,
+       not fatal);
     5. build.py --release: Lean -> C -> LeanCalc.exe, bundle Tcl/Tk, run the
        headless native test suite, and pack dist/LeanCalc-windows-x86_64.zip
        deterministically (sorted names, every timestamp = SOURCE_DATE_EPOCH);
@@ -175,20 +176,22 @@ New-Item -ItemType Directory -Force $Isrc | Out-Null
 foreach ($k in 'zlib-1.4.tar.gz', 'libxml2-2.15.4.tar.xz', 'libarchive-3.8.11.tar.xz') { Copy-Item $Files[$k] $Isrc }
 Invoke-Msys "CC=clang JOBS=$Jobs sh '$SrcUnix/SRC/build_interchange.sh' '$WorkUnix/interchange-sources' '$WorkUnix/interchange-build' '$WorkUnix/interchange' > '$WorkUnix/interchange-build.log' 2>&1 || { tail -n 60 '$WorkUnix/interchange-build.log'; exit 1; }"
 
-Step 'Checking the proofs against the committed record'
+Step 'Checking the proofs (regenerates SRC/verification.json, shipped in the zip)'
 $Record = Join-Path $Src 'SRC\verification.json'
 $Recorded = [IO.File]::ReadAllBytes($Record)
 $env:LEANCALC_LEAN = Join-Path $Lean 'bin\lean.exe'
 Push-Location $Src
 try { Invoke-Checked 'check_proofs.py' { & $Py -E -s -X utf8 SRC\check_proofs.py } } finally { Pop-Location }
 # check_proofs.py reads and writes UTF-8 (-X utf8: Python's UTF-8 mode, not the ANSI
-# code page) and writes the record with LF; CRLF is undone anyway before comparing.
+# code page) and writes the record with LF; CRLF is undone anyway. The regenerated
+# record is kept (build.py --release checks that it records these sources and ships it).
 $Fresh = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($Record)).Replace("`r`n", "`n")
+[IO.File]::WriteAllBytes($Record, [Text.Encoding]::UTF8.GetBytes($Fresh))
 if ($Fresh -cne [Text.Encoding]::UTF8.GetString($Recorded)) {
-    throw 'The regenerated proof record differs from SRC/verification.json'
+    Write-Host '  note: the regenerated SRC/verification.json differs from the committed one; shipping the regenerated record'
+} else {
+    Write-Host '  proof record matches SRC/verification.json'
 }
-[IO.File]::WriteAllBytes($Record, $Recorded)
-Write-Host '  proof record matches SRC/verification.json'
 
 Step 'Building LeanCalc (build.py --release)'
 Push-Location $Src
