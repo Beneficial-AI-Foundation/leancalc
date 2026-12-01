@@ -17,7 +17,8 @@ Checksum verification, from the directory containing both downloaded files:
 Linux and Windows
 =================
 
-LeanCalc 0.6.2 for Linux (x86_64) and Windows (x86_64), and this macOS build, are also built
-from the tagged commit on VeriLib's machines (each built twice and compared), signed by VeriLib
-and listed with their checksums on VeriApps (https://veriapps.org). The VeriLib certificate of
-the same commit lists those builds; they are not stored in this folder.
+LeanCalc 0.6.2 for Linux (x86_64), Windows (x86_64) and macOS (Apple silicon) is also built
+from the tagged commit on VeriLib's machines (each build made twice and compared), signed by
+VeriLib and listed with its checksums on VeriApps (https://veriapps.org). The VeriLib
+certificate of that commit lists those builds. They are not stored in this folder; the ZIP
+here is the author's own Mac build.
