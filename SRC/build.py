@@ -147,16 +147,28 @@ def main():
             shutil.copy2(package_root / name, licenses / (package + '-' + name))
     for name in ('Tcl-license.terms', 'Tk-license.terms', 'Libarchive-COPYING'):
         shutil.copy2(SOURCE / 'vendor' / name, licenses / name)
+    # Sign before tests: exercise the same restrictions that the packaged app uses.
+    policy = json.loads(subprocess.check_output([str(binaries / 'LeanCalc'), '--device-policy'], text=True))
+    from verify_device_policy import validate, CS_RUNTIME
+    entitlements = {key: True for key in policy['entitlements']}
+    validate(policy, entitlements, CS_RUNTIME, info)
+    entitlement_path = BUILD / 'device-entitlements.plist'
+    entitlement_path.write_bytes(plistlib.dumps(entitlements))
+    for library in libraries.glob('*.dylib'):
+        run('/usr/bin/codesign', '--force', '--sign', '-', library)
+    def sign_app():
+        run('/usr/bin/codesign', '--force', '--sign', '-', '--options', 'runtime',
+            '--entitlements', entitlement_path, APP)
+    sign_app()
+    run(sys.executable, SOURCE / 'verify_device_policy.py')
     run(sys.executable, SOURCE / 'verify_bundle.py')
     run(binaries / 'LeanCalc', '--self-test')
     if options.gui_test:
         run(binaries / 'LeanCalc', '--gui-self-test')
     run(sys.executable, SOURCE / 'build_document.py')
     shutil.copy2(ROOT / 'LeanCalc.pdf', resources / 'LeanCalc.pdf')
-    for library in libraries.glob('*.dylib'):
-        run('/usr/bin/codesign', '--force', '--sign', '-', library)
-    run('/usr/bin/codesign', '--force', '--sign', '-', APP)
-    run('/usr/bin/codesign', '--verify', '--deep', '--strict', APP)
+    sign_app()
+    run(sys.executable, SOURCE / 'verify_device_policy.py')
     zip_path = ROOT / 'dist/LeanCalc-AppleSilicon.zip'
     if zip_path.exists():
         zip_path.unlink()

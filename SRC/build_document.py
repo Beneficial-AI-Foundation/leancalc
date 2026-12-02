@@ -16,6 +16,7 @@ def escape(text):
     return ''.join(mapping.get(c, c) for c in text)
 
 def main():
+    subprocess.run([sys.executable, str(ROOT/'SRC/verify_device_policy.py')], check=True)
     subprocess.run([sys.executable, str(ROOT/'SRC/check_proofs.py')], check=True)
     binary = ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
     runtime_sources = [LEAN_SOURCE / module_path(m) for m in CODE_MODULES]

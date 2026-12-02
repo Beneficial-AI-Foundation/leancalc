@@ -1,5 +1,12 @@
 [
   {
+    "name": "no_camera_or_microphone_capture",
+    "group": "Security",
+    "description": "The checked build enables macOS protection without camera or microphone permission. If macOS enforces those signing settings, LeanCalc and libraries running inside its process cannot capture camera images or microphone audio. This does not cover separate apps such as Numbers, modified builds, or attempts that macOS refuses.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Security.Devices",
+    "kind": "primary"
+  },
+  {
     "name": "calculation_results_no_effects",
     "group": "Security",
     "description": "The step that returns a cell’s calculated value or error does nothing else: it does not access files or communicate outside the app. The same holds when returning the exact answer to arithmetic using only numbers, +, -, multiplication and division, with no division by zero and enough calculation allowance.",

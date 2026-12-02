@@ -1,3 +1,4 @@
+import CODE.DevicePolicy
 import CODE.Phase2Tests
 import CODE.AdvancedTests
 import CODE.Stage3Tests
@@ -2252,6 +2253,9 @@ def screenshotRoundtripTests : IO Unit := do
 
 def main (args : List String) : IO UInt32 := do
   try
+    if args == ["--device-policy"] then
+      IO.println DevicePolicy.json.compress
+      return 0
     if args.contains "--version" || args.contains "--help" then
       IO.println "LeanCalc 0.6.2 | Lean -> C -> native macOS\nUsage: LeanCalc [spreadsheet] | --inspect-file path | --file-formats-test [--with-numbers] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
       return 0

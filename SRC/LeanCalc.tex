@@ -1235,11 +1235,11 @@ also have desktop checks, excluded from the passing count.
 \clearpage
 \section{Formal verification}
 \label{sec:verification}
-\textbf{Checked proofs and remaining work, 1 December 2026.} LeanCalc now has
-\textbf{56 public, kernel-checked theorems}, including supporting contracts and
+\textbf{Checked proofs and remaining work, 2 December 2026.} LeanCalc now has
+\textbf{57 public, kernel-checked theorems}, including supporting contracts and
 composition lemmas, about its actual Lean definitions. These are universal
-statements with explicit hypotheses, not 56 additional test cases or a
-whole-application certificate. All 56 proofs have been rechecked after combining
+statements with explicit hypotheses, not 57 additional test cases or a
+whole-application certificate. All 57 proofs have been rechecked after combining
 overlapping specifications in the separate specification and proof libraries. The original assumptions and
 conclusions are preserved; save proofs refer directly to the production continuations.
 
@@ -1266,10 +1266,10 @@ been parsed.
 \label{sec:checked-proofs}
 All maintained source files are under \path{SRC/}. Lean has three separate
 libraries: \path{SRC/LEAN/CODE/} contains the implementation,
-\path{SRC/LEAN/SPEC/} contains 56 named propositions and the definitions
+\path{SRC/LEAN/SPEC/} contains 57 named propositions and the definitions
 needed to state them, and \path{SRC/LEAN/PROOF/} contains their proofs and
-proof-only helpers. The 47 user-facing specifications are in
-\path{SRC/LEAN/SPEC/SPECS_FOR_HUMANS/}, in four folders: Security (2), Privacy (5), Stability (15), and Correctness (25),
+proof-only helpers. The 48 user-facing specifications are in
+\path{SRC/LEAN/SPEC/SPECS_FOR_HUMANS/}, in four folders: Security (3), Privacy (5), Stability (15), and Correctness (25),
 with descriptions beginning \code{/--PRIMARY SPEC}. Nine supporting specifications are in
 \path{SRC/LEAN/SPEC/SECONDARY_SPECS/}, marked \code{/--SECONDARY SPEC}.
 These supporting statements connect evaluator steps, arithmetic and storage
@@ -1287,11 +1287,16 @@ available memory are not implemented or proved. Native code requests memory
 and then checks failure; there is no OS allocation-reservation model in Lean.
 The 69 original primary clauses are now grouped into 47 reader-facing propositions.
 Each merge is a conjunction of the complete original clauses, preserving every
-hypothesis and conclusion. Component proofs are private lemmas; the 47 primary
+hypothesis and conclusion. Component proofs are private lemmas; the 47 original primary
 and nine supporting contracts each have one audited public proof.
 Within each file, broader guarantees precede their details. The checker also
 requires \path{specs.csv} to match the Lean wording, names and reading order.
 \path{SRC/LEAN/README.txt} is the reading guide.
+
+One additional primary contract, \code{no_camera_or_microphone_capture}, checks
+the production signing policy and proves its consequence under explicit macOS
+enforcement assumptions. This brings the totals to 48 primary contracts and
+nine supporting contracts. No platform-enforcement axiom is added to Lean.
 
 The app compiles only CODE. CODE cannot import SPEC or PROOF, and SPEC cannot
 import PROOF; the build checker enforces these dependencies. Each public proof's
@@ -1301,6 +1306,25 @@ chain in a fresh directory before checking the proofs; it does not reuse the
 app's existing compiled Lean modules. The following results now hold in Lean's
 logical model:
 \begin{itemize}
+\item \textbf{Camera and microphone capture.} The production signing policy
+enables Hardened Runtime and grants neither camera nor microphone permission.
+For any sequence of successful captures in the LeanCalc process, if macOS
+requires each event to be permitted by that policy, neither device occurs.
+This includes loaded libraries, but not separately launched applications such
+as Numbers, changed signatures, or failures of operating-system enforcement.
+It does not prove that no refused API call is attempted or that devices are
+never enumerated, and it is not a full IO-trace proof of the application.
+The build reads the policy from the actual executable, signs it before running
+regression tests, and checks the final signature after adding the manual.
+\path{SRC/verify_device_policy.py} checks the real runtime flag and entitlements,
+absence of capture permission-request descriptions, direct capture-framework
+imports, and ten deliberately incorrect policy cases. These external checks
+connect the configuration to the packaged build; they are not kernel proofs.
+The ad-hoc build retains library-validation and Apple-events exceptions for
+Tcl/Tk loading and user-requested Numbers conversion. Neither grants capture.
+Apple documents the platform contract in
+\href{https://developer.apple.com/documentation/xcode/configuring-the-hardened-runtime}{Configuring the hardened runtime}.
+
 \item \textbf{Checked native-file round trips.} The production serializer
 \code{NativePersistence.encodeChecked} encodes the workbook, decodes the actual
 UTF-8 bytes, and compares every persisted field before returning any bytes for
@@ -1401,7 +1425,7 @@ write durability, or every possible failing I/O path.
 \end{itemize}
 
 \textbf{Reproducible evidence.} Run \code{python3 SRC/check_proofs.py}.
-\path{SRC/verification.json} records all 56 public theorem names, each
+\path{SRC/verification.json} records all 57 public theorem names, each
 one's axiom dependencies, the pinned toolchain, and SHA-256 hashes of the checked
 implementation/specification/proof sources and checker. \path{SRC/verification.log} records
 the fresh compilation and audit. The checker accepts only \code{propext},
@@ -1695,7 +1719,7 @@ GUI rendering correctness still depends on the native toolkit.
 \subsection{What counts as a completed proof}
 The implemented checker imports freshly compiled production definitions, checks
 all public theorems with the pinned Lean toolchain, audits their axioms, and
-records source hashes and a reproducible log. The current 56 public theorems meet
+records source hashes and a reproducible log. The current 57 public theorems meet
 these checks. Any additional result must state its input invariants, bounds,
 foreign contracts, and exclusions, and connect its specification to the code the
 app actually runs. Keep unproved native/OS contracts visibly separate.
@@ -1749,7 +1773,7 @@ infrastructure, and testing approach where practical.
 \subsection*{Continuing acceptance requirements}
 Record desktop and Calc versions with the results before closing the outstanding
 gates. Keep documentation and regression coverage current as work proceeds.
-Section 3 records 56 checked public theorems and the remaining verification candidates.
+Section 3 records 57 checked public theorems and the remaining verification candidates.
 
 \clearpage
 \section{Features shared by Google Sheets and Excel that LeanCalc lacks}

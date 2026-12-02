@@ -18,13 +18,15 @@ different claim: the checker also kernel-checks every contract/theorem pairing.
 
 Reading order (SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean)
 ------------------------------------------------------
-The actual library directory is SPEC (singular). The 47 primary specs now live
+The actual library directory is SPEC (singular). The 48 primary specs now live
 in four subfolders, each with a Requirements.txt describing the requested scope,
 current evidence and gaps. The 69 original clauses are grouped into 47 primary
 contracts. Merged contracts conjoin the complete original clauses; their component
 proofs are private lemmas. No hypothesis or conclusion has been dropped.
 
-Security/ (2 specs)
+Security/ (3 specs)
+  Devices.lean: checked signing permissions and conditional absence of camera
+  and microphone capture. macOS enforcement is a stated premise, not proved.
   Effects.lean: effect-free calculation and decoding adapters. These are local
   no-IO results, not a whole-app network-isolation proof.
 Privacy/ (5 specs)
@@ -58,7 +60,7 @@ Exact, sumSpec, productSpec and discardDecision definitions stay beside the
 primary statements that need their vocabulary; their ordinary doc comments are
 not additional promises. Private proof lemmas and all proof bodies stay in PROOF.
 
-All 56 named propositions still have matching kernel-checked theorems. These are
+All 57 named propositions still have matching kernel-checked theorems. These are
 not blanket claims that every spreadsheet function is correct, the app never crashes, or all app activity is private.
 Native code, the OS, allocation failure, clipboard sharing and foreign-format
 converters are outside the proved model. The merged contracts preserve all original assumptions and conclusions.
@@ -66,12 +68,12 @@ converters are outside the proved model. The merged contracts preserve all origi
 Building
 --------
 From this directory, with the pinned toolchain:
-  lake build                 # CODE only (default)
+  lake build                 # CODE, SPEC and PROOF (default)
   lake build LeanCalcSpec     # CODE plus contracts
   lake build LeanCalcProof    # all three libraries
 
 From the repository root:
-  python3 SRC/check_proofs.py # fresh objects, all 56 pairs, allowed-axiom audit
+  python3 SRC/check_proofs.py # fresh objects, all 57 pairs, allowed-axiom audit
   python3 SRC/build.py        # native app, regression suite, proofs and PDFs
 
 source_layout.py is the shared ordered module manifest. It rejects unlisted Lean
@@ -85,3 +87,8 @@ and arbitrary additional axioms are rejected. No proofs are linked into the app.
 The plain-English PRIMARY SPEC comments match column C in specs.csv. Each file
 and spreadsheet block starts with broader promises, followed by details. The
 proof checker rejects differences in wording, names, grouping or reading order.
+
+There is one additional primary contract beyond the original 47 grouped promises:
+no_camera_or_microphone_capture. Its OS-enforcement premise is not a Lean axiom.
+The build consumes CODE.DevicePolicy and verifies the actual signed permissions
+with SRC/verify_device_policy.py before testing and after final packaging updates.

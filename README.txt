@@ -78,7 +78,7 @@ remaining acceptance gates. Real desktop appearance/gestures and live Apache
 OpenOffice comparison have not been verified in the restricted development
 session. Headless tests do not establish those acceptance gates.
 
-Section 3 records 56 kernel-checked public theorems about production Lean code,
+Section 3 records 57 kernel-checked public theorems about production Lean code,
 with explicit scope and remaining verification work. Reproduce the fresh-source
 proof build and axiom audit with: python3 SRC/check_proofs.py
 The documentation build also reruns it. See SRC/verification.json and
@@ -96,7 +96,7 @@ Repository layout
 -----------------
 SRC/                         All maintained implementation and build sources
 SRC/LEAN/CODE/               Lean implementation and executable regression tests
-SRC/LEAN/SPEC/SPECS_FOR_HUMANS/  47 primary promises in Security, Privacy, Stability, Correctness
+SRC/LEAN/SPEC/SPECS_FOR_HUMANS/  48 primary promises in Security, Privacy, Stability, Correctness
 SRC/LEAN/SPEC/SECONDARY_SPECS/   9 supporting specification statements
 SRC/LEAN/PROOF/              Proofs and proof-only helper lemmas
 SRC/LEAN/lakefile.toml       Separate LeanCalcCode, LeanCalcSpec, LeanCalcProof libraries
@@ -158,8 +158,8 @@ For editor support or library-only checks (no macOS native linking):
   lake build LeanCalcCode
   lake build LeanCalcSpec
   lake build LeanCalcProof
-The default lake build target is implementation only. Build products are stored
-in .lean-calc-build/lake at the repository root. No external Lean package is needed.
+The default lake build checks implementation, specifications and proofs. Build products
+are stored in SRC/LEAN/.lake/build. No external Lean package is needed.
 See SRC/LEAN/README.txt for the ordered reading guide and exact proof scope.
 
 Primary versus secondary specifications
@@ -169,4 +169,11 @@ Security, Privacy, Stability and Correctness. Each Requirements.txt distinguishe
 requested whole-app policies from the existing, narrower proofs. Primary descriptions
 start with /--PRIMARY SPEC and retain the stated conditions and limitations.
 Supporting statements in SECONDARY_SPECS start with /--SECONDARY SPEC; the
-primary catalogue does not import them. All 56 combined or supporting statements are proved; all original clauses are retained.
+primary catalogue does not import them. All 57 combined or supporting statements are proved; all original clauses are retained.
+
+VeriApps release preparation
+----------------------------
+See veriapps-build.toml and packaging/READINESS.txt for the offline recipes,
+validation results and unresolved platform blockers. Linux and Windows recipes
+currently stop after checking proofs: the native app still requires a port.
+They must not be described as working downloadable app builds.
