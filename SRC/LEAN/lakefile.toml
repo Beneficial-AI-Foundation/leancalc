@@ -15,7 +15,7 @@ globs = ["CODE.+"]
 name = "LeanCalcSpec"
 roots = ["SPEC.LeanCalcSpec"]
 # Not "SPEC.+": SPEC/Challenge.lean and SPEC/Challenge/ are the VeriApps Challenge, not part of this library.
-globs = ["SPEC.SPECS_FOR_HUMANS.+", "SPEC.SECONDARY_SPECS.+"]
+globs = ["SPEC.LeanCalcSpec", "SPEC.SPECS_FOR_HUMANS.+", "SPEC.SECONDARY_SPECS.+"]
 
 [[lean_lib]]
 name = "LeanCalcProof"
