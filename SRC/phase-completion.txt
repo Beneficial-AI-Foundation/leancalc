@@ -59,7 +59,7 @@ NEXT ACCEPTANCE SESSION
    style differences/rejections; expand the declared subset where needed.
 5. Record desktop/Calc versions and results before marking these exit gates done.
 
-Section 3 records 56 checked public theorems about production Lean definitions.
+Section 3 records 57 checked public theorems about production Lean definitions.
 Fresh-source compilation and per-theorem axiom audit: python3 SRC/check_proofs.py
 Broader crash, privacy, and complete formula-correctness goals remain open.
 
@@ -91,3 +91,14 @@ Headless model/gesture and rendering-adapter checks are included in the build.
 The desktop --gui-self-test now includes these interactions, but that suite
 could not run in this managed session (GUI startup aborted and computer-use
 access to LeanCalc was unavailable). Real-window visual acceptance is pending.
+
+2 December 2026 camera/microphone policy: Hardened Runtime is enabled without
+camera, audio-input or microphone entitlements. The policy is emitted by the
+compiled Lean executable and checked against the real signature before tests
+and after final bundle assembly. The ZIP was extracted and checked as well.
+All 57 public proofs, 623 existing automated checks and ten policy rejection
+controls passed. The new theorem is conditional on macOS permission enforcement,
+covers successful capture within this process, and adds no axioms. It does not
+certify attempted/denied requests, device enumeration, separate applications or
+the operating system. Desktop GUI and live Numbers automation under the new
+signing settings remain unverified in this environment.

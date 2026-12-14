@@ -263,7 +263,7 @@ def build_macos(parser, options, toolchain):
     build_icon(resources / 'LeanCalc.icns')
     info = {
         'CFBundleExecutable': 'LeanCalc', 'CFBundleName': 'LeanCalc',
-        'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'local.productivity.LeanCalc',
+        'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'org.baif.leancalc',
         'CFBundleInfoDictionaryVersion': '6.0',
         'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': RELEASE, 'CFBundleVersion': str(BUILD_NUMBER),
         'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': '14.0',
@@ -273,7 +273,7 @@ def build_macos(parser, options, toolchain):
             {'CFBundleTypeName': 'Spreadsheet', 'CFBundleTypeRole': 'Editor', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['xlsx','numbers','tsv','txt'], 'LSItemContentTypes': ['org.openxmlformats.spreadsheetml.sheet','com.apple.iwork.numbers.sffnumbers','public.tab-separated-values-text']},
             {'CFBundleTypeName': 'Legacy Excel', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['xls'], 'LSItemContentTypes': ['com.microsoft.excel.xls']},
             {'CFBundleTypeName': 'LeanCalc workbook', 'CFBundleTypeRole': 'Editor',
-             'LSHandlerRank': 'Owner', 'LSItemContentTypes': ['local.productivity.leancalc.workbook'],
+             'LSHandlerRank': 'Owner', 'LSItemContentTypes': ['org.baif.leancalc.workbook'],
              'CFBundleTypeExtensions': ['lcalc'], 'CFBundleTypeIconFile': 'LeanCalc.icns'},
             {'CFBundleTypeName': 'CSV spreadsheet', 'CFBundleTypeRole': 'Editor',
              'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['public.comma-separated-values'],
@@ -283,7 +283,7 @@ def build_macos(parser, options, toolchain):
              'CFBundleTypeExtensions': ['ods']},
         ],
         'UTExportedTypeDeclarations': [{
-            'UTTypeIdentifier': 'local.productivity.leancalc.workbook',
+            'UTTypeIdentifier': 'org.baif.leancalc.workbook',
             'UTTypeDescription': 'LeanCalc workbook',
             'UTTypeConformsTo': ['public.json'],
             'UTTypeTagSpecification': {'public.filename-extension': ['lcalc']},
@@ -315,6 +315,22 @@ def build_macos(parser, options, toolchain):
             for name in names:
                 shutil.copy2(package_root / name, licenses / (package + '-' + name))
     shutil.copy2(SOURCE / 'vendor/Libarchive-COPYING', licenses / 'Libarchive-COPYING')
+    # Sign before tests: exercise the same restrictions that the packaged app uses. The Lean
+    # production policy (DevicePolicy, --device-policy) gives the hardened runtime and the
+    # entitlements; VeriLib's Developer ID signature keeps them.
+    policy = json.loads(subprocess.check_output([str(binaries / 'LeanCalc'), '--device-policy'], text=True))
+    from verify_device_policy import validate, CS_RUNTIME
+    entitlements = {key: True for key in policy['entitlements']}
+    validate(policy, entitlements, CS_RUNTIME, info)
+    entitlement_path = BUILD / 'device-entitlements.plist'
+    entitlement_path.write_bytes(plistlib.dumps(entitlements))
+    for library in sorted(libraries.glob('*.dylib')):
+        run('/usr/bin/codesign', '--force', '--sign', '-', library)
+    def sign_app():
+        run('/usr/bin/codesign', '--force', '--sign', '-', '--options', 'runtime',
+            '--entitlements', entitlement_path, APP)
+    sign_app()
+    run(sys.executable, SOURCE / 'verify_device_policy.py')
     run(sys.executable, SOURCE / 'verify_bundle.py')
     if options.release:
         native_tests(binaries / 'LeanCalc', options.gui_test)
@@ -325,10 +341,9 @@ def build_macos(parser, options, toolchain):
         run(sys.executable, SOURCE / 'build_document.py')
     shutil.copy2(ROOT / 'LeanCalc.pdf', resources / 'LeanCalc.pdf')
     shutil.copy2(proof_record(options.release), resources / 'verification.json')
-    for library in sorted(libraries.glob('*.dylib')):
-        run('/usr/bin/codesign', '--force', '--sign', '-', library)
-    run('/usr/bin/codesign', '--force', '--sign', '-', APP)
+    sign_app()
     run('/usr/bin/codesign', '--verify', '--deep', '--strict', APP)
+    run(sys.executable, SOURCE / 'verify_device_policy.py')
     if options.release:
         print('Built:', APP)
         return
