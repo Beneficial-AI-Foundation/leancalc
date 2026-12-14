@@ -1,0 +1,85 @@
+VeriApps preparation: validation record
+======================================
+
+Host: Apple silicon, macOS 14.6.1 (23G93), Apple Command Line Tools.
+This is not VeriLib's specified macOS 15 builder.
+Lean: leanprover/lean4:v4.35.0-rc3, commit 470d5ce1400764999581fd26d5d72b00d990b0f4.
+No Docker, Podman or PowerShell executable is available.
+An attempted network-denying sandbox-exec invocation was rejected by this
+workspace's operating-system sandbox. Local recipe runs therefore use the
+clean declared PATH and offline build commands, but are not network-isolated.
+
+Completed checks
+----------------
+* A fresh Lake build: all implementation, specification and proof modules.
+* CSV audit: all 48 names resolve to theorem constants and use only permitted
+  standard axioms; definition-valued specs and unknown names are rejected.
+* Existing fresh proof checker: all 57 public proofs and their classifications.
+* Existing native app: 623 automated checks, schema and corpus checks.
+* Development release build: source-built native dependencies, the complete
+  native executable, Hardened Runtime signing/device-policy verification,
+  623 app checks and the schema/corpus checks. This development build reused
+  intermediate objects during debugging, so is not reproducibility evidence.
+* ZIP helper: stable bytes despite changed input timestamps; sorted entries,
+  normalized permissions and preserved symlinks.
+* TOML parsing, exact toolchain matching, and source inventory/hash consistency.
+* All seven supplied C source archives downloaded from upstream and matched
+  the prompt's hashes. The pkgconf archive and all three test-data inputs were
+  also independently retrieved from their official URLs and hash checked.
+* Windows Lean/Python hashes are the supplied pinned hashes; those archives
+  have not been downloaded or executed locally.
+* All 35 checked-in Lean files remain byte-for-byte unchanged.
+* LeanCalc.pdf and answers.pdf rebuilt locally; these are not release inputs
+  and are not committed as part of this preparation.
+
+Fresh complete macOS recipe runs
+-------------------------------
+PASSED: two fresh runs of packaging/macos/release.sh rebuilt every dependency
+and every Lake artifact, passed the theorem/signing/app checks, and produced
+byte-identical ZIP archives. Both SHA-256 values are:
+  ed01827357a0f3dc792392aef85f17684ce7efd3fed11a3af13338bc4a02bc44
+
+Run logs (local, uncommitted): tmp/veriapps/macos-1.log and macos-2.log.
+Archives (local validation artifacts, not published): tmp/veriapps/out1 and out2.
+The ZIP has 1,083 sorted entries with one fixed timestamp. Every entry was
+scanned for workspace and temporary build paths; none were found. After
+extraction with macOS ditto, its signature and device-policy checks also passed.
+SOURCE_DATE_EPOCH=1796230800 is the fixed timestamp used for this working-tree
+comparison; VeriLib must instead provide the tagged commit's timestamp.
+
+Unperformed checks / unresolved release requirements
+--------------------------------------------------
+* Live readiness: https://veriapps.org/submit/ returned HTTP 401.
+* Linux app build and two-run Docker comparison: native port absent; no Docker.
+* Windows app build, MSYS2 C-library recipe and comparison: native port absent;
+  no Windows/PowerShell environment. The Windows recipe is explicitly blocked.
+* Actual macOS 15 builder and two runs under enforced network isolation.
+* Interactive GUI exercise and optional Apple Numbers integration.
+* VeriLib source pinning, certification and release signing.
+* Source preparation is synchronized to GitHub; no release tag or app download
+  publication is included. Generated build outputs are excluded from the sync.
+
+Files and warning mapping
+-------------------------
+veriapps-build.toml: missing build-file metadata; SRC/LEAN src_dir fixes the
+  non-root Lake project location. The three platform entries are declared,
+  but Linux/Windows intentionally remain failed builds until ported.
+SRC/LEAN/lakefile.toml: normal lake build includes the proof library, with
+  build artifacts kept under the certified Lake project.
+specs.csv / SRC/check_proofs.py: fully qualified proved theorem names and
+  matching local checker; original descriptions and Lean declarations intact.
+LICENSE: existing GitHub MIT license restored in this workspace.
+packaging/check_build.py / check_axioms.py: fresh proof build and fail-closed
+  theorem/axiom audit, including sorry/admit rejection.
+packaging/macos/release.sh / build.py / run_tests.py / pack_zip.py:
+  source-based native build, checks, signing restrictions and deterministic ZIP.
+packaging/linux/build-release.sh / windows/release.ps1: proof checks and
+  explicit native-port failure; never package a misleading partial app.
+packaging/sources.json / SOURCES.txt: declared source identities, official
+  URLs, hashes and pinning status. Four additional inputs need pinning.
+README.txt / SRC/LEAN/README.txt / packaging/READINESS.txt / VALIDATION.txt:
+  build instructions, accurate scope, remaining blockers and observed results.
+
+Browser fallback also unavailable: the browser attachment was rejected because
+the installed desktop app lacks the required browser network-policy support.
+No credentials were entered or sent to VeriApps.

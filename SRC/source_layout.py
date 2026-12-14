@@ -6,14 +6,14 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / 'SRC'
 LEAN_SOURCE = SOURCE / 'LEAN'
 CODE_MODULES = tuple('CODE.' + name for name in (
-    'SparseGrid', 'LeanCalcCore', 'MathFunctions', 'Phase2', 'Phase2Tests',
+    'DevicePolicy', 'SparseGrid', 'LeanCalcCore', 'MathFunctions', 'Phase2', 'Phase2Tests',
     'AdvancedTests', 'Incremental', 'Features', 'Presentation', 'Stage3Tests',
     'OpenDocument', 'Excel', 'NativePersistence', 'FileFormats', 'InterchangeTests',
     'FeatureTests', 'LeanCalc'))
 SPEC_CATEGORIES = ('Security', 'Privacy', 'Stability', 'Correctness')
 # Topological compile order; the reader-facing catalogue uses category order.
 PRIMARY_SPEC_MODULES = tuple('SPEC.SPECS_FOR_HUMANS.' + name for name in (
-    'Correctness.Arithmetic', 'Security.Effects', 'Privacy.FileSaving',
+    'Correctness.Arithmetic', 'Security.Devices', 'Security.Effects', 'Privacy.FileSaving',
     'Privacy.Calculation', 'Stability.Bounds', 'Correctness.Persistence',
     'Correctness.Editing'))
 SECONDARY_SPEC_MODULES = tuple('SPEC.SECONDARY_SPECS.' + name for name in (

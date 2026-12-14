@@ -83,7 +83,7 @@ def main():
     # The human reading order and wording must agree in Lean and the spreadsheet.
     with (ROOT / 'specs.csv').open(newline='', encoding='utf-8') as csv_file:
         rows = list(csv.reader(csv_file))
-    if not rows or rows[0] != ['Folder', 'Filename', 'Specification description', 'Lean name']:
+    if not rows or rows[0] != ['Folder', 'Topic', 'Specification description', 'Lean name']:
         raise RuntimeError('Unexpected specification spreadsheet header')
     seen_categories, csv_names, block_names = [], [], []
     category = None
@@ -110,6 +110,9 @@ def main():
                 category = folder
                 seen_categories.append(folder)
         else:
+            if not name.startswith("LeanCalcProofs."):
+                raise RuntimeError(f"Spreadsheet must name a proved theorem: {name}")
+            name = name.removeprefix("LeanCalcProofs.")
             if (heading is None or name not in categories or
                 category != categories[name] or description != descriptions[name]):
                 raise RuntimeError(f'Spreadsheet description/category differs from Lean: {name}')
@@ -155,6 +158,7 @@ def main():
         axioms = audit_dependencies(output, names)
     tracked = [LEAN_SOURCE / module_path(m) for m in CODE_MODULES + SPEC_MODULES + PROOF_MODULES]
     tracked += [Path(__file__).resolve(), SOURCE / 'source_layout.py', SOURCE / 'specifications.json', ROOT / 'specs.csv',
+                SOURCE / 'build.py', SOURCE / 'verify_device_policy.py',
                 LEAN_SOURCE / 'lakefile.toml', LEAN_SOURCE / 'lean-toolchain']
     # Proof checking is platform-independent: the record omits the host triple, so the
     # macOS, Linux and Windows release builds of the same toolchain reproduce it exactly.
