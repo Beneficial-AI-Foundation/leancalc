@@ -1,66 +1,88 @@
 {
   "toolchain": "Lean (version 4.35.0-rc3, arm64-apple-darwin24.6.0, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
-  "theorem_count": 56,
+  "theorem_count": 78,
   "theorems": [
-    "blank_read",
+    "new_sheet_cells_are_empty",
     "write_outside",
     "extract_size",
     "dense_size",
     "valid_cell_contract",
-    "navigation_bounded",
+    "single_step_moves_stay_inside_sheet",
     "tick_succ",
     "eval_number",
     "eval_error",
-    "exact_evaluation",
-    "exact_workbook_noninterference",
+    "plain_arithmetic_is_exact",
+    "plain_arithmetic_ignores_rest_of_workbook",
     "resolved_indices_bounded",
     "changed_edit_clears_redo",
-    "changed_edit_history_bound",
+    "undo_keeps_at_most_100_states",
     "sign_value",
     "not_value",
-    "int_floor",
-    "mod_value",
-    "quotient_value",
+    "int_rounds_down",
+    "mod_gives_remainder_with_divisor_sign",
+    "quotient_drops_fraction",
     "saverage_correct",
     "product_correct",
     "sumsq_correct",
     "discard_prompt_decomposition",
     "abs_matches_rational_abs",
-    "round_digit_limit",
-    "factorial_domain",
-    "logarithm_domain",
-    "eval_cycle",
+    "round_rejects_over_100_places",
+    "fact_rejects_out_of_range_input",
+    "log_rejects_invalid_inputs",
+    "circular_reference_reports_cycle",
     "save_file_decomposition",
     "cancelled_save_no_effects",
     "detected_conflict_no_write",
     "population_variance_correct",
     "sample_variance_correct",
-    "variance_alias",
+    "var_equals_var_s",
     "sample_variance_too_small",
     "native_accepted_roundtrip",
     "native_bytes_use_checked_serializer",
     "native_read_success_is_pure",
     "native_read_error_is_effect_free",
-    "native_encoding_failure_no_write",
+    "failed_lcalc_check_writes_nothing",
     "calculation_results_no_effects",
-    "unsaved_prompt_no_save",
+    "declining_save_prompt_saves_nothing",
     "extraction_bounds",
-    "calculation_limits",
-    "invalid_references",
+    "exhausted_limits_report_limit_error",
+    "nonexistent_cell_reports_ref_error",
     "division_zero_errors",
-    "function_input_counts",
+    "abs_and_mod_reject_wrong_input_count",
     "absolute_value_properties",
-    "if_selected_branch",
-    "iferror_alternative",
+    "if_calculates_only_chosen_part",
+    "iferror_uses_fallback_only_on_error",
     "cell_write_integrity",
     "empty_undo_redo",
     "undo_redo_restore",
-    "native_file_roundtrip",
-    "native_save_verification",
-    "native_text_preservation"
+    "saved_lcalc_reopens_identically",
+    "lossy_lcalc_save_is_refused",
+    "native_text_preservation",
+    "no_camera_or_microphone_capture",
+    "refused_command_changes_nothing",
+    "waiting_command_changes_nothing",
+    "recorded_change_is_one_undo_step",
+    "every_edit_can_be_undone",
+    "cell_edit_leaves_rest_of_workbook",
+    "formatting_keeps_contents",
+    "new_session_starts_empty",
+    "cancelled_open_does_nothing",
+    "lcalc_file_holds_only_the_workbook",
+    "only_save_and_export_write_files",
+    "only_open_import_and_save_read_files",
+    "converters_run_only_when_opening_or_saving",
+    "overlong_entry_is_refused_not_cut",
+    "checked_changes_leave_a_valid_workbook",
+    "only_file_commands_change_the_file_record",
+    "reused_results_match_full_recalculation",
+    "find_misses_nothing",
+    "typed_text_is_stored_exactly",
+    "failed_or_cancelled_save_is_not_recorded",
+    "every_change_is_a_recorded_step",
+    "checked_commands_keep_the_workbook_valid"
   ],
   "theorem_axioms": {
-    "blank_read": [
+    "new_sheet_cells_are_empty": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -85,7 +107,7 @@
       "Quot.sound",
       "propext"
     ],
-    "navigation_bounded": [
+    "single_step_moves_stay_inside_sheet": [
       "Quot.sound",
       "propext"
     ],
@@ -100,12 +122,12 @@
       "Quot.sound",
       "propext"
     ],
-    "exact_evaluation": [
+    "plain_arithmetic_is_exact": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "exact_workbook_noninterference": [
+    "plain_arithmetic_ignores_rest_of_workbook": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -120,7 +142,7 @@
       "Quot.sound",
       "propext"
     ],
-    "changed_edit_history_bound": [
+    "undo_keeps_at_most_100_states": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -135,17 +157,17 @@
       "Quot.sound",
       "propext"
     ],
-    "int_floor": [
+    "int_rounds_down": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "mod_value": [
+    "mod_gives_remainder_with_divisor_sign": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "quotient_value": [
+    "quotient_drops_fraction": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -175,22 +197,22 @@
       "Quot.sound",
       "propext"
     ],
-    "round_digit_limit": [
+    "round_rejects_over_100_places": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "factorial_domain": [
+    "fact_rejects_out_of_range_input": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "logarithm_domain": [
+    "log_rejects_invalid_inputs": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "eval_cycle": [
+    "circular_reference_reports_cycle": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -220,7 +242,7 @@
       "Quot.sound",
       "propext"
     ],
-    "variance_alias": [
+    "var_equals_var_s": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -250,7 +272,7 @@
       "Quot.sound",
       "propext"
     ],
-    "native_encoding_failure_no_write": [
+    "failed_lcalc_check_writes_nothing": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -260,7 +282,7 @@
       "Quot.sound",
       "propext"
     ],
-    "unsaved_prompt_no_save": [
+    "declining_save_prompt_saves_nothing": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -270,12 +292,12 @@
       "Quot.sound",
       "propext"
     ],
-    "calculation_limits": [
+    "exhausted_limits_report_limit_error": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "invalid_references": [
+    "nonexistent_cell_reports_ref_error": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -285,7 +307,7 @@
       "Quot.sound",
       "propext"
     ],
-    "function_input_counts": [
+    "abs_and_mod_reject_wrong_input_count": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -295,12 +317,12 @@
       "Quot.sound",
       "propext"
     ],
-    "if_selected_branch": [
+    "if_calculates_only_chosen_part": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "iferror_alternative": [
+    "iferror_uses_fallback_only_on_error": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -320,17 +342,123 @@
       "Quot.sound",
       "propext"
     ],
-    "native_file_roundtrip": [
+    "saved_lcalc_reopens_identically": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
-    "native_save_verification": [
+    "lossy_lcalc_save_is_refused": [
       "Classical.choice",
       "Quot.sound",
       "propext"
     ],
     "native_text_preservation": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "no_camera_or_microphone_capture": [],
+    "refused_command_changes_nothing": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "waiting_command_changes_nothing": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "recorded_change_is_one_undo_step": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "every_edit_can_be_undone": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "cell_edit_leaves_rest_of_workbook": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "formatting_keeps_contents": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "new_session_starts_empty": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "cancelled_open_does_nothing": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "lcalc_file_holds_only_the_workbook": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "only_save_and_export_write_files": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "only_open_import_and_save_read_files": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "converters_run_only_when_opening_or_saving": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "overlong_entry_is_refused_not_cut": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "checked_changes_leave_a_valid_workbook": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "only_file_commands_change_the_file_record": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "reused_results_match_full_recalculation": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "find_misses_nothing": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "typed_text_is_stored_exactly": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "failed_or_cancelled_save_is_not_recorded": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "every_change_is_a_recorded_step": [
+      "Classical.choice",
+      "Quot.sound",
+      "propext"
+    ],
+    "checked_commands_keep_the_workbook_valid": [
       "Classical.choice",
       "Quot.sound",
       "propext"
@@ -341,183 +469,249 @@
     "Quot.sound",
     "propext"
   ],
-  "specification_count": 56,
-  "primary_specification_count": 47,
-  "secondary_specification_count": 9,
+  "specification_count": 78,
+  "primary_specification_count": 62,
+  "secondary_specification_count": 16,
   "specification_kinds": {
-    "exact_evaluation": "primary",
-    "if_selected_branch": "primary",
-    "iferror_alternative": "primary",
-    "eval_error": "primary",
+    "plain_arithmetic_is_exact": "primary",
+    "if_calculates_only_chosen_part": "primary",
+    "iferror_uses_fallback_only_on_error": "primary",
     "absolute_value_properties": "primary",
     "sign_value": "primary",
     "not_value": "primary",
-    "int_floor": "primary",
-    "mod_value": "primary",
-    "quotient_value": "primary",
+    "int_rounds_down": "primary",
+    "mod_gives_remainder_with_divisor_sign": "primary",
+    "quotient_drops_fraction": "primary",
     "saverage_correct": "primary",
     "product_correct": "primary",
     "sumsq_correct": "primary",
     "population_variance_correct": "primary",
     "sample_variance_correct": "primary",
-    "variance_alias": "primary",
-    "calculation_results_no_effects": "primary",
+    "var_equals_var_s": "primary",
+    "no_camera_or_microphone_capture": "primary",
     "native_read_error_is_effect_free": "primary",
+    "cancelled_open_does_nothing": "primary",
+    "only_save_and_export_write_files": "primary",
+    "only_open_import_and_save_read_files": "primary",
+    "converters_run_only_when_opening_or_saving": "primary",
+    "only_file_commands_change_the_file_record": "primary",
     "detected_conflict_no_write": "primary",
-    "native_encoding_failure_no_write": "primary",
+    "failed_lcalc_check_writes_nothing": "primary",
     "cancelled_save_no_effects": "primary",
-    "unsaved_prompt_no_save": "primary",
-    "exact_workbook_noninterference": "primary",
-    "navigation_bounded": "primary",
-    "resolved_indices_bounded": "primary",
-    "write_outside": "primary",
-    "extraction_bounds": "primary",
-    "valid_cell_contract": "primary",
-    "changed_edit_history_bound": "primary",
-    "calculation_limits": "primary",
-    "invalid_references": "primary",
-    "eval_cycle": "primary",
+    "declining_save_prompt_saves_nothing": "primary",
+    "lcalc_file_holds_only_the_workbook": "primary",
+    "plain_arithmetic_ignores_rest_of_workbook": "primary",
+    "exhausted_limits_report_limit_error": "primary",
+    "circular_reference_reports_cycle": "primary",
+    "nonexistent_cell_reports_ref_error": "primary",
     "division_zero_errors": "primary",
-    "function_input_counts": "primary",
-    "round_digit_limit": "primary",
-    "factorial_domain": "primary",
-    "logarithm_domain": "primary",
+    "abs_and_mod_reject_wrong_input_count": "primary",
+    "round_rejects_over_100_places": "primary",
+    "fact_rejects_out_of_range_input": "primary",
+    "log_rejects_invalid_inputs": "primary",
     "sample_variance_too_small": "primary",
-    "native_file_roundtrip": "primary",
-    "native_save_verification": "primary",
+    "single_step_moves_stay_inside_sheet": "primary",
+    "undo_keeps_at_most_100_states": "primary",
+    "refused_command_changes_nothing": "primary",
+    "waiting_command_changes_nothing": "primary",
+    "overlong_entry_is_refused_not_cut": "primary",
+    "checked_changes_leave_a_valid_workbook": "primary",
+    "failed_or_cancelled_save_is_not_recorded": "primary",
+    "checked_commands_keep_the_workbook_valid": "primary",
+    "saved_lcalc_reopens_identically": "primary",
+    "lossy_lcalc_save_is_refused": "primary",
     "native_text_preservation": "primary",
     "cell_write_integrity": "primary",
     "undo_redo_restore": "primary",
     "changed_edit_clears_redo": "primary",
     "empty_undo_redo": "primary",
-    "blank_read": "primary",
-    "dense_size": "primary",
+    "new_sheet_cells_are_empty": "primary",
+    "recorded_change_is_one_undo_step": "primary",
+    "every_edit_can_be_undone": "primary",
+    "cell_edit_leaves_rest_of_workbook": "primary",
+    "formatting_keeps_contents": "primary",
+    "new_session_starts_empty": "primary",
+    "reused_results_match_full_recalculation": "primary",
+    "find_misses_nothing": "primary",
+    "typed_text_is_stored_exactly": "primary",
+    "every_change_is_a_recorded_step": "primary",
     "eval_number": "secondary",
     "abs_matches_rational_abs": "secondary",
+    "eval_error": "secondary",
+    "dense_size": "secondary",
     "native_accepted_roundtrip": "secondary",
     "native_bytes_use_checked_serializer": "secondary",
     "save_file_decomposition": "secondary",
     "discard_prompt_decomposition": "secondary",
     "native_read_success_is_pure": "secondary",
+    "calculation_results_no_effects": "secondary",
     "tick_succ": "secondary",
+    "resolved_indices_bounded": "secondary",
+    "write_outside": "secondary",
+    "extraction_bounds": "secondary",
+    "valid_cell_contract": "secondary",
     "extract_size": "secondary"
   },
   "primary_specification_categories": {
-    "exact_evaluation": "Correctness",
-    "if_selected_branch": "Correctness",
-    "iferror_alternative": "Correctness",
-    "eval_error": "Correctness",
+    "plain_arithmetic_is_exact": "Correctness",
+    "if_calculates_only_chosen_part": "Correctness",
+    "iferror_uses_fallback_only_on_error": "Correctness",
     "absolute_value_properties": "Correctness",
     "sign_value": "Correctness",
     "not_value": "Correctness",
-    "int_floor": "Correctness",
-    "mod_value": "Correctness",
-    "quotient_value": "Correctness",
+    "int_rounds_down": "Correctness",
+    "mod_gives_remainder_with_divisor_sign": "Correctness",
+    "quotient_drops_fraction": "Correctness",
     "saverage_correct": "Correctness",
     "product_correct": "Correctness",
     "sumsq_correct": "Correctness",
     "population_variance_correct": "Correctness",
     "sample_variance_correct": "Correctness",
-    "variance_alias": "Correctness",
-    "calculation_results_no_effects": "Security",
-    "native_read_error_is_effect_free": "Security",
-    "detected_conflict_no_write": "Privacy",
-    "native_encoding_failure_no_write": "Privacy",
-    "cancelled_save_no_effects": "Privacy",
-    "unsaved_prompt_no_save": "Privacy",
-    "exact_workbook_noninterference": "Privacy",
-    "navigation_bounded": "Stability",
-    "resolved_indices_bounded": "Stability",
-    "write_outside": "Stability",
-    "extraction_bounds": "Stability",
-    "valid_cell_contract": "Stability",
-    "changed_edit_history_bound": "Stability",
-    "calculation_limits": "Stability",
-    "invalid_references": "Stability",
-    "eval_cycle": "Stability",
+    "var_equals_var_s": "Correctness",
+    "no_camera_or_microphone_capture": "Privacy & Security",
+    "native_read_error_is_effect_free": "Privacy & Security",
+    "cancelled_open_does_nothing": "Privacy & Security",
+    "only_save_and_export_write_files": "Privacy & Security",
+    "only_open_import_and_save_read_files": "Privacy & Security",
+    "converters_run_only_when_opening_or_saving": "Privacy & Security",
+    "only_file_commands_change_the_file_record": "Privacy & Security",
+    "detected_conflict_no_write": "Privacy & Security",
+    "failed_lcalc_check_writes_nothing": "Privacy & Security",
+    "cancelled_save_no_effects": "Privacy & Security",
+    "declining_save_prompt_saves_nothing": "Privacy & Security",
+    "lcalc_file_holds_only_the_workbook": "Privacy & Security",
+    "plain_arithmetic_ignores_rest_of_workbook": "Privacy & Security",
+    "exhausted_limits_report_limit_error": "Stability",
+    "circular_reference_reports_cycle": "Stability",
+    "nonexistent_cell_reports_ref_error": "Stability",
     "division_zero_errors": "Stability",
-    "function_input_counts": "Stability",
-    "round_digit_limit": "Stability",
-    "factorial_domain": "Stability",
-    "logarithm_domain": "Stability",
+    "abs_and_mod_reject_wrong_input_count": "Stability",
+    "round_rejects_over_100_places": "Stability",
+    "fact_rejects_out_of_range_input": "Stability",
+    "log_rejects_invalid_inputs": "Stability",
     "sample_variance_too_small": "Stability",
-    "native_file_roundtrip": "Correctness",
-    "native_save_verification": "Correctness",
+    "single_step_moves_stay_inside_sheet": "Stability",
+    "undo_keeps_at_most_100_states": "Stability",
+    "refused_command_changes_nothing": "Stability",
+    "waiting_command_changes_nothing": "Stability",
+    "overlong_entry_is_refused_not_cut": "Stability",
+    "checked_changes_leave_a_valid_workbook": "Stability",
+    "failed_or_cancelled_save_is_not_recorded": "Stability",
+    "checked_commands_keep_the_workbook_valid": "Stability",
+    "saved_lcalc_reopens_identically": "Correctness",
+    "lossy_lcalc_save_is_refused": "Correctness",
     "native_text_preservation": "Correctness",
     "cell_write_integrity": "Correctness",
     "undo_redo_restore": "Correctness",
     "changed_edit_clears_redo": "Correctness",
     "empty_undo_redo": "Correctness",
-    "blank_read": "Correctness",
-    "dense_size": "Correctness"
+    "new_sheet_cells_are_empty": "Correctness",
+    "recorded_change_is_one_undo_step": "Correctness",
+    "every_edit_can_be_undone": "Correctness",
+    "cell_edit_leaves_rest_of_workbook": "Correctness",
+    "formatting_keeps_contents": "Correctness",
+    "new_session_starts_empty": "Correctness",
+    "reused_results_match_full_recalculation": "Correctness",
+    "find_misses_nothing": "Correctness",
+    "typed_text_is_stored_exactly": "Correctness",
+    "every_change_is_a_recorded_step": "Correctness"
   },
   "primary_category_counts": {
-    "Security": 2,
-    "Privacy": 5,
-    "Stability": 15,
-    "Correctness": 25
+    "Privacy & Security": 13,
+    "Stability": 17,
+    "Correctness": 32
   },
   "specification_modules": {
-    "exact_evaluation": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "if_selected_branch": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "iferror_alternative": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "eval_error": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "absolute_value_properties": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "sign_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "not_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "int_floor": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "mod_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "quotient_value": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "saverage_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "product_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "sumsq_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "population_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "sample_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "variance_alias": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "calculation_results_no_effects": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
-    "native_read_error_is_effect_free": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
-    "detected_conflict_no_write": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "native_encoding_failure_no_write": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "cancelled_save_no_effects": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "unsaved_prompt_no_save": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "exact_workbook_noninterference": "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
-    "navigation_bounded": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "resolved_indices_bounded": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "write_outside": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "extraction_bounds": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "valid_cell_contract": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "changed_edit_history_bound": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "calculation_limits": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "invalid_references": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "eval_cycle": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "division_zero_errors": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "function_input_counts": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "round_digit_limit": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "factorial_domain": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "logarithm_domain": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "sample_variance_too_small": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "native_file_roundtrip": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
-    "native_save_verification": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
-    "native_text_preservation": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
-    "cell_write_integrity": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
-    "undo_redo_restore": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
-    "changed_edit_clears_redo": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
-    "empty_undo_redo": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
-    "blank_read": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
-    "dense_size": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
-    "eval_number": "SPEC.SECONDARY_SPECS.Correctness",
-    "abs_matches_rational_abs": "SPEC.SECONDARY_SPECS.Correctness",
-    "native_accepted_roundtrip": "SPEC.SECONDARY_SPECS.Persistence",
-    "native_bytes_use_checked_serializer": "SPEC.SECONDARY_SPECS.Persistence",
-    "save_file_decomposition": "SPEC.SECONDARY_SPECS.FilePrivacy",
-    "discard_prompt_decomposition": "SPEC.SECONDARY_SPECS.FilePrivacy",
-    "native_read_success_is_pure": "SPEC.SECONDARY_SPECS.Privacy",
-    "tick_succ": "SPEC.SECONDARY_SPECS.Stability",
-    "extract_size": "SPEC.SECONDARY_SPECS.Editing"
+    "plain_arithmetic_is_exact": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "if_calculates_only_chosen_part": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "iferror_uses_fallback_only_on_error": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "absolute_value_properties": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "sign_value": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "not_value": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "int_rounds_down": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "mod_gives_remainder_with_divisor_sign": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "quotient_drops_fraction": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "saverage_correct": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "product_correct": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "sumsq_correct": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "population_variance_correct": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "sample_variance_correct": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "var_equals_var_s": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "no_camera_or_microphone_capture": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.CameraAndMicrophone",
+    "native_read_error_is_effect_free": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "cancelled_open_does_nothing": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "only_save_and_export_write_files": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "only_open_import_and_save_read_files": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "converters_run_only_when_opening_or_saving": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "only_file_commands_change_the_file_record": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "detected_conflict_no_write": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "failed_lcalc_check_writes_nothing": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "cancelled_save_no_effects": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "declining_save_prompt_saves_nothing": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "lcalc_file_holds_only_the_workbook": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "plain_arithmetic_ignores_rest_of_workbook": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.Calculations",
+    "exhausted_limits_report_limit_error": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "circular_reference_reports_cycle": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "nonexistent_cell_reports_ref_error": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "division_zero_errors": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "abs_and_mod_reject_wrong_input_count": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "round_rejects_over_100_places": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "fact_rejects_out_of_range_input": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "log_rejects_invalid_inputs": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "sample_variance_too_small": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "single_step_moves_stay_inside_sheet": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "undo_keeps_at_most_100_states": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "refused_command_changes_nothing": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "waiting_command_changes_nothing": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "overlong_entry_is_refused_not_cut": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "checked_changes_leave_a_valid_workbook": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "failed_or_cancelled_save_is_not_recorded": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "checked_commands_keep_the_workbook_valid": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "saved_lcalc_reopens_identically": "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
+    "lossy_lcalc_save_is_refused": "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
+    "native_text_preservation": "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
+    "cell_write_integrity": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "undo_redo_restore": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "changed_edit_clears_redo": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "empty_undo_redo": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "new_sheet_cells_are_empty": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "recorded_change_is_one_undo_step": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "every_edit_can_be_undone": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "cell_edit_leaves_rest_of_workbook": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "formatting_keeps_contents": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "new_session_starts_empty": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "reused_results_match_full_recalculation": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "find_misses_nothing": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "typed_text_is_stored_exactly": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "every_change_is_a_recorded_step": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "eval_number": "SPECS.SECONDARY_SPECS.Correctness",
+    "abs_matches_rational_abs": "SPECS.SECONDARY_SPECS.Correctness",
+    "eval_error": "SPECS.SECONDARY_SPECS.Correctness",
+    "dense_size": "SPECS.SECONDARY_SPECS.Correctness",
+    "native_accepted_roundtrip": "SPECS.SECONDARY_SPECS.Persistence",
+    "native_bytes_use_checked_serializer": "SPECS.SECONDARY_SPECS.Persistence",
+    "save_file_decomposition": "SPECS.SECONDARY_SPECS.FilePrivacy",
+    "discard_prompt_decomposition": "SPECS.SECONDARY_SPECS.FilePrivacy",
+    "native_read_success_is_pure": "SPECS.SECONDARY_SPECS.Privacy",
+    "calculation_results_no_effects": "SPECS.SECONDARY_SPECS.Privacy",
+    "tick_succ": "SPECS.SECONDARY_SPECS.Stability",
+    "resolved_indices_bounded": "SPECS.SECONDARY_SPECS.Stability",
+    "write_outside": "SPECS.SECONDARY_SPECS.Stability",
+    "extraction_bounds": "SPECS.SECONDARY_SPECS.Stability",
+    "valid_cell_contract": "SPECS.SECONDARY_SPECS.Stability",
+    "extract_size": "SPECS.SECONDARY_SPECS.Editing"
   },
   "dependency_graph": {
-    "CODE.SparseGrid": [
+    "CODE.DevicePolicy": [
       "Lean"
+    ],
+    "CODE.State": [
+      "Std.Data.TreeMap",
+      "Std.Data.HashMap"
+    ],
+    "CODE.SparseGrid": [
+      "Lean",
+      "CODE.State"
     ],
     "CODE.LeanCalcCore": [
       "CODE.SparseGrid",
@@ -557,9 +751,16 @@
     "CODE.NativePersistence": [
       "CODE.Phase2"
     ],
+    "CODE.Engine": [
+      "CODE.State"
+    ],
     "CODE.FileFormats": [
-      "CODE.Excel",
-      "CODE.NativePersistence"
+      "CODE.NativePersistence",
+      "CODE.Presentation",
+      "CODE.Engine"
+    ],
+    "CODE.Converters": [
+      "CODE.Excel"
     ],
     "CODE.InterchangeTests": [
       "CODE.OpenDocument",
@@ -569,80 +770,101 @@
       "CODE.OpenDocument",
       "CODE.AdvancedTests"
     ],
+    "CODE.View": [
+      "CODE.FileFormats"
+    ],
+    "CODE.Command": [
+      "CODE.View"
+    ],
+    "CODE.Loop": [
+      "CODE.Command"
+    ],
     "CODE.LeanCalc": [
+      "CODE.DevicePolicy",
       "CODE.Phase2Tests",
       "CODE.AdvancedTests",
       "CODE.Stage3Tests",
       "CODE.InterchangeTests",
       "CODE.FeatureTests",
-      "CODE.FileFormats"
+      "CODE.Loop",
+      "CODE.Converters"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic": [
+    "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic": [
       "CODE.Phase2"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Security.Effects": [
-      "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-      "CODE.LeanCalc"
+    "SPECS.SPECS_FOR_HUMANS.Privacy & Security.CameraAndMicrophone": [
+      "CODE.DevicePolicy"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving": [
-      "CODE.LeanCalc"
+    "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess": [
+      "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "CODE.Command"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation": [
-      "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-      "CODE.LeanCalc"
+    "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles": [
+      "CODE.Command"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Stability.Bounds": [
-      "CODE.LeanCalc"
+    "SPECS.SPECS_FOR_HUMANS.Privacy & Security.Calculations": [
+      "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "CODE.Command"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence": [
+    "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors": [
+      "CODE.Command"
+    ],
+    "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening": [
       "CODE.FileFormats"
     ],
-    "SPEC.SPECS_FOR_HUMANS.Correctness.Editing": [
-      "CODE.Phase2"
+    "SPECS.SPECS_FOR_HUMANS.Correctness.Editing": [
+      "CODE.Command",
+      "CODE.Presentation",
+      "CODE.Features",
+      "CODE.State"
     ],
-    "SPEC.SPECS_FOR_HUMANS.LeanCalcSpec": [
-      "SPEC.SPECS_FOR_HUMANS.Security.Effects",
-      "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-      "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
-      "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-      "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-      "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
-      "SPEC.SPECS_FOR_HUMANS.Correctness.Editing"
+    "SPECS.SPECS_FOR_HUMANS.LeanCalcSpec": [
+      "SPECS.SPECS_FOR_HUMANS.Privacy & Security.CameraAndMicrophone",
+      "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+      "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+      "SPECS.SPECS_FOR_HUMANS.Privacy & Security.Calculations",
+      "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+      "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
+      "SPECS.SPECS_FOR_HUMANS.Correctness.Editing"
     ],
-    "SPEC.SECONDARY_SPECS.Correctness": [
-      "CODE.LeanCalc"
+    "SPECS.SECONDARY_SPECS.Correctness": [
+      "CODE.Command"
     ],
-    "SPEC.SECONDARY_SPECS.Persistence": [
-      "CODE.LeanCalc"
+    "SPECS.SECONDARY_SPECS.Persistence": [
+      "CODE.Command"
     ],
-    "SPEC.SECONDARY_SPECS.FilePrivacy": [
-      "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving"
+    "SPECS.SECONDARY_SPECS.FilePrivacy": [
+      "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles"
     ],
-    "SPEC.SECONDARY_SPECS.Privacy": [
-      "CODE.LeanCalc"
+    "SPECS.SECONDARY_SPECS.Privacy": [
+      "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+      "CODE.Command"
     ],
-    "SPEC.SECONDARY_SPECS.Stability": [
-      "CODE.LeanCalc"
+    "SPECS.SECONDARY_SPECS.Stability": [
+      "CODE.Command"
     ],
-    "SPEC.SECONDARY_SPECS.Editing": [
-      "CODE.LeanCalc"
+    "SPECS.SECONDARY_SPECS.Editing": [
+      "CODE.Command"
     ],
-    "SPEC.LeanCalcSpec": [
-      "SPEC.SPECS_FOR_HUMANS.LeanCalcSpec",
-      "SPEC.SECONDARY_SPECS.Correctness",
-      "SPEC.SECONDARY_SPECS.Persistence",
-      "SPEC.SECONDARY_SPECS.FilePrivacy",
-      "SPEC.SECONDARY_SPECS.Privacy",
-      "SPEC.SECONDARY_SPECS.Stability",
-      "SPEC.SECONDARY_SPECS.Editing"
+    "SPECS.LeanCalcSpec": [
+      "SPECS.SPECS_FOR_HUMANS.LeanCalcSpec",
+      "SPECS.SECONDARY_SPECS.Correctness",
+      "SPECS.SECONDARY_SPECS.Persistence",
+      "SPECS.SECONDARY_SPECS.FilePrivacy",
+      "SPECS.SECONDARY_SPECS.Privacy",
+      "SPECS.SECONDARY_SPECS.Stability",
+      "SPECS.SECONDARY_SPECS.Editing"
     ],
-    "PROOF.LeanCalcProofs": [
-      "SPEC.LeanCalcSpec",
+    "PROOFS.LeanCalcProofs": [
+      "SPECS.LeanCalcSpec",
       "Std.Data.TreeMap.Lemmas",
       "Init.Data.String.Lemmas"
     ]
   },
   "fresh_production_imports": [
+    "CODE.DevicePolicy",
+    "CODE.State",
     "CODE.SparseGrid",
     "CODE.LeanCalcCore",
     "CODE.MathFunctions",
@@ -656,51 +878,67 @@
     "CODE.OpenDocument",
     "CODE.Excel",
     "CODE.NativePersistence",
+    "CODE.Engine",
     "CODE.FileFormats",
+    "CODE.Converters",
     "CODE.InterchangeTests",
     "CODE.FeatureTests",
+    "CODE.View",
+    "CODE.Command",
+    "CODE.Loop",
     "CODE.LeanCalc"
   ],
   "sha256": {
-    "SRC/LEAN/CODE/SparseGrid.lean": "aeae93aee84cb22f31d23a2a7cce316cef95f66d2e95fffde25748db33089264",
+    "SRC/LEAN/CODE/DevicePolicy.lean": "6843a515e9985c6140200b80cd6c3f7117343ac558f60280b7b48f0890d58ee4",
+    "SRC/LEAN/CODE/State.lean": "fd405fc7b86a33a95c212f6353f37f57b4d13a4017617034183b530e9fd4c4e0",
+    "SRC/LEAN/CODE/SparseGrid.lean": "6f7fb89f40327cf833e6616675388b0fa730d943e028845d13fe37da85583f0c",
     "SRC/LEAN/CODE/LeanCalcCore.lean": "ee09f8ffa95908e943d2ddda25ca29b61fb57fae667a217a670bb113bb1a819f",
-    "SRC/LEAN/CODE/MathFunctions.lean": "448e99f9e8a5072a2aeb2ce9bd498dcf547c8caf69a98c0ed11820cd1aaa5998",
-    "SRC/LEAN/CODE/Phase2.lean": "67675a83510c267b89223d83a9903ab8d0b830e84f6d38f68bfd605b58976da8",
+    "SRC/LEAN/CODE/MathFunctions.lean": "0402a1088d730f10a20f50a8213679e8355dfcacf41162c560e9f9ec7fea90ed",
+    "SRC/LEAN/CODE/Phase2.lean": "a8a1779a2619437233f00dd306e231773ab5fecabc2758763ded47ed86c64667",
     "SRC/LEAN/CODE/Phase2Tests.lean": "586772268ac4d62061804b46e90c9e526d2ba01920297614aa82993bfb114c2e",
     "SRC/LEAN/CODE/AdvancedTests.lean": "c97d4875b50c73544ffa3203b2cccb0cc861c00c7be58957cfabff10973916bd",
-    "SRC/LEAN/CODE/Incremental.lean": "45a112d57c1837af2677737e960195047edb145553c1e32c7b3e1f4e17db5cd3",
-    "SRC/LEAN/CODE/Features.lean": "4c35b2112a0d3a8cdfc7b422158ed9e9504ec18cd35d13ff33b72c6f7e47a95d",
-    "SRC/LEAN/CODE/Presentation.lean": "9d61bd1c2a97a3c41ec128283e8e1ebd4e87189919e50f7929dc8c1eff21d89a",
-    "SRC/LEAN/CODE/Stage3Tests.lean": "bebb5b0d9e36108ac59fcadb878017619175431ba6ec6dae6fb97f600457ef56",
-    "SRC/LEAN/CODE/OpenDocument.lean": "bc9cf1e08fecdcb9037da5ae32ed7b5672398a3068a3cfb4912eaebd82c1a4ec",
-    "SRC/LEAN/CODE/Excel.lean": "2be86a72a2db275ff95cff9d26d675af4b68e35854eb9559a247c912805c11c4",
+    "SRC/LEAN/CODE/Incremental.lean": "a779fea4cab93fc1ef0086bc97bfd8b60304a3ecbfd8ac385c2d4772f95daa3c",
+    "SRC/LEAN/CODE/Features.lean": "d1ec22aa7e73eb6b8cc5c5eba0c17577725d646dd9119060ca71257a898d54d8",
+    "SRC/LEAN/CODE/Presentation.lean": "f497da56d7d9d0fc17ac9408df87701c34e0431c2b613ac007d81ba71861dca7",
+    "SRC/LEAN/CODE/Stage3Tests.lean": "d67c7116635f893909df415015d4e12197ca40ae752cd452465e86b723150f56",
+    "SRC/LEAN/CODE/OpenDocument.lean": "ea8b5bb6dfe2bbea81c1b2cff1bdf0d822125c53c382e8bb40a07cebee1897d7",
+    "SRC/LEAN/CODE/Excel.lean": "ada52408267cf9c6afb9f4b92f8cce99a6794d42f388e064ab353e957643b5cc",
     "SRC/LEAN/CODE/NativePersistence.lean": "54b7d2baab965dd2d146723c3ba953ddec41590609185e3ac25abea803e36b95",
-    "SRC/LEAN/CODE/FileFormats.lean": "3b3ee9e799f735f1b62b7f8c09650b0f1aff6b15b1952b4dd67de48f7fd73101",
-    "SRC/LEAN/CODE/InterchangeTests.lean": "0e5a09df31b511f2b6842f5534ae1953654c2a8ed60d87478e76b280dd8d71d3",
+    "SRC/LEAN/CODE/Engine.lean": "86fc78bd4eb3207adc9e2dc3ca2c0c98a08a007a701a087d620b061d167d0c8e",
+    "SRC/LEAN/CODE/FileFormats.lean": "ba1762b8dbde617b18a7e67f351e139409d8cc879aba8241d891cda1ae84b458",
+    "SRC/LEAN/CODE/Converters.lean": "b583ee3fa5d89e00109d4a24a5c81b3073892f93e6aa9ef8609ee73343d166c8",
+    "SRC/LEAN/CODE/InterchangeTests.lean": "380759cae8ea365048a0f715d629281704d4c88f3b9abca3a4b998a6b0136503",
     "SRC/LEAN/CODE/FeatureTests.lean": "45cdccee4f406c86f6a029208f06739fdd0b3b3329f1f33efa442093609e366d",
-    "SRC/LEAN/CODE/LeanCalc.lean": "f9a66c8d94edf41db00049e20597537b933878f08dc85f210b60f7b55dcbe405",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Arithmetic.lean": "a6a264fc7a6db797d5058db7a0315b2684b346a174b0414a1831f98ca3dc1a4d",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Security/Effects.lean": "162c27551e05ca2a1d13240df2f4648d85b8091490266306777b050379870868",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy/FileSaving.lean": "0a3b668007cd757b8e959d4b9b61b942eb8e761c44d4076a30311ea96a78427e",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy/Calculation.lean": "e4ef4b012da75946ab5037dcdb3c95ef31a672bdd523d796bf7fff4a39a0c06d",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Stability/Bounds.lean": "57936838a1eed6a706aa7931b7590b464958e6bb194a4177e6a686534b0d4c8e",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Persistence.lean": "01d07f0588bbcffc79c281ed88e6cd3cc9e828630586eedc07859ad540ecae61",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Editing.lean": "b178d9fac75a20717783d6ad6bc02cce6f5476a8b6fa63bdc8f7d2eaf007b183",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean": "6d7b6b0f243036fe4fab25d6d12d3c453fd76e468fa0e95f68114deb9c32f7d3",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/Correctness.lean": "9e94c144d4b4cc31e963807629984f83fda18512cc1dd4371178a8c6d871a102",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/Persistence.lean": "a8e0601f77508bb462115cbeff0643191ebbc20824582ada403a831c3f55f0df",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/FilePrivacy.lean": "c012792de09ec266f6bf1d73054ff7c940d54d4fd747304ce5fdb959914df053",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/Privacy.lean": "50e5de5cbd7376825971cb21e63b6bf22ee4ab93d3a22be80eb582846f2da1c0",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/Stability.lean": "f4baa30dc9078715effd092aed8ebb2138367d29db310a6bc3bede532f420487",
-    "SRC/LEAN/SPEC/SECONDARY_SPECS/Editing.lean": "01c62ae116398b43c724087c11069be130377c68e8b0c2f5985d8c8cb5718e01",
-    "SRC/LEAN/SPEC/LeanCalcSpec.lean": "af7f7d2e6502381a009edb45f7369d752510e736807633b35302e88dadb66d06",
-    "SRC/LEAN/PROOF/LeanCalcProofs.lean": "8fb2f52c3657b5168ec66878006a8e694ba0ca29b16480fc313c88d4a7de49ef",
-    "SRC/check_proofs.py": "83ecf94d15ab344f24329d9087ee8f8bf98214f3922fb2c564cd9953bca51f70",
-    "SRC/source_layout.py": "aae256bab903d767593aeb1940babdbdc77cc1dca9bf15ee09c11030ed28daca",
-    "SRC/specifications.json": "f58a2379f4e9782e3acb15b0fc85197478d54db13dee6b97840a5b48eff863c3",
-    "specs.csv": "b61ded31218854cd655bcc8b5aaaf80a6f47cc52377e7859e7738f608bb557d2",
-    "SRC/LEAN/lakefile.toml": "2b883de3c916667be98df89b75c3bfa09fb7ee1e2bee3adec027b137c86638ea",
-    "SRC/LEAN/lean-toolchain": "bc84812c94489d1e3e191baa1dc10d5eb684382d7fe9d2a5ab085e72c1c67e47"
+    "SRC/LEAN/CODE/View.lean": "0f7b0dadfaec5b576f303a3bd5d837974c508b402293e6d2bcfd8bb7b8507785",
+    "SRC/LEAN/CODE/Command.lean": "cfc70846af89c1619a38786356ef1312972ea4575f83ac574dc934196e78dab9",
+    "SRC/LEAN/CODE/Loop.lean": "52c7e00ce4be21783184ca9d63ca091d12728a7014675a38bf031ce0e34f14f0",
+    "SRC/LEAN/CODE/LeanCalc.lean": "a48785880fd3dc11765fc8a9c413ebe729e5a03a7a4265209a7f423c6adcf699",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Correctness/Arithmetic.lean": "e2fc008a50de92876b40769ad7f10b09ab00da836de21b7ffa5220904ac4d10a",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Privacy & Security/CameraAndMicrophone.lean": "d46483bff6f45c32a069f61017423908108b7ac1655c051836f61e3f6605721b",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Privacy & Security/FileAndNetworkAccess.lean": "de3c5fa0118a546fa06958af36aa258270959374c68fa4755a65cbe050631936",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Privacy & Security/SavingFiles.lean": "193f20526dd4bd7252d1a7cb56122b49adcb9900a20c8d048a77141a252477da",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Privacy & Security/Calculations.lean": "29467329853ba0c87a64d2a01d1cb539c5b42831d7297ce0515176e7158f9e73",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Stability/LimitsAndErrors.lean": "91d5784aa53d1e372b3ddc8973ec0e954e6520d63311fa86f75315a93a676b0b",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Correctness/SavingAndReopening.lean": "911a7ccb2e1d4f6429bab0798d2a11c347e27678e921290b93fb9aebf5a88ddf",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/Correctness/Editing.lean": "977d875fad50b3cb3adbf5836dcfecf070f75e4265632a29c4aa50a6240ec1ed",
+    "SRC/LEAN/SPECS/SPECS_FOR_HUMANS/LeanCalcSpec.lean": "27b63d0bb705bc2e19c835eed2493387c2cc0b72827bffd5dd884c4d2b84b0c0",
+    "SRC/LEAN/SPECS/SECONDARY_SPECS/Correctness.lean": "9baaab85d67ae0ebab317fee1a3ffb2ce6e6f05af535a1e435fb98d6878bebf5",
+    "SRC/LEAN/SPECS/SECONDARY_SPECS/Persistence.lean": "a6e597d31a35bc227958cf1e87ae13659f5dfe018e11e8323b8abbd5e9bc210e",
+    "SRC/LEAN/SPECS/SECONDARY_SPECS/FilePrivacy.lean": "693a87bd4a672df9bd409dce9b6d2a1b106f7253a24f009202e9f369e0e3a744",
+    "SRC/LEAN/SPECS/SECONDARY_SPECS/Privacy.lean": "fe3a52ce6fb21c4b2040ab4935544e5ddf258e33fc204e567caa561dcf01a282",
+    "SRC/LEAN/SPECS/SECONDARY_SPECS/Stability.lean": "76d17cb9127c315535877a3fd2693e4dee991c534f7f301316b501610ccb40e0",
+    "SRC/LEAN/SPECS/SECONDARY_SPECS/Editing.lean": "06394c18460f073603d18d1f01e7dc02325f62e0f365e1a901278aedf48cd1c9",
+    "SRC/LEAN/SPECS/LeanCalcSpec.lean": "87dfa126b513c6fe5474167d729e37c375fc1468ecae0261baa5c8733ddd09d4",
+    "SRC/LEAN/PROOFS/LeanCalcProofs.lean": "35b21b6b4e603a1b88478175f2aa7f5a9ab7e032a51f1e7cfa199e4833fa2278",
+    "SRC/TOOLS/check_proofs.py": "efd30ae5b57d2f48eda7385004aba1bd2e37344b0f499b4ff5c744b1ee7ec1f0",
+    "SRC/TOOLS/specs_csv.py": "5d52d7ccfdf3b49772253f0192c79cc21bcfcb9e5172d265809d1a770f16ede9",
+    "SRC/TOOLS/source_layout.py": "b9956ecb468a48bde40f59be07cd0a15788791c86818d7eb5be571fd943f449f",
+    "SRC/specifications.json": "98a4ee02e9bf2244ebda84a402bbef88cc66d4fd96cf5d7d42b63bb63d0df095",
+    "specs.csv": "80ecaadcd1f0ec028868f5bbaac6269fb594d9ad86256aeb37ede41568667bd8",
+    "SRC/TOOLS/build.py": "f31740ada75b35f71708d71d6ad0697f8bfe6c91b4f0b927b0ea01b34df0d920",
+    "SRC/TOOLS/verify_device_policy.py": "6448ae845265ebb89b77ea27774beb65a4fcd8c878452f976ba185fcc84db657",
+    "lakefile.toml": "f3db861930f4a14bc2490d417346356347e6580846e0a3e0c58cf3b972293b72",
+    "lean-toolchain": "bc84812c94489d1e3e191baa1dc10d5eb684382d7fe9d2a5ab085e72c1c67e47"
   },
   "scope": "Lean definitions and specified IO continuations only; native code, compiler correctness, runtime, OS, full privacy, all formulas and whole-app crash freedom are not certified."
 }

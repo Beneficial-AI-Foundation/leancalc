@@ -1,4 +1,4 @@
-# Offline release configuration. See packaging/READINESS.txt for unresolved
+# Offline release configuration. See SRC/TOOLS/packaging/READINESS.txt for unresolved
 # Linux/Windows native ports and the live readiness/access limitation.
 [app]
 slug = "leancalc"
@@ -9,11 +9,11 @@ reproducible = true
 
 [build]
 system_packages = ["gcc", "make", "python3"]
-steps = ["sh packaging/linux/build-release.sh /opt/lean /deps /out/LeanCalc-linux-x86_64.tar.gz"]
+steps = ["sh SRC/TOOLS/packaging/linux/build-release.sh /opt/lean /deps /out/LeanCalc-linux-x86_64.tar.gz"]
 
 [lean]
-src_dir = "SRC/LEAN"
-modules = ["CODE.LeanCalc", "SPEC.LeanCalcSpec", "PROOF.LeanCalcProofs"]
+src_dir = "."
+modules = ["CODE.LeanCalc", "SPECS.LeanCalcSpec", "PROOFS.LeanCalcProofs"]
 exe_root = "CODE.LeanCalc"
 
 [[source]]
@@ -103,7 +103,7 @@ sources = ["pkgconf", "tcl", "tk", "gmp", "libuv", "zlib", "libxml2", "libarchiv
 output = "LeanCalc-macos-arm64.zip"
 reproducible = true
 signing = "ad hoc (codesign --sign -); VeriLib signs the release"
-steps = ["bash packaging/macos/release.sh /deps /out"]
+steps = ["bash SRC/TOOLS/packaging/macos/release.sh /deps /out"]
 
 # Fail closed until the native app has a Windows implementation.
 [platform.windows-x86_64]
@@ -113,7 +113,7 @@ lean_toolchain = "leanprover/lean4:v4.35.0-rc3"
 requires = ["powershell 5.1", "tar.exe", "robocopy"]
 work_dir = 'C:\leancalc'
 sources = []
-steps = ['powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\release.ps1 -Deps "{deps}" -Out "{out}" -Work C:\leancalc']
+steps = ['powershell -NoProfile -ExecutionPolicy Bypass -File SRC\TOOLS\packaging\windows\release.ps1 -Deps "{deps}" -Out "{out}" -Work C:\leancalc']
 output = "LeanCalc-windows-x86_64.zip"
 reproducible = true
 

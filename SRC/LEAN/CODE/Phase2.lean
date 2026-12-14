@@ -2,19 +2,7 @@ import CODE.MathFunctions
 open Lean
 namespace Phase2
 
-structure CellStyle where
-  cell : Nat
-  numberFormat : String := "general"
-  bold : Bool := false
-  italic : Bool := false
-  underline : Bool := false
-  strike : Bool := false
-  foreground : String := "#202124"
-  background : String := "#ffffff"
-  fontFamily : String := "default"
-  fontSize : Nat := 13
-  textLayout : String := "clip"
-  deriving Inhabited, BEq, ToJson
+deriving instance ToJson for CellStyle
 -- New fields are optional when loading earlier native workbooks; malformed
 -- present fields still fail decoding instead of silently reverting to defaults.
 def optionalJSON [FromJson α] (j : Json) (key : String) (fallback : α) : Except String α := do
@@ -25,28 +13,10 @@ def optionalJSON [FromJson α] (j : Json) (key : String) (fallback : α) : Excep
 instance : FromJson CellStyle where
   fromJson? j := do
     return {cell:=← j.getObjValAs? Nat "cell", numberFormat:=← optionalJSON j "numberFormat" "general", bold:=← optionalJSON j "bold" false, italic:=← optionalJSON j "italic" false, underline:=← optionalJSON j "underline" false, strike:=← optionalJSON j "strike" false, foreground:=← optionalJSON j "foreground" "#202124",background:=← optionalJSON j "background" "#ffffff", fontFamily:=← optionalJSON j "fontFamily" "default",fontSize:=← optionalJSON j "fontSize" 13,textLayout:=← optionalJSON j "textLayout" "clip"}
-structure ColumnStyle where
-  column : Nat
-  width : Nat := 105
-  alignment : String := "w"
-  deriving Inhabited, BEq, ToJson, FromJson
+deriving instance ToJson, FromJson for ColumnStyle
 -- Versioned, declarative workbook objects. No object executes external code.
-structure SheetObject where
-  kind : String
-  title : String
-  first : Nat := 0
-  last : Nat := 0
-  options : Array String := #[]
-  data : String := ""
-  deriving Inhabited, BEq, ToJson, FromJson
-structure NamedSheet where
-  name : String := "Sheet1"
-  cells : Sheet := emptySheet
-  styles : Array CellStyle := #[]
-  columns : Array ColumnStyle := #[]
-  objects : Array SheetObject := #[]
-  deriving Inhabited, BEq, ToJson, FromJson
-abbrev Book := Array NamedSheet
+deriving instance ToJson, FromJson for SheetObject
+deriving instance BEq, ToJson, FromJson for NamedSheet
 def singleBook (s : Sheet := emptySheet) : Book := #[{cells:=s}]
 def sheetIndex (b : Book) (name : String) : Option Nat :=
   (List.range b.size).find? (fun i => b[i]!.name.toLower == name.toLower)
@@ -80,7 +50,9 @@ def tokens (s : String) : Except String (List String) := do
   let mut word := ""
   let mut quote : Option Char := none
   let mut cs := s.toList
-  while !cs.isEmpty do
+  -- Every turn takes at least one character, so one turn per character is enough.
+  for _ in [:s.length] do
+    if cs.isEmpty then break
     let c := cs.head!
     cs := cs.tail
     if let some q := quote then
@@ -465,7 +437,7 @@ mutual
       return .number result
 end
 
-def cellValue (b : Book) (si i : Nat) : Except String Value := (eval 128 b [] si i).run' 20000
+def cellValue (b : Book) (si i : Nat) : Except String Value := (eval 4096 b [] si i).run' 20000
 def cellDisplay (b : Book) (si i : Nat) : String :=
   let raw := b[si]!.cells[i]!
   if !(trim raw).startsWith "=" then
@@ -481,7 +453,9 @@ def rewrite (raw : String) (f : Ref → Option Ref) (rangeF : Ref → Ref → Op
   let .ok ts := tokens (String.ofList (trim raw).toList.tail) | return raw
   let mut rest := ts
   let mut out := []
-  while !rest.isEmpty do
+  -- Every turn takes at least one token.
+  for _ in [:ts.length] do
+    if rest.isEmpty then break
     match rest with
     | a::":"::b::tail =>
       match parseRef a, parseRef b with
@@ -631,14 +605,7 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
   if d.active >= book.size then throw "Invalid active sheet."
   return (book,d.active)
 
-structure Snapshot where
-  book : Book := singleBook emptySheet
-  active : Nat := 0
-  deriving Inhabited, BEq
-structure Model extends Snapshot where
-  undo : List Snapshot := []
-  redo : List Snapshot := []
-  deriving Inhabited
+deriving instance BEq for Snapshot
 
 def Model.sheet (m : Model) : Sheet := m.book[m.active]!.cells
 def updateBook (m : Model) (b : Book) (active : Nat) : Model :=
@@ -681,12 +648,6 @@ def deleteSheet (m : Model) : Except String Model := do
   validateBook b
   return updateBook m b (min m.active (b.size-1))
 
-structure Rect where
-  top : Nat
-  left : Nat
-  bottom : Nat
-  right : Nat
-  deriving Inhabited, BEq
 
 def rectangle (a b : Nat) : Rect := {top:=min (a/26) (b/26),left:=min (a%26) (b%26),bottom:=max (a/26) (b/26),right:=max (a%26) (b%26)}
 def Rect.indices (r : Rect) := rangeCells (r.top*26+r.left) (r.bottom*26+r.right)
@@ -697,7 +658,6 @@ def clearRect (m : Model) (r : Rect) : Model := Id.run do
   for i in r.indices do s := put s i ""
   return updateBook m (m.book.set! m.active {m.book[m.active]! with cells:=s}) m.active
 
-abbrev Table := Array (Array String)
 def extract (s : Sheet) (r : Rect) : Table :=
   (List.range (r.bottom-r.top+1)).toArray.map fun row =>
     (List.range (r.right-r.left+1)).toArray.map fun col => s[(row+r.top)*26+col+r.left]!
@@ -776,7 +736,8 @@ def moveRect (m : Model) (sourceSheet : Nat) (rect : Rect) (dest : Nat) : Except
       if (trim raw).startsWith "=" then
         if let .ok ts := tokens (String.ofList (trim raw).toList.tail) then
           let mut rest := ts
-          while !rest.isEmpty do
+          for _ in [:ts.length] do
+            if rest.isEmpty then break
             if let a::":"::c::_ := rest then
               if let some a := parseRef a then
                 if let some c := parseRef c then
@@ -835,7 +796,9 @@ def moveRect (m : Model) (sourceSheet : Nat) (rect : Rect) (dest : Nat) : Except
   return updateBook m b target
 
 -- All references track structural changes, including absolute references.
-def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String Model := do
+/-- The workbook after inserting or deleting one row or column of the active
+sheet; the result is not yet checked. -/
+def structureCore (m : Model) (rows insert : Bool) (pos : Nat) : Except String Book := do
   let limit := if rows then m.sheet.size/26 else 26
   if pos >= limit then throw "Invalid row or column."
   let coord := fun (i : Nat) => if rows then i/26 else i%26
@@ -901,7 +864,16 @@ def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String M
         o := {o with first:=a.row*26+a.col,last:=z.row*26+z.col,options:=#[o.options[0]!,toString (shift gc),toString (shift vc),o.options[3]!]}
       objects := objects.push o
     b := b.set! sh {b[sh]! with objects:=objects}
+  return b
+
+/-- Insert or delete a row or column, then check the whole workbook. -/
+def structureBook (m : Model) (rows insert : Bool) (pos : Nat) : Except String Book := do
+  let b ← structureCore m rows insert pos
   validateBook b
+  return b
+
+def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String Model := do
+  let b ← structureBook m rows insert pos
   return updateBook m b m.active
 
 -- Strict CSV/TSV state machine, with quoted delimiters and embedded newlines.
@@ -914,7 +886,9 @@ def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : E
   let mut ended := false
   let mut cs := text.toList
   if cs.head? == some '\uFEFF' then cs := cs.tail
-  while !cs.isEmpty do
+  -- Every turn takes at least one character.
+  for _ in [:text.length] do
+    if cs.isEmpty then break
     let c := cs.head!
     cs := cs.tail
     ended := false
@@ -961,12 +935,24 @@ def importCSV (m : Model) (text : String) (delimiter : Char) : Except String Mod
   validateBook b
   return updateBook m b m.active
 
-def exportCSV (m : Model) (delimiter : Char) : String := Id.run do
+/-- What a cell shows when it has no number format ("General"). It is the same
+as `cellDisplay`, except that a calculated number which is not a finite decimal
+is shown rounded to ten significant digits and not as an exact fraction. -/
+def cellGeneral (b : Book) (si i : Nat) : String :=
+  let raw := b[si]!.cells[i]!
+  if !(trim raw).startsWith "=" then cellDisplay b si i
+  else match cellValue b si i with
+    | .ok (.number n) => MathFunctions.general n
+    | _ => cellDisplay b si i
+
+/-- `values` is the workbook to read calculated values from, when it differs from the
+model's own (see `Incremental.forValues`). -/
+def exportCSV (m : Model) (delimiter : Char) (values : Option Book := none) : String := Id.run do
   let mut bottom := 0
   let mut right := 0
   for i in [0:m.sheet.size] do
     if m.sheet[i]! != "" then bottom := max bottom (i/26); right := max right (i%26)
   let table := (List.range (bottom+1)).toArray.map fun r =>
-    (List.range (right+1)).toArray.map fun c => cellDisplay m.book m.active (r*26+c)
+    (List.range (right+1)).toArray.map fun c => cellGeneral (values.getD m.book) m.active (r*26+c)
   return encodeDelimited table delimiter
 end Phase2

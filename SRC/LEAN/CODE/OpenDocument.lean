@@ -187,10 +187,23 @@ def decode (root : Node) : Except String Book := do
   validateBook book
   return book
 
+/-- What a sheet object is called in messages, for example "named range Amounts". -/
+def objectLabel (o : SheetObject) : String :=
+  (match o.kind with
+    | "name" => "named range" | "validation" => "validation rule" | "condition" => "conditional format"
+    | "chart" => "chart" | "image" => "image" | "pivot" => "pivot table" | "function" => "custom function"
+    | other => other) ++ " " ++ o.title
+/-- Why a workbook with sheet objects cannot be saved as ODS, naming the objects (the first six). -/
+def objectRefusal (book : Book) : String :=
+  let labels := (book.toList.map fun s => s.objects.toList.map objectLabel).flatten
+  "ODS export cannot keep " ++ String.intercalate ", " (labels.take 6) ++
+    (if labels.length > 6 then " and " ++ toString (labels.length-6) ++ " more" else "") ++
+    ". Save as .lcalc to keep " ++ (if labels.length == 1 then "it." else "them.")
 def content (book : Book) : Except String String := do
+  let values := Incremental.forValues book
   validateBook book
   if book.any (fun s => s.styles.any (fun st => st.numberFormat == "date")) then throw "ODS date formatting is outside the supported style subset; save .lcalc to preserve it."
-  if book.any (fun s => !s.objects.isEmpty) then throw "ODS export does not yet preserve named ranges, rules, charts, images, pivots or custom functions. Save as .lcalc to preserve these objects."
+  if book.any (fun s => !s.objects.isEmpty) then throw (objectRefusal book)
   let mut xml := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" office:version=\"1.3\"><office:automatic-styles>"
   xml := xml ++ "<number:number-style style:name=\"nnumber\"><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style><number:currency-style style:name=\"ncurrency\"><number:currency-symbol>$</number:currency-symbol><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:currency-style><number:percentage-style style:name=\"npercent\"><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\"/><number:text>%</number:text></number:percentage-style><number:number-style style:name=\"nfraction\"><number:fraction number:min-numerator-digits=\"1\" number:min-denominator-digits=\"1\"/></number:number-style>"
   for si in [:book.size] do
@@ -222,14 +235,14 @@ def content (book : Book) : Except String String := do
         let f ← if (trim raw).startsWith "=" then pure (" table:formula=\""++escape (← formulaOut raw)++"\"") else pure ""
         if raw == "" then xml := xml ++ "<table:table-cell"++style++"/>"
         else
-          let value := cellValue book si i
+          let value := cellValue values si i
           let attrs ← match value with
             | .ok (.number q) =>
               let numeric := MathFunctions.floatText (MathFunctions.asFloat q)
               if (MathFunctions.literal numeric).isNone then throw "Numeric value is outside the ODS floating-point range."
               pure (" office:value-type=\"float\" office:value=\""++numeric++"\"")
             | _ => pure " office:value-type=\"string\""
-          let text := cellDisplay book si i
+          let text := cellGeneral values si i
           let paragraphs := String.join ((text.splitOn "\n").map (fun line => "<text:p>"++textXML line++"</text:p>"))
           xml := xml ++ "<table:table-cell"++style++f++attrs++">"++paragraphs++"</table:table-cell>"
       xml := xml ++ "</table:table-row>"

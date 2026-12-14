@@ -97,5 +97,35 @@ def run : IO Unit := do
   let legacy ← IO.FS.readFile "SRC/examples/Phase2-workbook.lcalc"
   let (legacyBook,_) ← must (decodeBook legacy)
   check "Existing Phase 2 example opens without new style fields" (legacyBook.size == 2)
+  -- Bug fixes of 13 December 2026.
+  let cell := fun (text format : String) =>
+    Presentation.shown (Presentation.formatCells {book:=singleBook (put emptySheet 0 text)} (rectangle 0 0) format).book 0 0
+  check "Currency groups thousands and puts the minus sign first" (cell "1234.5" "currency" == "$1,234.50" &&
+    cell "-1234.5" "currency" == "-$1,234.50" && cell "1234567.891" "currency" == "$1,234,567.89" && cell "999" "currency" == "$999.00")
+  check "Date format shows the day of a number with a time of day" (cell "1234.5" "date" == "1903-05-18" &&
+    cell "1234" "date" == "1903-05-18" && cell "1.5" "date" == "#NUM!" && cell "2958466.5" "date" == "#NUM!")
+  let third : Book := singleBook (put (put (put emptySheet 0 "=3475/3") 1 "=CONCATENATE(\"12\",\"/\",\"7\")") 2 "3/4")
+  check "General format shows a repeating fraction to ten significant digits" (Presentation.shown third 0 0 == "1158.333333" &&
+    cellGeneral third 0 0 == "1158.333333" && MathFunctions.general (mkRat (-2) 3) == "-0.6666666667" && MathFunctions.general (mkRat 5 2) == "2.5")
+  check "General format leaves text that looks like a fraction alone" (Presentation.shown third 0 1 == "12/7" && Presentation.shown third 0 2 == "3/4")
+  check "The stored value of a repeating fraction stays exact" (cellDisplay third 0 0 == "3475/3" &&
+    cell "=1000000000000/3" "currency" == "$333,333,333,333.33" && cell "=3475/3" "fraction" == "3475/3")
+  check "CSV export writes decimals and never fractions" (exportCSV {book:=third} ',' == "1158.333333,12/7,3/4\r\n")
+  let chain := (List.range 999).foldl (fun s k => put s ((k+1)*26) ("=A" ++ toString (k+1) ++ "+1")) (put (Sheet.blank 26000) 0 "1")
+  check "A chain of 1,000 formulas calculates to the last row" (cellDisplay (singleBook chain) 0 (999*26) == "1000" && cellDisplay (singleBook chain) 0 (43*26) == "44")
+  let zigzag := (List.range 2999).foldl (fun s k => put s (k+1) ("=" ++ address k ++ "+1")) (put (Sheet.blank 26000) 0 "1")
+  check "A chain beyond the depth limit reports #LIMIT! instead of failing" (cellDisplay (singleBook zigzag) 0 1300 == "1301" && cellDisplay (singleBook zigzag) 0 2999 == "#LIMIT!")
+  -- Bug 14, the rest: values read in dependency order have no chain limit.
+  let settledZigzag := Incremental.settle (singleBook zigzag)
+  check "Dependency-order calculation carries a chain past the depth limit" (cellDisplay settledZigzag 0 2999 == "3000" &&
+    (List.range 1300).all (fun k => cellDisplay settledZigzag 0 k == cellDisplay (singleBook zigzag) 0 k) &&
+    cellGeneral (Incremental.forValues (singleBook zigzag)) 0 2999 == "3000" && Incremental.forValues third == third)
+  let whole := (List.range 25999).foldl (fun s k => put s (k+1) ("=" ++ address k ++ "+1/3")) (put (Sheet.blank 26000) 0 "-1")
+  check "A chain through all 26,000 cells keeps exact fractions and negative values" (
+    let settledWhole := Incremental.settle (singleBook whole)
+    cellDisplay settledWhole 0 25999 == "25996/3" && cellDisplay settledWhole 0 1 == "-2/3" && cellDisplay settledWhole 0 3 == "0")
+  let awkward := singleBook (put (put (put (put (put (Sheet.blank 2600) 0 "=B1") 1 "=A1") 2 "=1/0") 3 "=C1+1") 4 "=SUM(A1:D1)")
+  check "Dependency-order calculation leaves cycles and errors as they were" (
+    (List.range 6).all (fun k => cellDisplay (Incremental.settle awkward) 0 k == cellDisplay awkward 0 k) && cellDisplay awkward 0 0 == "#CYCLE!")
   IO.println s!"{← AdvancedTests.count.get} Phase 3 checks passed."
 end Stage3Tests

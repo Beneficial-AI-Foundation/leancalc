@@ -14,6 +14,16 @@ def fixed (q : Rat) (digits : Nat := 2) : String := Id.run do
   let cs := padded.toList
   return (if q < 0 && scaled != 0 then "-" else "") ++ String.ofList (cs.take (cs.length-digits)) ++
     (if digits == 0 then "" else "." ++ String.ofList (cs.drop (cs.length-digits)))
+/-- The digits of a whole number with a comma between each group of three. -/
+def groupThousands (digits : String) : String :=
+  let cs := digits.toList
+  String.ofList ((List.range cs.length).foldr (fun k acc =>
+    (if k != 0 && (cs.length-k)%3 == 0 then [',', cs[k]!] else [cs[k]!]) ++ acc) [])
+/-- A fixed-point number with its whole part grouped in thousands, as in 1,234.50. -/
+def fixedGrouped (q : Rat) (digits : Nat := 2) : String :=
+  let text := fixed (MathFunctions.absQ q) digits
+  let whole := (text.splitOn ".").head!
+  (if (fixed q digits).startsWith "-" then "-" else "") ++ groupThousands whole ++ (text.drop whole.length).toString
 def formatted (s : NamedSheet) (i : Nat) (value : String) : String := Id.run do
   let fmt := (styleAt s i).numberFormat
   if fmt == "general" || s.cells[i]!.startsWith "'" then return value
@@ -26,16 +36,29 @@ def formatted (s : NamedSheet) (i : Nat) (value : String) : String := Id.run do
   let some q := parsed | return value
   return match fmt with
     | "date" =>
-      if q.den != 1 || q < 2 || q > Rat.ofInt (dateSerial 9999 12 31) then "#NUM!" else
-      let (y,m,d) := serialDate q.num.toNat
+      -- A time of day is a fraction of a day; the date is the whole part.
+      let day := q.floor
+      if day < 2 || day > dateSerial 9999 12 31 then "#NUM!" else
+      let (y,m,d) := serialDate day.toNat
       let pad := fun n => (if n < 10 then "0" else "") ++ toString n
       toString y ++ "-" ++ pad m ++ "-" ++ pad d
     | "number" => fixed q
-    | "currency" => "$" ++ fixed q
+    | "currency" => (if (fixed q).startsWith "-" then "-$" else "$") ++ fixedGrouped (MathFunctions.absQ q)
     | "percent" => fixed (q*100) ++ "%"
     | "fraction" => toString q
     | "scientific" => MathFunctions.floatText (MathFunctions.asFloat q)
     | _ => value
+
+/-- What a cell shows on screen and in printed output, given its calculated
+text. Number formats are applied to the exact value. In the General format a
+calculated number that is not a finite decimal is rounded for display. -/
+def shownFrom (b : Book) (si i : Nat) (plain : String) : String :=
+  let s := b[si]!
+  if (styleAt s i).numberFormat == "general" && plain.contains '/' && (trim s.cells[i]!).startsWith "=" then
+    cellGeneral b si i
+  else formatted s i plain
+/-- What a cell shows on screen and in printed output. -/
+def shown (b : Book) (si i : Nat) : String := shownFrom b si i (cellDisplay b si i)
 
 def formatCells (m : Model) (rect : Rect) (format : String) : Model := Id.run do
   let s := m.book[m.active]!
@@ -69,13 +92,20 @@ def usedRect (s : Sheet) : Rect := Id.run do
     if s[i]! != "" then bottom := max bottom (i/26); right := max right (i%26)
   return {top:=0,left:=0,bottom:=bottom,right:=right}
 
-def findCell (m : Model) (query : String) (afterCell : Nat) : Option Nat := Id.run do
-  if query == "" then return none
-  for offset in [1:m.sheet.size+1] do
-    let i := (afterCell+offset)%m.sheet.size
-    if (m.sheet[i]!.toLower.splitOn query.toLower).length > 1 ||
-       ((cellDisplay m.book m.active i).toLower.splitOn query.toLower).length > 1 then return some i
-  return none
+/-- Does this cell match the search text? Either what is stored in it or what
+it shows contains the text, ignoring upper and lower case. -/
+def matchesQuery (m : Model) (query : String) (i : Nat) : Bool :=
+  (m.sheet[i]!.toLower.splitOn query.toLower).length > 1 ||
+  ((cellDisplay m.book m.active i).toLower.splitOn query.toLower).length > 1
+
+/-- The order in which Find looks at the cells: every cell of the sheet once,
+starting just after `afterCell` and wrapping round at the end. -/
+def findOrder (size afterCell : Nat) : List Nat :=
+  (List.range size).map fun k => (afterCell+k+1) % size
+
+/-- The first matching cell after `afterCell`, if any cell matches. -/
+def findCell (m : Model) (query : String) (afterCell : Nat) : Option Nat :=
+  if query == "" then none else (findOrder m.sheet.size afterCell).find? (matchesQuery m query)
 
 def compareValue (a b : Except String Value) : Ordering :=
   match a,b with
@@ -155,7 +185,7 @@ def printHTML (m : Model) : String := Id.run do
     for col in [:rect.right+1] do
       let st := styleAt m.book[m.active]! (row*26+col)
       let family := cssFont st.fontFamily
-      html := html ++ "<td style=\"background:" ++ (let c := Features.colorAt m.book m.active (row*26+col); if c == "" then st.background else c) ++ ";color:" ++ st.foreground ++ ";font-family:" ++ family ++ ";font-size:" ++ toString st.fontSize ++ "px;font-weight:" ++ (if st.bold then "bold" else "normal") ++ ";font-style:" ++ (if st.italic then "italic" else "normal") ++ ";text-decoration:" ++ (if st.underline && st.strike then "underline line-through" else if st.underline then "underline" else if st.strike then "line-through" else "none") ++ "\">" ++ htmlEscape (formatted m.book[m.active]! (row*26+col) (cellDisplay m.book m.active (row*26+col))) ++ "</td>"
+      html := html ++ "<td style=\"background:" ++ (let c := Features.colorAt m.book m.active (row*26+col); if c == "" then st.background else c) ++ ";color:" ++ st.foreground ++ ";font-family:" ++ family ++ ";font-size:" ++ toString st.fontSize ++ "px;font-weight:" ++ (if st.bold then "bold" else "normal") ++ ";font-style:" ++ (if st.italic then "italic" else "normal") ++ ";text-decoration:" ++ (if st.underline && st.strike then "underline line-through" else if st.underline then "underline" else if st.strike then "line-through" else "none") ++ "\">" ++ htmlEscape (shown m.book m.active (row*26+col)) ++ "</td>"
     html := html ++ "</tr>"
   return html ++ "</tbody></table>" ++ Features.objectsHTML m
 end Presentation

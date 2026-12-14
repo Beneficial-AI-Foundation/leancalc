@@ -1,9 +1,6 @@
 import Lean
+import CODE.State
 open Lean
-structure Sheet where
-  size : Nat
-  entries : Std.TreeMap Nat String := {}
-  deriving Inhabited
 namespace Sheet
 def blank (size : Nat) : Sheet := {size:=size}
 def ofArray (a : Array String) : Sheet :=

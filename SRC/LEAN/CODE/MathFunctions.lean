@@ -24,12 +24,44 @@ def display (q : Rat) : String := Id.run do
   let ordinary := showNumber q
   if !ordinary.contains '/' then return ordinary
   let mut den := q.den
-  while den%2 == 0 do den := den/2
-  while den%5 == 0 do den := den/5
+  -- Halving or dividing by five takes fewer steps than the denominator itself.
+  for _ in [:q.den] do
+    if den%2 != 0 then break
+    den := den/2
+  for _ in [:q.den] do
+    if den%5 != 0 then break
+    den := den/5
   return if den == 1 then floatText (asFloat q) else ordinary
 
 def absQ (q : Rat) := if q < 0 then -q else q
 def truncQ (q : Rat) : Int := if q < 0 then q.ceil else q.floor
+
+/-- A number as the General format shows it. Whole numbers and finite decimals
+are shown as `display` shows them. Any other number, such as one third, is
+rounded to ten significant digits, halves away from zero; outside the range
+from a billionth to a thousand million million it is shown in scientific
+notation. The stored value is not changed. -/
+def general (q : Rat) : String := Id.run do
+  let exact := display q
+  if !exact.contains '/' then return exact
+  let a := absQ q
+  if a >= Rat.ofInt (10^15) || a < mkRat 1 (10^9) then return floatText (asFloat q)
+  let whole := a.floor.toNat
+  let mut decimals := 10 - min 10 (toString whole).length
+  if whole == 0 then
+    -- Count the zeros between the decimal point and the first digit that is not zero.
+    decimals := 10
+    for zeros in [0:9] do
+      if a * Rat.ofInt (Int.ofNat (10^(zeros+1))) >= 1 then
+        decimals := zeros + 10
+        break
+  let scaled := (a * Rat.ofInt (Int.ofNat (10^decimals)) + mkRat 1 2).floor.toNat
+  let text := toString scaled
+  let padded := String.ofList (List.replicate (decimals+1-text.length) '0') ++ text
+  let cs := padded.toList
+  let fraction := (cs.drop (cs.length-decimals)).reverse.dropWhile (· == '0') |>.reverse
+  return (if q < 0 && scaled != 0 then "-" else "") ++ String.ofList (cs.take (cs.length-decimals)) ++
+    (if fraction.isEmpty then "" else "." ++ String.ofList fraction)
 
 def names : List String := ["ABS","SIGN","INT","TRUNC","ROUND","ROUNDUP","ROUNDDOWN",
   "MOD","QUOTIENT","POWER","SQRT","SQRTPI","EXP","LN","LOG","LOG10","LOG2","PI",

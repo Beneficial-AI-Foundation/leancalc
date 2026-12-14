@@ -20,6 +20,10 @@ def run : IO Unit := do
   let xml ← IO.ofExcept (OpenDocument.content m.book)
   let root ← parseXML xml
   let book ← IO.ofExcept (OpenDocument.decode root)
+  let withObjects : Book := #[{name:="Data",cells:=put emptySheet 0 "1",objects:=#[{kind:="name",title:="Amounts"},{kind:="chart",title:="Sales",options:=#["bar"]}]}]
+  check "ODS refusal names the objects it cannot keep" (match OpenDocument.content withObjects with
+    | .error message => message == "ODS export cannot keep named range Amounts, chart Sales. Save as .lcalc to keep them."
+    | .ok _ => false)
   check "ODS values and formula results round-trip across sheets" (cellDisplay book 0 0 == "2" && cellDisplay book 0 1 == "3" && cellDisplay book 1 0 == "5")
   check "ODS text preserves Unicode XML punctuation and literal leading zeroes" (cellDisplay book 0 26 == "λ  & <text>\tend" && cellDisplay book 0 27 == "001")
   check "ODS basic number formats and bold style round-trip" ((Presentation.styleAt book[0]! 0).numberFormat == "currency" && (Presentation.styleAt book[0]! 0).bold)

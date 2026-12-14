@@ -59,8 +59,8 @@ def svg (b : Book) (si : Nat) (o : SheetObject) : Except String String := do
     let yy := y n
     if o.options[0]! == "line" then
       points := points ++ toString (x+step/2) ++ "," ++ toString yy ++ " "
-      s := s ++ "<circle cx=\""++toString (x+step/2)++"\" cy=\""++toString yy++"\" r=\"3\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.display n)++"</title></circle>"
-    else s := s ++ "<rect x=\""++toString x++"\" y=\""++toString (min yy baseline)++"\" width=\""++toString (max 1 (step-2))++"\" height=\""++toString (max yy baseline-min yy baseline)++"\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.display n)++"</title></rect>"
+      s := s ++ "<circle cx=\""++toString (x+step/2)++"\" cy=\""++toString yy++"\" r=\"3\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.general n)++"</title></circle>"
+    else s := s ++ "<rect x=\""++toString x++"\" y=\""++toString (min yy baseline)++"\" width=\""++toString (max 1 (step-2))++"\" height=\""++toString (max yy baseline-min yy baseline)++"\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.general n)++"</title></rect>"
     if values.size <= 12 then s := s ++ "<text x=\""++toString (x+step/2)++"\" y=\"315\" text-anchor=\"middle\" font-size=\"10\">"++escape (String.ofList (label.toList.take 12))++"</text>"
   if o.options[0]! == "line" then s := s ++ "<polyline points=\""++points++"\" fill=\"none\" stroke=\"#16856b\" stroke-width=\"2\"/>"
   return s ++ "</svg>"
