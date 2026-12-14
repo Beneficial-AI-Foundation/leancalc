@@ -13,8 +13,10 @@ namespace LeanCalcProofs
 -- Inside this proof file they unfold automatically, which lets a proved
 -- specification be used directly as a rewriting rule in later proofs.
 -- (Lean asks for this option when reducibility is changed outside the defining file;
--- it is local to this file and affects no statement, only how proofs are found.)
-set_option allowUnsafeReducibility true in
+-- it is local to this file and affects no statement, only how proofs are found.
+-- It is set for the whole file rather than with `in`, so that VeriLib's certificate
+-- worker can read the `attribute` command on its own.)
+set_option allowUnsafeReducibility true
 attribute [local reducible]
   LeanCalcSpec.eval_number LeanCalcSpec.abs_matches_rational_abs LeanCalcSpec.extract_size
   LeanCalcSpec.save_file_decomposition LeanCalcSpec.discard_prompt_decomposition
