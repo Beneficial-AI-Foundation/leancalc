@@ -2,6 +2,7 @@
   "release": "0.6.2",
   "build": 14,
   "lean_modules": [
+    "CODE.DevicePolicy",
     "CODE.SparseGrid",
     "CODE.LeanCalcCore",
     "CODE.MathFunctions",
@@ -21,6 +22,7 @@
     "CODE.LeanCalc"
   ],
   "sources": {
+    "SRC/LEAN/CODE/DevicePolicy.lean": "6843a515e9985c6140200b80cd6c3f7117343ac558f60280b7b48f0890d58ee4",
     "SRC/LEAN/CODE/SparseGrid.lean": "aeae93aee84cb22f31d23a2a7cce316cef95f66d2e95fffde25748db33089264",
     "SRC/LEAN/CODE/LeanCalcCore.lean": "ee09f8ffa95908e943d2ddda25ca29b61fb57fae667a217a670bb113bb1a819f",
     "SRC/LEAN/CODE/MathFunctions.lean": "448e99f9e8a5072a2aeb2ce9bd498dcf547c8caf69a98c0ed11820cd1aaa5998",
@@ -37,7 +39,7 @@
     "SRC/LEAN/CODE/FileFormats.lean": "3b3ee9e799f735f1b62b7f8c09650b0f1aff6b15b1952b4dd67de48f7fd73101",
     "SRC/LEAN/CODE/InterchangeTests.lean": "0e5a09df31b511f2b6842f5534ae1953654c2a8ed60d87478e76b280dd8d71d3",
     "SRC/LEAN/CODE/FeatureTests.lean": "45cdccee4f406c86f6a029208f06739fdd0b3b3329f1f33efa442093609e366d",
-    "SRC/LEAN/CODE/LeanCalc.lean": "015719022c62690d2c4d118ee7dfe622c425849755dc473e639c0fa7a81f2a7d",
+    "SRC/LEAN/CODE/LeanCalc.lean": "d628412ab8886fda1105ed2729b8d2d115b12105ebac56f38799b70e10c255da",
     "SRC/bridge.c": "1cb525f00699bc2a77e8f59ca1c92ed2ba415e396d807c6db8039a0e0f5788a6",
     "SRC/interchange.c": "6aaa3342a2d419c33a60e9e87292d9d9184e13d81cfaf65dfe9fca0389d43a91",
     "SRC/pdf_bridge.m": "5bf64ca00140a3d6ea41946865ad9552d8142e2f93b81d37876e5375fd5388af",
