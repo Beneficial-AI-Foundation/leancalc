@@ -103,7 +103,7 @@ def main():
     build_icon(resources / 'LeanCalc.icns')
     info = {
         'CFBundleExecutable': 'LeanCalc', 'CFBundleName': 'LeanCalc',
-        'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'local.productivity.LeanCalc',
+        'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'org.baif.leancalc',
         'CFBundleInfoDictionaryVersion': '6.0',
         'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.6.2', 'CFBundleVersion': '14',
         'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': '14.0',
@@ -113,7 +113,7 @@ def main():
             {'CFBundleTypeName': 'Spreadsheet', 'CFBundleTypeRole': 'Editor', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['xlsx','numbers','tsv','txt'], 'LSItemContentTypes': ['org.openxmlformats.spreadsheetml.sheet','com.apple.iwork.numbers.sffnumbers','public.tab-separated-values-text']},
             {'CFBundleTypeName': 'Legacy Excel', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['xls'], 'LSItemContentTypes': ['com.microsoft.excel.xls']},
             {'CFBundleTypeName': 'LeanCalc workbook', 'CFBundleTypeRole': 'Editor',
-             'LSHandlerRank': 'Owner', 'LSItemContentTypes': ['local.productivity.leancalc.workbook'],
+             'LSHandlerRank': 'Owner', 'LSItemContentTypes': ['org.baif.leancalc.workbook'],
              'CFBundleTypeExtensions': ['lcalc'], 'CFBundleTypeIconFile': 'LeanCalc.icns'},
             {'CFBundleTypeName': 'CSV spreadsheet', 'CFBundleTypeRole': 'Editor',
              'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['public.comma-separated-values'],
@@ -123,7 +123,7 @@ def main():
              'CFBundleTypeExtensions': ['ods']},
         ],
         'UTExportedTypeDeclarations': [{
-            'UTTypeIdentifier': 'local.productivity.leancalc.workbook',
+            'UTTypeIdentifier': 'org.baif.leancalc.workbook',
             'UTTypeDescription': 'LeanCalc workbook',
             'UTTypeConformsTo': ['public.json'],
             'UTTypeTagSpecification': {'public.filename-extension': ['lcalc']},

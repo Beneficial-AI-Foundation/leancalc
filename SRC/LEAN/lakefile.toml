@@ -1,0 +1,21 @@
+# The Lake project VeriLib certifies for VeriApps (it reads SRC/LEAN). Same three
+# libraries as the root lakefile.toml, which still builds the app. SPEC/Challenge.lean
+# and SPEC/Challenge/ (the VeriApps claims) are not part of any library here.
+name = "leancalc"
+version = "0.6.2"
+defaultTargets = ["LeanCalcCode", "LeanCalcSpec", "LeanCalcProof"]
+
+[[lean_lib]]
+name = "LeanCalcCode"
+roots = ["CODE.LeanCalc"]
+globs = ["CODE.+"]
+
+[[lean_lib]]
+name = "LeanCalcSpec"
+roots = ["SPECS.LeanCalcSpec"]
+globs = ["SPECS.+"]
+
+[[lean_lib]]
+name = "LeanCalcProof"
+roots = ["PROOFS.LeanCalcProofs"]
+globs = ["PROOFS.+"]

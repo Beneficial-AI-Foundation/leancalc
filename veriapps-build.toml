@@ -12,7 +12,9 @@ system_packages = ["gcc", "make", "python3"]
 steps = ["sh SRC/TOOLS/packaging/linux/build-release.sh /opt/lean /deps /out/LeanCalc-linux-x86_64.tar.gz"]
 
 [lean]
-src_dir = "."
+# VeriLib certifies the Lake project in SRC/LEAN (its lakefile.toml has the same libraries as
+# the root one) together with the VeriApps Challenge, SRC/LEAN/SPEC/Challenge.lean.
+src_dir = "SRC/LEAN"
 modules = ["CODE.LeanCalc", "SPECS.LeanCalcSpec", "PROOFS.LeanCalcProofs"]
 exe_root = "CODE.LeanCalc"
 

@@ -39,6 +39,8 @@ def main():
         if 'macos-arm64' not in item['platforms']:
             continue
         path = deps/item['name']/item['file']
+        if not path.exists():  # VeriLib's builder puts each file directly in DEPS_DIR
+            path = deps/item['file']
         if hashlib.sha256(path.read_bytes()).hexdigest() != item['sha256']:
             raise RuntimeError('sha256 mismatch: '+str(path))
         supplied[item['name']] = path
