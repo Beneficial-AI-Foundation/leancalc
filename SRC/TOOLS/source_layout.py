@@ -31,7 +31,10 @@ def module_path(module, suffix='.lean'):
 def check_layers():
     """Reject unlisted sources, wrong-layer imports, or an incomplete build order."""
     modules = CODE_MODULES + SPEC_MODULES + PROOF_MODULES
-    actual = {p.relative_to(LEAN_SOURCE) for p in LEAN_SOURCE.rglob('*.lean') if '.lake' not in p.parts}
+    # SPEC/Challenge.lean and SPEC/Challenge/ are the VeriApps Challenge (claims restated for
+    # VeriLib's certificate), not part of the app's sources.
+    actual = {p.relative_to(LEAN_SOURCE) for p in LEAN_SOURCE.rglob('*.lean') if '.lake' not in p.parts
+              and p.relative_to(LEAN_SOURCE).parts[:2] not in (('SPEC', 'Challenge.lean'), ('SPEC', 'Challenge'))}
     expected = {module_path(module) for module in modules}
     if actual != expected:
         raise RuntimeError(f'Lean source manifest mismatch: extra={actual-expected}, missing={expected-actual}')
