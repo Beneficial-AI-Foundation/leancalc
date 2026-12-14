@@ -1,6 +1,6 @@
 {
-  "toolchain": "Lean (version 4.35.0-rc3, arm64-apple-darwin24.6.0, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
-  "theorem_count": 56,
+  "toolchain": "Lean (version 4.35.0-rc3, commit 470d5ce1400764999581fd26d5d72b00d990b0f4, Release)",
+  "theorem_count": 57,
   "theorems": [
     "blank_read",
     "write_outside",
@@ -57,7 +57,8 @@
     "undo_redo_restore",
     "native_file_roundtrip",
     "native_save_verification",
-    "native_text_preservation"
+    "native_text_preservation",
+    "no_camera_or_microphone_capture"
   ],
   "theorem_axioms": {
     "blank_read": [
@@ -334,15 +335,16 @@
       "Classical.choice",
       "Quot.sound",
       "propext"
-    ]
+    ],
+    "no_camera_or_microphone_capture": []
   },
   "permitted_axioms": [
     "Classical.choice",
     "Quot.sound",
     "propext"
   ],
-  "specification_count": 56,
-  "primary_specification_count": 47,
+  "specification_count": 57,
+  "primary_specification_count": 48,
   "secondary_specification_count": 9,
   "specification_kinds": {
     "exact_evaluation": "primary",
@@ -361,6 +363,7 @@
     "population_variance_correct": "primary",
     "sample_variance_correct": "primary",
     "variance_alias": "primary",
+    "no_camera_or_microphone_capture": "primary",
     "calculation_results_no_effects": "primary",
     "native_read_error_is_effect_free": "primary",
     "detected_conflict_no_write": "primary",
@@ -419,6 +422,7 @@
     "population_variance_correct": "Correctness",
     "sample_variance_correct": "Correctness",
     "variance_alias": "Correctness",
+    "no_camera_or_microphone_capture": "Security",
     "calculation_results_no_effects": "Security",
     "native_read_error_is_effect_free": "Security",
     "detected_conflict_no_write": "Privacy",
@@ -452,7 +456,7 @@
     "dense_size": "Correctness"
   },
   "primary_category_counts": {
-    "Security": 2,
+    "Security": 3,
     "Privacy": 5,
     "Stability": 15,
     "Correctness": 25
@@ -474,6 +478,7 @@
     "population_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "sample_variance_correct": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "variance_alias": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "no_camera_or_microphone_capture": "SPEC.SPECS_FOR_HUMANS.Security.Devices",
     "calculation_results_no_effects": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
     "native_read_error_is_effect_free": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
     "detected_conflict_no_write": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
@@ -516,6 +521,9 @@
     "extract_size": "SPEC.SECONDARY_SPECS.Editing"
   },
   "dependency_graph": {
+    "CODE.DevicePolicy": [
+      "Lean"
+    ],
     "CODE.SparseGrid": [
       "Lean"
     ],
@@ -570,6 +578,7 @@
       "CODE.AdvancedTests"
     ],
     "CODE.LeanCalc": [
+      "CODE.DevicePolicy",
       "CODE.Phase2Tests",
       "CODE.AdvancedTests",
       "CODE.Stage3Tests",
@@ -579,6 +588,9 @@
     ],
     "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic": [
       "CODE.Phase2"
+    ],
+    "SPEC.SPECS_FOR_HUMANS.Security.Devices": [
+      "CODE.DevicePolicy"
     ],
     "SPEC.SPECS_FOR_HUMANS.Security.Effects": [
       "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
@@ -601,6 +613,7 @@
       "CODE.Phase2"
     ],
     "SPEC.SPECS_FOR_HUMANS.LeanCalcSpec": [
+      "SPEC.SPECS_FOR_HUMANS.Security.Devices",
       "SPEC.SPECS_FOR_HUMANS.Security.Effects",
       "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
       "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
@@ -643,6 +656,7 @@
     ]
   },
   "fresh_production_imports": [
+    "CODE.DevicePolicy",
     "CODE.SparseGrid",
     "CODE.LeanCalcCore",
     "CODE.MathFunctions",
@@ -662,6 +676,7 @@
     "CODE.LeanCalc"
   ],
   "sha256": {
+    "SRC/LEAN/CODE/DevicePolicy.lean": "6843a515e9985c6140200b80cd6c3f7117343ac558f60280b7b48f0890d58ee4",
     "SRC/LEAN/CODE/SparseGrid.lean": "aeae93aee84cb22f31d23a2a7cce316cef95f66d2e95fffde25748db33089264",
     "SRC/LEAN/CODE/LeanCalcCore.lean": "ee09f8ffa95908e943d2ddda25ca29b61fb57fae667a217a670bb113bb1a819f",
     "SRC/LEAN/CODE/MathFunctions.lean": "448e99f9e8a5072a2aeb2ce9bd498dcf547c8caf69a98c0ed11820cd1aaa5998",
@@ -672,21 +687,22 @@
     "SRC/LEAN/CODE/Features.lean": "4c35b2112a0d3a8cdfc7b422158ed9e9504ec18cd35d13ff33b72c6f7e47a95d",
     "SRC/LEAN/CODE/Presentation.lean": "9d61bd1c2a97a3c41ec128283e8e1ebd4e87189919e50f7929dc8c1eff21d89a",
     "SRC/LEAN/CODE/Stage3Tests.lean": "bebb5b0d9e36108ac59fcadb878017619175431ba6ec6dae6fb97f600457ef56",
-    "SRC/LEAN/CODE/OpenDocument.lean": "bc9cf1e08fecdcb9037da5ae32ed7b5672398a3068a3cfb4912eaebd82c1a4ec",
-    "SRC/LEAN/CODE/Excel.lean": "2be86a72a2db275ff95cff9d26d675af4b68e35854eb9559a247c912805c11c4",
+    "SRC/LEAN/CODE/OpenDocument.lean": "a4e34e6baf7e5dadcf38cdc9c52136ca3a47a55a65168636ce3b8b5fa0b01a91",
+    "SRC/LEAN/CODE/Excel.lean": "1510dd37bbf39f168f0d46b936c2bcda06d02831ddbe306b0b9781fe0ddfc88e",
     "SRC/LEAN/CODE/NativePersistence.lean": "54b7d2baab965dd2d146723c3ba953ddec41590609185e3ac25abea803e36b95",
     "SRC/LEAN/CODE/FileFormats.lean": "3b3ee9e799f735f1b62b7f8c09650b0f1aff6b15b1952b4dd67de48f7fd73101",
     "SRC/LEAN/CODE/InterchangeTests.lean": "0e5a09df31b511f2b6842f5534ae1953654c2a8ed60d87478e76b280dd8d71d3",
     "SRC/LEAN/CODE/FeatureTests.lean": "45cdccee4f406c86f6a029208f06739fdd0b3b3329f1f33efa442093609e366d",
-    "SRC/LEAN/CODE/LeanCalc.lean": "f9a66c8d94edf41db00049e20597537b933878f08dc85f210b60f7b55dcbe405",
+    "SRC/LEAN/CODE/LeanCalc.lean": "d628412ab8886fda1105ed2729b8d2d115b12105ebac56f38799b70e10c255da",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Arithmetic.lean": "a6a264fc7a6db797d5058db7a0315b2684b346a174b0414a1831f98ca3dc1a4d",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Security/Devices.lean": "b74761eb41c014fb612a14b4c3d534e8044e7b13455d29001b34087717ef5bd7",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Security/Effects.lean": "162c27551e05ca2a1d13240df2f4648d85b8091490266306777b050379870868",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy/FileSaving.lean": "0a3b668007cd757b8e959d4b9b61b942eb8e761c44d4076a30311ea96a78427e",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Privacy/Calculation.lean": "e4ef4b012da75946ab5037dcdb3c95ef31a672bdd523d796bf7fff4a39a0c06d",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Stability/Bounds.lean": "57936838a1eed6a706aa7931b7590b464958e6bb194a4177e6a686534b0d4c8e",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Persistence.lean": "01d07f0588bbcffc79c281ed88e6cd3cc9e828630586eedc07859ad540ecae61",
     "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/Correctness/Editing.lean": "b178d9fac75a20717783d6ad6bc02cce6f5476a8b6fa63bdc8f7d2eaf007b183",
-    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean": "6d7b6b0f243036fe4fab25d6d12d3c453fd76e468fa0e95f68114deb9c32f7d3",
+    "SRC/LEAN/SPEC/SPECS_FOR_HUMANS/LeanCalcSpec.lean": "25b01f5ccc0a1cf1ab3a082172f7ec66ebc964e98198b24104793030b859e624",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Correctness.lean": "9e94c144d4b4cc31e963807629984f83fda18512cc1dd4371178a8c6d871a102",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Persistence.lean": "a8e0601f77508bb462115cbeff0643191ebbc20824582ada403a831c3f55f0df",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/FilePrivacy.lean": "c012792de09ec266f6bf1d73054ff7c940d54d4fd747304ce5fdb959914df053",
@@ -694,12 +710,14 @@
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Stability.lean": "f4baa30dc9078715effd092aed8ebb2138367d29db310a6bc3bede532f420487",
     "SRC/LEAN/SPEC/SECONDARY_SPECS/Editing.lean": "01c62ae116398b43c724087c11069be130377c68e8b0c2f5985d8c8cb5718e01",
     "SRC/LEAN/SPEC/LeanCalcSpec.lean": "af7f7d2e6502381a009edb45f7369d752510e736807633b35302e88dadb66d06",
-    "SRC/LEAN/PROOF/LeanCalcProofs.lean": "8fb2f52c3657b5168ec66878006a8e694ba0ca29b16480fc313c88d4a7de49ef",
-    "SRC/check_proofs.py": "83ecf94d15ab344f24329d9087ee8f8bf98214f3922fb2c564cd9953bca51f70",
-    "SRC/source_layout.py": "aae256bab903d767593aeb1940babdbdc77cc1dca9bf15ee09c11030ed28daca",
-    "SRC/specifications.json": "f58a2379f4e9782e3acb15b0fc85197478d54db13dee6b97840a5b48eff863c3",
-    "specs.csv": "b61ded31218854cd655bcc8b5aaaf80a6f47cc52377e7859e7738f608bb557d2",
-    "SRC/LEAN/lakefile.toml": "2b883de3c916667be98df89b75c3bfa09fb7ee1e2bee3adec027b137c86638ea",
+    "SRC/LEAN/PROOF/LeanCalcProofs.lean": "518e8f59f043893914284c01736413cc5a986ec91e5f5c94a068918cf73d0291",
+    "SRC/check_proofs.py": "bee2bada30096256e1c84d01ed4563b611f0c372aeeb779d71d85b0487e1563e",
+    "SRC/source_layout.py": "3dac1b59abd634c02e09c852ce7a18f0780c52676480f497589780fda989ca5d",
+    "SRC/specifications.json": "1e172602eeb48b0499cbd4aac600769e2f252f02eae6978ec625ec271b107ce5",
+    "specs.csv": "ec4c098afb3509bebd975f0c22124d0bc62d6b9645460a13cb009669fdd9503b",
+    "SRC/build.py": "16911ad5ad4508b9831c634f38ee20702e84bf458936a6b2fc1fd9074a5b314b",
+    "SRC/verify_device_policy.py": "244ae8179a4df86560812d810efb3ec7c95f68a4a10815b96b817d3c1c181023",
+    "SRC/LEAN/lakefile.toml": "dc612d8f8abd020554b5243b1b0db04434958164ebdbd2ee236ff20f3e2e2e63",
     "SRC/LEAN/lean-toolchain": "bc84812c94489d1e3e191baa1dc10d5eb684382d7fe9d2a5ab085e72c1c67e47"
   },
   "scope": "Lean definitions and specified IO continuations only; native code, compiler correctness, runtime, OS, full privacy, all formulas and whole-app crash freedom are not certified."
