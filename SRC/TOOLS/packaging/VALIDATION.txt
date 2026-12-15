@@ -90,9 +90,14 @@ two runs that must give the same bytes. Windows: Windows Server 2022, release.ps
 twice. In every run the Lake build and axiom audit passed, and so did the 667 app
 checks, the ODS schema check and the ODS corpus check.
 The packed apps were then unpacked elsewhere and run:
-- Linux, under Xvfb, with and without a window manager, on Debian 12 and Ubuntu 22.04
-  with only the libraries README.md names: LeanCalc --gui-self-test passed 65 of 65
-  checks and SRC/TEST/check_desktop.py 27 of 27.
+- Linux, under Xvfb, on Debian 12 and Ubuntu 22.04 with only the libraries README.md
+  names: SRC/TEST/check_desktop.py passed 27 of 27 checks with and without a window
+  manager (icewm), and LeanCalc --gui-self-test passed 65 of 65 without one.
+  With icewm the self-test usually stops being useful at its step "Dock reopening": it
+  hides the window as on a Mac and shows it again at once, and the window manager then
+  often leaves it hidden, so that check and six after it fail. With a 0.7 second pause
+  after hiding, all 65 passed in 8 of 8 runs. Users do not meet this: on Linux and
+  Windows, Close never hides the window.
 - Windows Server 2022, on a 1024x768 desktop that nobody can see: check_desktop.py
   passed 26 of 26 (pdftotext was not there for the 27th) and --gui-self-test 63 of 65.
   One of the two failures asks for a window at least 1000 pixels wide, which does not
