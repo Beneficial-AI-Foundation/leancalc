@@ -5,6 +5,8 @@ import subprocess
 import sys
 import zipfile
 
+PYTHON = [sys.executable, '-X', 'utf8']
+
 SUITES = [('--self-test',61),('--interaction-self-test',17),('--performance-self-test',12),
  ('--phase2-self-test',87),('--phase2-interaction-test',23),('--formula-picking-test',31),
  ('--save-tabs-test',23),('--grid-layout-test',22),('--math-test',82),('--stage3-test',41),
@@ -25,14 +27,14 @@ def main():
     for flag, expected in SUITES: total += check([binary,flag],expected)
     tclsh = next(tools.glob('tclsh*'))
     total += check([tclsh,root/'SRC/TEST/check_grid_layout.tcl'],9)
-    total += check([sys.executable,root/'SRC/TEST/check_file_formats.py'],52)
+    total += check([*PYTHON,root/'SRC/TEST/check_file_formats.py',binary],52)
     with zipfile.ZipFile(root/'SRC/examples/Interoperability.ods') as z:
         first = z.infolist()[0]
         if first.filename != 'mimetype' or first.compress_type or first.extra:
             sys.exit('nonconforming ODS mimetype entry')
         xml = root/'tmp/content.xml'; xml.write_bytes(z.read('content.xml'))
     subprocess.run([str(tools/'xmllint'),'--noout','--relaxng',str(root/'SRC/vendor/odf1.3/schema.rng'),str(xml)],check=True)
-    subprocess.run([sys.executable,str(root/'SRC/TEST/check_ods_corpus.py')],cwd=root,check=True)
+    subprocess.run([*PYTHON,str(root/'SRC/TEST/check_ods_corpus.py'),str(binary)],cwd=root,check=True)
     if total != 667: sys.exit(f'expected 667 checks, got {total}')
     print(f'{total} app checks passed; ODS schema and corpus passed')
 

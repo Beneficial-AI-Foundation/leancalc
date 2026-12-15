@@ -4,11 +4,12 @@ from pathlib import Path
 import json
 import re
 import subprocess
+import sys
 import tempfile
 import zipfile
 import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parents[2]
-BINARY = ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
+BINARY = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
 NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'
 RELS = 'http://schemas.openxmlformats.org/package/2006/relationships'
 
@@ -50,8 +51,13 @@ def main():
             drawing += ' '.join(zlib.decompress(stream).decode('latin1').split()) + ' '
         except zlib.error:
             pass
-    numbers = [float(y) for y, _ in re.findall(r'36 ([0-9.]+) Tm /\w+ 1 Tf \((\d+)\) Tj', drawing)]
-    cells = [float(y) for y in re.findall(r'1 0 0 1 70 ([0-9.]+) cm BT', drawing)]
+    if sys.platform == 'darwin':
+        numbers = [float(y) for y, _ in re.findall(r'36 ([0-9.]+) Tm /\w+ 1 Tf \((\d+)\) Tj', drawing)]
+        cells = [float(y) for y in re.findall(r'1 0 0 1 70 ([0-9.]+) cm BT', drawing)]
+    else:  # SRC/NATIVE/pdf_portable.c writes uncompressed streams; cell text follows its clip box
+        drawing = data.decode('latin1')
+        numbers = [float(y) for y, _ in re.findall(r'BT /F1 9\.00 Tf 36\.00 ([0-9.]+) Td \((\d+)\) Tj ET', drawing)]
+        cells = [float(y) for y in re.findall(r're W n [0-9. rgRG]+\nBT /F\d+ [0-9.]+ Tf 70\.00 ([0-9.]+) Td', drawing)]
     assert len(numbers) == 3 and len(cells) == 3, (numbers, cells)
     for number, cell in zip(numbers, cells):
         assert abs(number - cell) < 1, (number, cell)

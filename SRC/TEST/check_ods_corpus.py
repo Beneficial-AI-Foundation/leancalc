@@ -4,8 +4,10 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 ROOT = Path(__file__).resolve().parents[2]
 CORPUS = ROOT/'SRC/fixtures/ods'
+BINARY = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
 
 def main():
     manifest = json.loads((CORPUS/'manifest.json').read_text())
@@ -14,7 +16,7 @@ def main():
         path = CORPUS/item['file']
         before = path.read_bytes()
         assert hashlib.sha256(before).hexdigest() == item['sha256'], item['file']
-        result = subprocess.run([str(ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'),
+        result = subprocess.run([str(BINARY),
                                  '--ods-inspect', str(path)], capture_output=True, text=True, timeout=30)
         assert path.read_bytes() == before, 'Importer modified its source'
         assert result.returncode != 0, 'Unsupported fixture unexpectedly imported'
