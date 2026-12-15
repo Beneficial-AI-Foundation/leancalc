@@ -22,9 +22,21 @@ proc calcDesktopText {text} {
 }
 # Mac apps stay in the Dock without a window. Here Close leaves an empty workbook in the
 # window, and closing the window itself quits (both ask about unsaved changes first).
+# The shared code ends Close with "wm withdraw .". That step is left out rather than undone:
+# an X11 window manager can leave a window hidden that is shown again straight away.
 proc calcDesktopClose {} {
-    calc close
-    if {[wm state .] eq {withdrawn}} {wm deiconify .; raise .; focus .grid}
+    if {[info commands calcWmTk] ne {}} {return}
+    set ::calcDesktopClosed 0
+    rename wm calcWmTk
+    proc wm {args} {
+        if {$args eq {withdraw .}} {set ::calcDesktopClosed 1; return}
+        return [uplevel 1 [list calcWmTk {*}$args]]
+    }
+    try {calc close} finally {
+        rename wm {}
+        rename calcWmTk wm
+    }
+    if {$::calcDesktopClosed} {focus .grid}
 }
 proc calcDesktopAdapt {} {
     set windows [expr {[tk windowingsystem] eq {win32}}]
