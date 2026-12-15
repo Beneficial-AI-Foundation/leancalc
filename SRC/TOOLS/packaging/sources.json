@@ -7,7 +7,9 @@
     "url": "https://downloads.sourceforge.net/project/tcl/Tcl/9.0.4/tcl9.0.4-src.tar.gz",
     "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -18,7 +20,9 @@
     "url": "https://downloads.sourceforge.net/project/tcl/Tcl/9.0.4/tk9.0.4-src.tar.gz",
     "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -51,7 +55,9 @@
     "url": "https://zlib.net/zlib-1.4.tar.gz",
     "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -62,7 +68,9 @@
     "url": "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
     "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -73,7 +81,9 @@
     "url": "https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz",
     "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -82,9 +92,11 @@
     "file": "sampledata.ods",
     "sha256": "35b5d15e649c6c498210e6eb25db7f2ae5bf3d23fce811dfbd528414470dcaaf",
     "url": "https://raw.githubusercontent.com/apache/openoffice/6a2f74207300e1eb0c86da8d2294d74c5e8a77cb/test/testgui/data/sc/sampledata.ods",
-    "status": "needs pinning",
+    "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -93,9 +105,11 @@
     "file": "SubtotalsSampleFile.ods",
     "sha256": "05b7a755973d2894661838215404264c9809eb4c77c2ba532a426d2742c2b53e",
     "url": "https://raw.githubusercontent.com/apache/openoffice/6a2f74207300e1eb0c86da8d2294d74c5e8a77cb/test/testgui/data/sc/SubtotalsSampleFile.ods",
-    "status": "needs pinning",
+    "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -104,9 +118,11 @@
     "file": "OpenDocument-v1.3-schema.rng",
     "sha256": "40bad03efdbb02825230d357da0aa6ac679934c5bf56c6281752c0c24d58e4e6",
     "url": "https://docs.oasis-open.org/office/OpenDocument/v1.3/os/schemas/OpenDocument-v1.3-schema.rng",
-    "status": "needs pinning",
+    "status": "pinned",
     "platforms": [
-      "macos-arm64"
+      "linux-x86_64",
+      "macos-arm64",
+      "windows-x86_64"
     ]
   },
   {
@@ -137,9 +153,229 @@
     "file": "pkgconf-2.5.1.tar.xz",
     "sha256": "cd05c9589b9f86ecf044c10a2269822bc9eb001eced2582cfffd658b0a50c243",
     "url": "https://distfiles.ariadne.space/pkgconf/pkgconf-2.5.1.tar.xz",
-    "status": "needs pinning",
+    "status": "pinned",
     "platforms": [
       "macos-arm64"
+    ]
+  },
+  {
+    "name": "msys2-base",
+    "version": "20261120",
+    "file": "msys2-base-x86_64-20261120.sfx.exe",
+    "sha256": "4f6dadfdb2c9be5fc1938e30b635cb72bb4344c35e8b6fd225bc3250fcab5897",
+    "url": "https://repo.msys2.org/distrib/x86_64/msys2-base-x86_64-20261120.sfx.exe",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "msys2-make",
+    "version": "4.4.1-3",
+    "file": "make-4.4.1-3-x86_64.pkg.tar.zst",
+    "sha256": "af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d",
+    "url": "https://repo.msys2.org/msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-clang",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-clang-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "892980a364ce21ab7fca91314a251cd4be3e59a2f13e74220e49794f8e274b57",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-clang-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-clang-libs",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-clang-libs-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "08dfeb3dbf45bca03bbdaf34a9b33c6735658ce67e2e7c259442e9daf74e9817",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-clang-libs-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-compiler-rt",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-compiler-rt-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "e3b88cfab3c14acbc0e61ef4999e751933716ec45a41d381718c325a9f752e11",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-compiler-rt-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-crt",
+    "version": "14.0.0.r757.g7dceb7d77-1",
+    "file": "mingw-w64-clang-x86_64-crt-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "sha256": "adda974c8f17c180b9d9c254a3760713c410976a1d30bbfc6454c988447a408b",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-crt-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-headers",
+    "version": "14.0.0.r757.g7dceb7d77-1",
+    "file": "mingw-w64-clang-x86_64-headers-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "sha256": "797cc480c5348dc7319392d15c7207a7b999158421a08edd8cb13b25f751165a",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-headers-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libc++",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-libc++-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "bb963d6011a3e3c196206395d7be1820be14d6adf5f0f66426e502cd8425d66d",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libc++-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libc++-runtime",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-libc++-runtime-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "959e157e201d521fb23e5ce60d72b948fa37eb0d9a101f52405d4b8de7d98304",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libc++-runtime-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libffi",
+    "version": "3.8.2-1",
+    "file": "mingw-w64-clang-x86_64-libffi-3.8.2-1-any.pkg.tar.zst",
+    "sha256": "e401c8efee63e5ce76b977545f7e2ff4cc35c706a69b9c11d8888c611291d52f",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libffi-3.8.2-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libiconv",
+    "version": "1.19.1-1",
+    "file": "mingw-w64-clang-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst",
+    "sha256": "8d16ca846553838f36ea4098dc543e0261bc248f77228d6765f3419a2dfd48da",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libiconv-1.19.1-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libunwind",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-libunwind-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "d505026a0cbc05a67d194b523bc109cfbc476c706b136329c6498a814843aeeb",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libunwind-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libwinpthread",
+    "version": "14.0.0.r757.g7dceb7d77-1",
+    "file": "mingw-w64-clang-x86_64-libwinpthread-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "sha256": "5d05527bdd93c8e0520e9a5918163a8d72bde038d9f6eff3d4e8a7fc8f81d025",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libwinpthread-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-libxml2",
+    "version": "2.15.4-3",
+    "file": "mingw-w64-clang-x86_64-libxml2-2.15.4-3-any.pkg.tar.zst",
+    "sha256": "10fecf310113c94e1c318b54a42647b58d6d9df4cfa5673de56a5a7ad1f7af18",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libxml2-2.15.4-3-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-lld",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-lld-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "8a9a27de369479c7b79a19f1ca66cf6e99d258d04ab5a6606caadfde02562270",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-lld-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-llvm-libs",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-llvm-libs-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "992948ac01628a3a415659f158d0ac01fb63c23a5493a8355727179e145b686c",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-llvm-libs-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-llvm-tools",
+    "version": "23.1.6-2",
+    "file": "mingw-w64-clang-x86_64-llvm-tools-23.1.6-2-any.pkg.tar.zst",
+    "sha256": "9918cbb41705e73ec583b2f1c31603a3bb930b0e8c08f03a21e9d5071f84c181",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-llvm-tools-23.1.6-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-winpthreads",
+    "version": "14.0.0.r757.g7dceb7d77-1",
+    "file": "mingw-w64-clang-x86_64-winpthreads-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "sha256": "ed4e16f08e713f0188a1b1b620da4a5ec575603a005bb728b87bd4dd63c4b8de",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-winpthreads-14.0.0.r757.g7dceb7d77-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-zlib",
+    "version": "1.4-2",
+    "file": "mingw-w64-clang-x86_64-zlib-1.4-2-any.pkg.tar.zst",
+    "sha256": "346b9f1fec4339ed3a7ca0280de060bdfe8e52294193331c40629ca741a9b109",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zlib-1.4-2-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "mingw-w64-clang-x86_64-zstd",
+    "version": "1.6.0-1",
+    "file": "mingw-w64-clang-x86_64-zstd-1.6.0-1-any.pkg.tar.zst",
+    "sha256": "2b277df2602e6e862800c261b0bc7fd479b00cc51e20bb2123191536ab10605e",
+    "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-zstd-1.6.0-1-any.pkg.tar.zst",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
     ]
   }
 ]

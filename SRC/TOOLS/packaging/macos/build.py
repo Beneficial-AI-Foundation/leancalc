@@ -111,7 +111,7 @@ def main():
          SOURCE/'NATIVE/bridge.c', SOURCE/'NATIVE/interchange.c', SOURCE/'NATIVE/pdf_bridge.m',
          '-framework','AppKit','-framework','CoreGraphics','-framework','Security',
          '-L',prefix/'lib','-L',toolchain/'lib','-lxml2','-larchive','-lz','-liconv',
-         '-L',libraries,'-ltcl9.0','-ltcl9tk9.0','-Wl,-rpath,@executable_path/../Frameworks','-Wl,-no_uuid'], env=native_env)
+         '-L',libraries,'-ltcl9.0','-ltcl9tk9.0','-Wl,-rpath,@executable_path/../Frameworks'], env=native_env)
     for name in ('libtcl9.0.dylib','libtcl9tk9.0.dylib'):
         run(['/usr/bin/install_name_tool','-change','/build/lib/'+name,'@rpath/'+name,binary])
     # Reuse source-controlled bundle metadata, not a developer's built app.

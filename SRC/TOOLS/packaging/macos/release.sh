@@ -18,5 +18,6 @@ WORK=$(mktemp -d "${TMPDIR:-/tmp}/leancalc.XXXXXX"); WORK=$(cd "$WORK" && pwd -P
 trap 'status=$?; if [ "$status" -eq 0 ]; then rm -rf "$WORK"; else echo "Failed work directory: $WORK" >&2; fi' EXIT
 export LEANCALC_RELEASE_WORK="$WORK"
 python3 "$ROOT/SRC/TOOLS/packaging/macos/build.py" "$TOOLCHAIN" "$DEPS" "$WORK"
+python3 "$ROOT/SRC/TOOLS/packaging/macos/check_uuid.py" "$WORK/dist/LeanCalc.app"
 python3 "$ROOT/SRC/TOOLS/packaging/pack_zip.py" "$WORK/dist/LeanCalc.app" "$OUT/LeanCalc-macos-arm64.zip"
 shasum -a 256 "$OUT/LeanCalc-macos-arm64.zip"

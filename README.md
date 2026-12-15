@@ -1,10 +1,11 @@
 LeanCalc
 ========
 
-A standalone Apple-silicon macOS spreadsheet, with application and calculation
-logic written in Lean, compiled to C, and linked to Tcl/Tk. Current application:
-0.6.2, build 14. macOS 14 or later. The orange column-chart logo is the selected
-project icon.
+A standalone spreadsheet for macOS, Linux and Windows, with application and
+calculation logic written in Lean, compiled to C, and linked to Tcl/Tk. Current
+application: 0.6.2, build 14. It runs on Apple silicon with macOS 14 or later, and
+on x86_64 Linux and Windows (see "Linux and Windows" for what differs there). The
+orange column-chart logo is the selected project icon.
 
 Getting the Mac app
 -------------------
@@ -12,6 +13,33 @@ This repository holds what is needed to build and verify LeanCalc; it does not
 hold a built app. Build one with the release recipe named in
 veriapps-build.toml (SRC/TOOLS/packaging/macos/release.sh), then unzip the
 result and move LeanCalc.app into Applications. Apple silicon; macOS 14 or later.
+
+Linux and Windows
+-----------------
+Build LeanCalc-linux-x86_64.tar.gz with SRC/TOOLS/packaging/linux/build-release.sh,
+or LeanCalc-windows-x86_64.zip with SRC/TOOLS/packaging/windows/release.ps1.
+Nothing is installed: unpack the archive and start LeanCalc/bin/LeanCalc on Linux
+(it needs an X11 or XWayland desktop with libX11, libXft and fontconfig, and glibc
+2.35 or later) or LeanCalc\LeanCalc.exe on Windows (Windows 10 1903 or later; made
+and tested on Windows Server 2022). VeriLib signs the release files, but
+LeanCalc.exe has no Microsoft code signature, so Windows may warn before it starts.
+
+The Lean code is the same on all three systems. These parts differ from the Mac app:
+- Keys: Ctrl takes the place of Cmd. Ctrl-U underlines (F2 edits a cell), Ctrl-G
+  goes to a cell and Shift-F4 finds the next match. Option-Left/Right is
+  Alt-Left/Right.
+- Close leaves an empty workbook in the window, and the window's close button quits.
+  Both first ask about unsaved changes.
+- PDF export uses the standard PDF fonts (Helvetica, Times and Courier), not the
+  cell's exact font, and cuts long text at the cell edge without an ellipsis. It can
+  write Latin text, including Central European letters, Greek letters without
+  accents, and common mathematical signs. A sheet with other characters, such as
+  Cyrillic, Chinese or emoji, is refused with a message that names the cell; use
+  Export HTML and print that from a browser.
+- Numbers (.numbers) and old Excel (.xls) files cannot be opened or saved, because
+  that conversion uses Apple Numbers on a Mac. XLSX and ODS work without it.
+- The camera and microphone promise in specs.csv is about macOS's own app
+  protection. Linux and Windows have no such setting, so it says nothing there.
 
 Features
 --------
@@ -191,8 +219,9 @@ See SRC/LEAN/README.txt for the ordered reading guide and exact proof scope.
 What is and is not verified
 ---------------------------
 The proofs cover statements about the Lean code in SRC/LEAN/CODE. The window
-toolkit (Tcl/Tk), the C and Objective-C bridges in SRC/NATIVE, the file
-converters and macOS are not covered by any proof.
+toolkit (Tcl/Tk), the C and Objective-C bridges in SRC/NATIVE (including the
+Linux and Windows PDF and ZIP writers), the file converters and the operating
+system are not covered by any proof.
 
 The Lean code follows the structure the VeriApps Guide recommends: one State
 type and one Command type (SRC/LEAN/CODE/State.lean), one function `step` that
@@ -216,6 +245,9 @@ primary catalogue does not import them. All 78 combined or supporting statements
 VeriApps release preparation
 ----------------------------
 See veriapps-build.toml and SRC/TOOLS/packaging/READINESS.txt for the offline recipes,
-validation results and unresolved platform blockers. Linux and Windows recipes
-currently stop after checking proofs: the native app still requires a port.
-They must not be described as working downloadable app builds.
+and validation results. The same 667 automated checks run in all three recipes.
+A further check drives the real window of an unpacked Linux or Windows build:
+
+```
+python3 SRC/TEST/check_desktop.py path/to/LeanCalc
+```
