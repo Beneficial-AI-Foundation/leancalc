@@ -7,6 +7,8 @@ LeanCalc / VeriApps preparation
 ==============================
 
 STATUS: INCOMPLETE. This is not a claim of three-platform release readiness.
+Linux and Windows builds were added on 15 December 2026; see "Linux recipe" and
+"Windows recipe" below. The rest of this status is older.
 The submission endpoint returned HTTP 401 on 2026-12-02. Its actual warning list
 could not be inspected. The GitHub repository is private; veriapps-bot already
 has write access (which includes the required Read access). The existing MIT
@@ -62,32 +64,38 @@ Two complete fresh recipe runs on macOS 14.6.1 passed all checks and produced
 byte-identical archives. The matching SHA-256 and environment limitations are
 recorded in VALIDATION.txt; this is not a macOS 15/offline-builder result.
 
-Linux and Windows: actual blockers
-----------------------------------
-SRC/NATIVE/bridge.c uses mach-o/dyld.h, _NSGetExecutablePath, pthread_main_np and
-macOS startup behavior; its atomic-save code also needs a Windows counterpart.
-SRC/NATIVE/pdf_bridge.m requires AppKit/CoreGraphics for the PDF exporter. These
-implementations do not compile on the requested Linux/Windows machines.
-The Lean source embeds Mac keyboard/menu assumptions and Apple Numbers
-integration; a native port also needs real GUI regression coverage.
+Linux recipe
+------------
+SRC/TOOLS/packaging/linux/build-release.sh builds Tcl/Tk 9.0.4 (X11, Xft) and
+static zlib, libxml2 and libarchive from the pinned sources, then runs
+build_desktop.py: fresh Lake build, axiom audit, the program, and the 667 checks
+with the ODS schema and corpus checks. The archive holds LeanCalc/bin/LeanCalc,
+its two Tcl/Tk libraries, scripts, licences, a .desktop file and the icon.
+Only libc, libm, libgcc_s, libX11, libXft, fontconfig and zlib come from the system.
 
-The Linux and Windows entry points currently build/audit the Lean proofs,
-then exit with a clear error. They NEVER emit a reduced app, a dummy PDF
-exporter, an unsigned placeholder or a successfully packed untested binary.
-Thus these entries do not yet satisfy VeriLib's downloadable-app requirement.
+Windows recipe
+--------------
+SRC/TOOLS/packaging/windows/release.ps1 unpacks MSYS2, Lean and Python and installs
+the pinned CLANG64 packages from local files with pacman -U. It builds the same
+libraries from source and runs the same build_desktop.py. zlib and libtommath are
+compiled into tcl90.dll instead of using the prebuilt DLLs in the Tcl archive.
+build_desktop.py stops if a program file needs a DLL that is neither in the folder
+nor part of Windows. No program file carries a link time.
 
-The Windows recipe verifies/unpacks the supplied Lean and embedded-Python
-archives and uses the fixed C:\leancalc work directory. It is untested on
-VeriLib's Windows builder. It does not claim the pure-Lean executable sample
-can link LeanCalc's C libraries. After a real native port, it must be extended
-with the supplied MSYS2 CLANG64 sources and offline pacman -U flow, C-library
-builds, timestamp-free PE linking and the complete app test/pack steps.
-No unused MSYS2 sources are declared as though such a port were implemented.
+Native code on Linux and Windows
+--------------------------------
+SRC/NATIVE/bridge.c finds its own files and the main thread on each system. On
+Windows it saves by writing a new file beside the old one, flushing it, and
+swapping it in with ReplaceFileW or MoveFileExW. SRC/NATIVE/pdf_portable.c
+replaces pdf_bridge.m; README.md states its limits. SRC/NATIVE/interchange.c
+gained a ZIP writer, used in place of /usr/bin/zip. SRC/NATIVE/desktop_startup.tcl
+changes the Mac keys, menu texts and closing behaviour. None of this is covered
+by a proof. Excel.lean and OpenDocument.lean choose between /usr/bin/zip (macOS)
+and the ZIP writer; no specification mentions either module.
 
-Linux likewise needs the native port, pinned C-library builds, its X11 system
-packages/tests and the deterministic tar/gzip step before it can produce a
-working release. Docker, Podman and PowerShell are unavailable on this Mac,
-so neither target can be executed here.
+The automated checks install the window's Mac key table and test that. The keys
+Linux and Windows users get are tested by SRC/TEST/check_desktop.py, which needs a
+desktop (or Xvfb) and is therefore not part of the offline recipes.
 
 No signing by VeriLib or published certificate has been requested/obtained.
 Do not tag this as a finished three-platform release until these blockers are

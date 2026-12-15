@@ -83,3 +83,17 @@ README.md / SRC/LEAN/README.txt / SRC/TOOLS/packaging/READINESS.txt / VALIDATION
 Browser fallback also unavailable: the browser attachment was rejected because
 the installed desktop app lacks the required browser network-policy support.
 No credentials were entered or sent to VeriApps.
+
+Linux and Windows, 15 December 2026
+-----------------------------------
+Linux: Debian 12 in Docker, run by VeriLib's own build program: no network, not root,
+two runs that must give the same bytes. Windows: Windows Server 2022, release.ps1 run
+twice. In every run the Lake build and axiom audit passed, and so did the 667 app
+checks, the ODS schema check and the ODS corpus check.
+The packed apps were then unpacked elsewhere and run: LeanCalc --gui-self-test (65
+checks) and SRC/TEST/check_desktop.py. On Linux this was under Xvfb, with and without
+a window manager.
+Not tested: a physical Linux or Windows desktop, the native Windows file dialogs,
+Windows 10 and 11, other Linux distributions, and scaled high-resolution screens.
+The archive hashes are in the pull request that added these builds. They depend on
+the commit time and, on Windows, on the work directory.
