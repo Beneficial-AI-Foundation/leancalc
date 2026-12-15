@@ -62,8 +62,7 @@ Unperformed checks / unresolved release requirements
 Files and warning mapping
 -------------------------
 veriapps-build.toml: missing build-file metadata; SRC/LEAN src_dir fixes the
-  non-root Lake project location. The three platform entries are declared,
-  but Linux/Windows intentionally remain failed builds until ported.
+  non-root Lake project location. The three platform entries are declared.
 SRC/LEAN/lakefile.toml: normal lake build includes the proof library, with
   build artifacts kept under the certified Lake project.
 specs.csv / SRC/TOOLS/check_proofs.py: fully qualified proved theorem names and
@@ -73,8 +72,8 @@ SRC/TOOLS/packaging/check_build.py / check_axioms.py: fresh proof build and fail
   theorem/axiom audit, including sorry/admit rejection.
 SRC/TOOLS/packaging/macos/release.sh / build.py / run_tests.py / pack_zip.py:
   source-based native build, checks, signing restrictions and deterministic ZIP.
-SRC/TOOLS/packaging/linux/build-release.sh / windows/release.ps1: proof checks and
-  explicit native-port failure; never package a misleading partial app.
+SRC/TOOLS/packaging/linux/build-release.sh / windows/release.ps1 / build_desktop.py:
+  Linux and Windows builds with the same proof audit and checks.
 SRC/TOOLS/packaging/sources.json / SOURCES.txt: declared source identities, official
   URLs, hashes and pinning status. Four additional inputs need pinning.
 README.md / SRC/LEAN/README.txt / SRC/TOOLS/packaging/READINESS.txt / VALIDATION.txt:
@@ -92,7 +91,7 @@ twice. In every run the Lake build and axiom audit passed, and so did the 667 ap
 checks, the ODS schema check and the ODS corpus check.
 The packed apps were then unpacked elsewhere and run: LeanCalc --gui-self-test (65
 checks) and SRC/TEST/check_desktop.py. On Linux this was under Xvfb, with and without
-a window manager.
+a window manager, on Debian 12 and Ubuntu 22.04 with only the libraries README.md names.
 Not tested: a physical Linux or Windows desktop, the native Windows file dialogs,
 Windows 10 and 11, other Linux distributions, and scaled high-resolution screens.
 The archive hashes are in the pull request that added these builds. They depend on
