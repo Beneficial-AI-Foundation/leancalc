@@ -89,10 +89,19 @@ Linux: Debian 12 in Docker, run by VeriLib's own build program: no network, not 
 two runs that must give the same bytes. Windows: Windows Server 2022, release.ps1 run
 twice. In every run the Lake build and axiom audit passed, and so did the 667 app
 checks, the ODS schema check and the ODS corpus check.
-The packed apps were then unpacked elsewhere and run: LeanCalc --gui-self-test (65
-checks) and SRC/TEST/check_desktop.py. On Linux this was under Xvfb, with and without
-a window manager, on Debian 12 and Ubuntu 22.04 with only the libraries README.md names.
-Not tested: a physical Linux or Windows desktop, the native Windows file dialogs,
-Windows 10 and 11, other Linux distributions, and scaled high-resolution screens.
+The packed apps were then unpacked elsewhere and run:
+- Linux, under Xvfb, with and without a window manager, on Debian 12 and Ubuntu 22.04
+  with only the libraries README.md names: LeanCalc --gui-self-test passed 65 of 65
+  checks and SRC/TEST/check_desktop.py 27 of 27.
+- Windows Server 2022, on a 1024x768 desktop that nobody can see: check_desktop.py
+  passed 26 of 26 (pdftotext was not there for the 27th) and --gui-self-test 63 of 65.
+  One of the two failures asks for a window at least 1000 pixels wide, which does not
+  fit that screen with its margins. The other presses the Mac key Cmd-U after
+  installing the Mac key table; Windows treats Cmd-U and Ctrl-U as one key, and that
+  table gives Ctrl-U to editing. The key users get, Ctrl-U for underline, is checked
+  by check_desktop.py.
+Not tested: a physical Linux or Windows desktop, how the Windows window looks, the
+native file dialogs, Windows 10 and 11, other Linux distributions, and scaled
+high-resolution screens.
 The archive hashes are in the pull request that added these builds. They depend on
 the commit time and, on Windows, on the work directory.
