@@ -56,9 +56,10 @@ requires Pillow and TeX, which are not supplied by the declared builders.
 README.md and LICENSE are included. No generated app/PDF is committed here.
 
 C compilation uses -g0 and -ffile-prefix-map. Libraries install via DESTDIR
-with a neutral /build prefix; the executable UUID is disabled, library UUIDs
-are retained for Apple linker compatibility, archive dates are fixed, and ad
-hoc signatures omit timestamps. pack_zip.py uses the submission
+with a neutral /build prefix. The executable and both libraries keep the UUID
+that Apple's linker computes: macOS 27 does not start a program without one, and
+macos/check_uuid.py stops the release if it is missing. Archive dates are fixed
+and ad hoc signatures omit timestamps. pack_zip.py uses the submission
 sample's sorted entries, fixed timestamps/modes and symlink handling.
 Two complete fresh recipe runs on macOS 14.6.1 passed all checks and produced
 byte-identical archives. The matching SHA-256 and environment limitations are
