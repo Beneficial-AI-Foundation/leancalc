@@ -47,7 +47,7 @@ pinning; see SOURCES.txt for all inputs, official URLs and SHA-256 hashes.
 
 The recipe builds the existing native executable and GUI, preserves the signed
 Hardened Runtime/device policy, audits library paths, and runs the existing
-654 automated checks plus the ODS schema/corpus checks before packing.
+667 automated checks plus the ODS schema/corpus checks before packing.
 GUI interaction and optional Apple Numbers integration require separate tests.
 The release omits the generated icon and PDF manual; their original build
 requires Pillow and TeX, which are not supplied by the declared builders.

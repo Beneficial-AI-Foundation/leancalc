@@ -73,7 +73,7 @@ Generated apps and build files are intentionally excluded from Git.
 
 Tests and documentation
 -----------------------
-The current local build passes 654 named automated checks, including 17
+The current local build passes 667 named automated checks, including 17
 file-opening checks and 51 file-format/formatting checks and 15 checked-persistence checks. For a standalone recheck and PDF build:
 
 ```

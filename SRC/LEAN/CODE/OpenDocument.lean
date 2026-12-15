@@ -86,12 +86,23 @@ def repeated (n : Node) (key : String) : Except String Nat := do
   if count == 0 || count > 1048576 then throw "Repeated rows or cells exceed limits."
   return count
 
+/-- Text properties that may be skipped without changing how a cell looks in LeanCalc.
+LibreOffice writes many of these into every style it saves: properties set to "off"
+(`false`, `none`, `normal`), the copies of the font settings for Asian and complex
+scripts, and the finer details of underline and strike-through, which LeanCalc draws
+in one way only. Anything else is still refused. -/
+def ignorableTextProperty (key value : String) : Bool :=
+  ["false","none","normal"].contains value || key.endsWith "-asian" || key.endsWith "-complex" ||
+  ["style:text-underline-type","style:text-underline-width","style:text-underline-color",
+   "style:text-line-through-type","style:text-line-through-width","style:text-line-through-color"].contains key
+
 def readStyle (root : Node) (name : String) (cell : Nat) : Except String CellStyle := do
   if name == "" then return {cell:=cell}
   let some style := (descendants root "style:style").find? (fun n => attr n "style:name" == name) | throw ("Unknown cell style: "++name)
   let props := (descendants style "style:text-properties").headD default
-  for (key,_) in props.attrs do
-    if !["fo:font-weight","fo:font-family","fo:font-size","style:font-name","fo:font-style","fo:color","style:text-underline-style","style:text-line-through-style"].contains key then throw ("Unsupported text style property: "++key)
+  for (key,value) in props.attrs do
+    if !["fo:font-weight","fo:font-family","fo:font-size","style:font-name","fo:font-style","fo:color","style:text-underline-style","style:text-line-through-style"].contains key
+        && !ignorableTextProperty key value then throw ("Unsupported text style property: "++key)
   if !(descendants style "style:paragraph-properties").isEmpty then throw "Per-cell paragraph alignment is outside the supported ODS subset."
   let cellProps := (descendants style "style:table-cell-properties").headD default
   for (key,_) in cellProps.attrs do
@@ -114,10 +125,37 @@ def readStyle (root : Node) (name : String) (cell : Nat) : Except String CellSty
   return {cell:=cell,numberFormat:=numberFormat,bold:=(attr props "fo:font-weight" == "bold"),italic:=(attr props "fo:font-style" == "italic"),underline:=(attr props "style:text-underline-style" "none" != "none"),strike:=(attr props "style:text-line-through-style" "none" != "none"),foreground:=attr props "fo:color" "#202124",background:=attr cellProps "fo:background-color" "#ffffff",fontFamily:=if family == "" then "default" else family,fontSize:=sizeQ.floor.toNat}
 
 
+/-- ODS features outside the supported subset, each with the plain words used to
+name it when a file is refused. -/
+def unsupportedFeatures : List (String × String) := [
+  ("draw:frame","pictures, charts or other drawings"),
+  ("table:covered-table-cell","merged cells"),
+  ("table:named-expressions","named ranges"),
+  ("table:content-validations","data validation rules"),
+  ("office:script","macros"),
+  ("office:annotation","cell comments"),
+  ("table:database-ranges","database ranges"),
+  ("table:tracked-changes","tracked changes"),
+  ("table:shapes","drawn shapes"),
+  ("table:data-pilot-tables","pivot tables"),
+  ("table:table-source","a sheet linked to another file"),
+  ("table:consolidation","data consolidation"),
+  ("table:scenario","scenarios"),
+  ("table:cell-range-source","a cell range linked to another file"),
+  ("table:detective","formula auditing marks"),
+  ("text:a","links inside cells"),
+  ("text:span","text with mixed formatting inside one cell")]
+
+/-- Elements that only hold a list. Programs such as LibreOffice write them into every
+file, empty; an empty one uses no feature, so only one with entries is refused. -/
+def containers : List String :=
+  ["table:named-expressions","table:content-validations","table:database-ranges","table:data-pilot-tables","table:shapes"]
+
 def decode (root : Node) : Except String Book := do
   if root.tag != "office:document-content" then throw "Not an ODS content document."
-  for tag in ["draw:frame","table:covered-table-cell","table:named-expressions","table:content-validations","office:script","office:annotation","table:database-ranges","table:tracked-changes","table:shapes","table:data-pilot-tables","table:table-source","table:consolidation","table:scenario","table:cell-range-source","table:detective","text:a","text:span"] do
-    if !(descendants root tag).isEmpty then throw ("Unsupported ODS feature: "++tag++". The original file is unchanged.")
+  for (tag,name) in unsupportedFeatures do
+    if (descendants root tag).any (fun n => !(containers.contains tag) || !n.children.isEmpty) then
+      throw ("This ODS file uses "++name++", which LeanCalc does not support. The original file is unchanged.")
   for n in descendants root "table:null-date" do
     if attr n "table:date-value" != "1899-12-30" then throw "Unsupported ODS date epoch."
   let tables := descendants root "table:table"

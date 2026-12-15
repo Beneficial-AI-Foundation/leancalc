@@ -168,7 +168,9 @@ def main():
     if options.gui_test:
         run(binaries / 'LeanCalc', '--gui-self-test')
     run(sys.executable, SOURCE / 'TOOLS/build_document.py')
-    shutil.copy2(ROOT / 'LeanCalc.pdf', resources / 'LeanCalc.pdf')
+    # The app carries the user guide only; the development notes stay in the repository.
+    (resources / 'LeanCalc.pdf').unlink(missing_ok=True)
+    shutil.copy2(ROOT / 'tmp/pdfs/leancalc-guide/LeanCalcGuide.pdf', resources / 'LeanCalc-UserGuide.pdf')
     sign_app()
     run(sys.executable, SOURCE / 'TOOLS/verify_device_policy.py')
     zip_path = ROOT / 'dist/LeanCalc-AppleSilicon.zip'

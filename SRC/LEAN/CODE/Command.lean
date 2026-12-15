@@ -35,6 +35,11 @@ def goToSheet (index : Nat) : Engine Unit := do
     editHome.set (if index == home.1 then none else some home)
     cmd #["set", "::calcDraft", draft]
     cmd #["set", "::calcEditing", "1"]
+    -- On another sheet there is no cell to draw the editing box over.
+    cmd #["set", "::calcAway", if index == home.1 then "0" else "1"]
+    -- The cell-name box keeps naming the cell the formula belongs to.
+    cmd #[".addr", "configure", "-text", address home.2]
+    cmd #["calcPlaceEditor"]
     cmd #[".grid.editor", "configure", "-state", "normal", "-textvariable", "::calcDraft"]
     cmd #["focus", ".formula"]
     cmd #[".formula", "icursor", "end"]
@@ -51,7 +56,9 @@ def chooseSavePath (old : String) : Engine String := do
   let name := if old == "" then "Untitled."++ext else
     let name := (System.FilePath.mk old).fileName.getD ("Untitled."++ext)
     if FileFormats.extension old == "xls" then (name.dropEnd 3).toString++"xlsx" else name
-  let chosen ← tk #["tk_getSaveFile","-title","Save spreadsheet","-defaultextension","."++ext,"-initialfile",name,"-filetypes",FileFormats.saveTypes]
+  -- Open the window in the document's own folder, not wherever a file window was last used.
+  let folder := if old == "" then #[] else #["-initialdir", ((System.FilePath.mk old).parent.getD ".").toString]
+  let chosen ← tk (#["tk_getSaveFile","-title","Save spreadsheet","-defaultextension","."++ext,"-initialfile",name,"-filetypes",FileFormats.saveTypes] ++ folder)
   let path := FileFormats.typedSavePath chosen name ext
   if path == chosen then return chosen
   -- The Save window asked about replacing the name it built, not the one the user typed.
@@ -620,7 +627,7 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
     if path != "" then
       atomicWrite path ((Phase2.exportCSV (← model.get) delimiter (some (Incremental.forValues (← model.get).book))).toUTF8)
     refresh
-  | .help => cmd #["tk_messageBox","-title","LeanCalc help","-message","Click and type; F2 or Ctrl+U edits. Enter/Tab commit; Escape cancels.\nCmd+O opens; Cmd+W closes with a save prompt; Cmd+S saves; Cmd+N creates a new workbook. Cmd+Y redoes. Ctrl+G/F5 goes to a cell or range; Cmd+1 opens Format Cells.\nCmd+arrows jump to data edges; add Shift to extend. Cmd+A selects all; Shift+Space selects rows; Ctrl+Space selects columns. Ctrl+Page Up/Down switches sheets; Shift+F11 adds one. Cmd+Return fills the selection with the current entry.\nShift-click, Shift-arrows or drag select a rectangle. Cmd+C/X/V copy, cut and paste cells; Cmd+D/R fill down/right.\nChoose sheets below the grid. Sheet menu adds, renames, deletes sheets and inserts/deletes rows or columns.\nReferences: A1, $A$1, A$1, $A1, Sheet2!A1, 'Annual total'!B2.\nFunctions: SUM, AVERAGE, MIN/MAX, COUNT, IF/IFERROR; SIN/COS/TAN, ABS, SQRT, POWER, LOG, ROUND, MEDIAN, STDEV and more.\nInsert menu: names, charts, images, pivots, pure custom functions. Data menu: validation, conditional formats, function packs, find, sort and filter. Toolbar: font, size, bold, italic, underline, colors and number formats. Cmd+B/I/U toggles emphasis. Format menu: additional formatting and columns. Sheet menu: expand to 1,000 rows.\nFile menu: Open and Save native, CSV, TSV, ODS, XLSX or Numbers files. Export PDF saves the active sheet. Save .lcalc for native precision. Comparisons: = <> < <= > >=.\nCSV Open detects comma or semicolon and remembers it for Save. XLS/Numbers conversion requires Apple Numbers.\nNative files save all sheets. Cmd+Z / Shift+Cmd+Z undo/redo across sheets.\nThe bundled LeanCalc.pdf contains reference-adjustment and CSV rules."]
+  | .help => cmd #["tk_messageBox","-title","LeanCalc help","-message","Click and type; F2 or Ctrl+U edits. Enter/Tab commit; Escape cancels.\nCmd+O opens; Cmd+W closes with a save prompt; Cmd+S saves; Cmd+N creates a new workbook. Cmd+Y redoes. Ctrl+G/F5 goes to a cell or range; Cmd+1 opens Format Cells.\nCmd+arrows jump to data edges; add Shift to extend. Cmd+A selects all; Shift+Space selects rows; Ctrl+Space selects columns. Ctrl+Page Up/Down switches sheets; Shift+F11 adds one. Cmd+Return fills the selection with the current entry.\nShift-click, Shift-arrows or drag select a rectangle. Cmd+C/X/V copy, cut and paste cells; Cmd+D/R fill down/right.\nChoose sheets below the grid. Sheet menu adds, renames, deletes sheets and inserts/deletes rows or columns.\nReferences: A1, $A$1, A$1, $A1, Sheet2!A1, 'Annual total'!B2.\nFunctions: SUM, AVERAGE, MIN/MAX, COUNT, IF/IFERROR; SIN/COS/TAN, ABS, SQRT, POWER, LOG, ROUND, MEDIAN, STDEV and more.\nInsert menu: names, charts, images, pivots, pure custom functions. Data menu: validation, conditional formats, function packs, find, sort and filter. Toolbar: font, size, bold, italic, underline, colors and number formats. Cmd+B/I/U toggles emphasis. Format menu: additional formatting and columns. Sheet menu: expand to 1,000 rows.\nFile menu: Open and Save native, CSV, TSV, ODS, XLSX or Numbers files. Export PDF saves the active sheet. Save .lcalc for native precision. Comparisons: = <> < <= > >=.\nCSV Open detects comma or semicolon and remembers it for Save. XLS/Numbers conversion requires Apple Numbers.\nNative files save all sheets. Cmd+Z / Shift+Cmd+Z undo/redo across sheets.\nThe bundled The user guide, LeanCalc-UserGuide.pdf inside the app, has the reference-adjustment and CSV rules."]
 
 /-- The decoder: turn the words sent by the window into a command. It is not
 given the state, so it cannot depend on it. Unknown words are no command. -/

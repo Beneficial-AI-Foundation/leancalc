@@ -321,6 +321,57 @@ def interactionTests : IO Unit := do
   finally IO.FS.removeFile path
   IO.println s!"{← passed.get} interaction checks passed (headless widget adapters)."
 
+/-- Desktop-suite checks for pasting several lines while a cell is being edited. -/
+def guiPasteTests : IO Unit := do
+  -- Review feedback MAC-5: pasting several lines while a cell is being edited.
+  model.set (singleModel (Sheet.blank 2600)); saved.set (← model.get).book
+  selected.set 0; selectionAnchor.set none; refresh
+  script "update; clipboard clear; clipboard append \"one\\ntwo\\nthree\"; focus -force .grid; update; event generate .grid <F2>; update"
+  let editingBefore ← tk #["set","::calcEditing"]
+  script "event generate [focus] <Command-v>; update"
+  let filled := (← model.get).sheet
+  check "GUI pasting three lines into an empty cell being edited fills three cells downwards"
+    (editingBefore == "1" && filled[0]! == "one" && filled[26]! == "two" && filled[52]! == "three" && (← tk #["set","::calcEditing"]) == "0")
+  script "set ::pasteAsked {}; set ::pasteAnswer yes; proc tk_messageBox {args} {lappend ::pasteAsked [dict get $args -message]; return $::pasteAnswer}"
+  dispatch #["goto","C1"]
+  script "update; focus -force .grid; update"
+  for key in ["a","b"] do script ("event generate [focus] <KeyPress> -keysym " ++ key ++ "; update")
+  script "event generate [focus] <Command-v>; update"
+  let asked ← tk #["set","::pasteAsked"]
+  let filled := (← model.get).sheet
+  script "focus -force .grid; event generate .grid <Command-z>; update"
+  let undone := (← model.get).sheet
+  check "GUI pasting lines into a cell that has text asks first; Yes fills downwards in one Undo step"
+    (asked == "{Paste 3 lines into 3 cells going down?}" && filled[2]! == "one" && filled[28]! == "two" && filled[54]! == "three" &&
+     undone[2]! == "" && undone[28]! == "" && undone[54]! == "")
+  dispatch #["goto","E1"]
+  script "update; focus -force .grid; update; set ::pasteAnswer no; event generate [focus] <KeyPress> -keysym a; update; event generate [focus] <Command-v>; update"
+  let kept ← tk #["set","::calcDraft"]
+  let stillEditing ← tk #["set","::calcEditing"]
+  dispatch #["cancel"]
+  check "GUI answering No keeps the pasted text in the one cell being edited"
+    (kept.startsWith "aone" && stillEditing == "1" && (← model.get).sheet[30]! == "")
+  dispatch #["goto","G1"]
+  script "update; focus -force .grid; update; set ::pasteAnswer cancel; event generate [focus] <KeyPress> -keysym a; update; event generate [focus] <Command-v>; update"
+  let untouched ← tk #["set","::calcDraft"]
+  dispatch #["cancel"]
+  check "GUI answering Cancel pastes nothing" (untouched == "a" && (← model.get).sheet[6]! == "" && (← model.get).sheet[32]! == "")
+  -- Hands-on finding of 14 December 2026: the editing box is not drawn on a sheet the formula does not belong to.
+  model.set {book:=#[{name:="First",cells:=emptySheet},{name:="Second",cells:=emptySheet}]}
+  saved.set (← model.get).book
+  selected.set 2; selectionAnchor.set none; refresh
+  script "update"
+  dispatch #["type","=SUM("]
+  dispatch #["sheet","1"]
+  script "update"
+  let onOtherSheet ← tk #["winfo","ismapped",".grid.editor"]
+  let nameOnOtherSheet ← tk #[".addr","cget","-text"]
+  dispatch #["sheet","0"]
+  script "update"
+  let backHome ← tk #["winfo","ismapped",".grid.editor"]
+  dispatch #["cancel"]
+  check "GUI no editing box is drawn on another sheet while a cell is picked there; it returns with the home sheet" (onOtherSheet == "0" && backHome == "1" && nameOnOtherSheet == "C1")
+
 def guiTests : IO Unit := do
   IO.FS.createDirAll "tmp"
   IO.FS.writeFile "tmp/gui-self-test.log" ""
@@ -354,6 +405,15 @@ def guiTests : IO Unit := do
   dispatch #["select", "99", "26"]
   cmd #["update"]
   check "GUI navigation reveals far-right bottom cell" ((← tk #["winfo", "ismapped", ".grid.editor"]) == "1")
+  -- Review feedback of 14 December 2026, MAC-4 and MAC-2.
+  script "set ::opened 0; set ::openedAs [wm geometry .]; catch {regexp {^([0-9]+)x([0-9]+)\\+(-?[0-9]+)\\+(-?[0-9]+)$} $::openedAs -> w h x y; set ::opened [expr {$w >= 1000 && $h >= 600 && $x >= 0 && $y >= 0 && $x+$w <= [winfo screenwidth .] && $y+$h <= [winfo screenheight .]}]}"
+  note ("NOTE first window: " ++ (← tk #["set","::openedAs"]) ++ " on a main display of " ++ (← tk #["winfo","screenwidth","."]) ++ "x" ++ (← tk #["winfo","screenheight","."]))
+  check "GUI first window opens at a usable size, wholly on the main display" ((← tk #["set","::opened"]) == "1")
+  script "rename calcChoose calcChooseShipped; proc calcChoose {message detail default cancel args} {lappend ::dialogs $args; return $cancel}; set ::dialogs {}; tk_messageBox -icon error -title LeanCalc -message $::calcConflictMessage; set ::promptAnswer [tk_messageBox -type yesnocancel -icon question -message {Save changes to this workbook?}]"
+  check "GUI a refused Save on a changed file, and the unsaved-changes question, show windows with named choices" ((← tk #["set","::dialogs"]) == "{Cancel {Save As...}} {{Don't Save} Cancel Save}" && (← tk #["set","::promptAnswer"]) == "cancel")
+  -- The shipped window itself: build it, press its default button, and read the answer.
+  script "after 300 {if {[winfo exists .choice.f.buttons.b2]} {set ::choiceText [.choice.f.message cget -text]|[.choice.f.buttons.b0 cget -text]|[.choice.f.buttons.b2 cget -default]; .choice.f.buttons.b2 invoke}}; set ::choiceResult [calcChooseShipped {Question?} {Detail.} 2 1 One Two Three]"
+  check "GUI the choice window shows its message and buttons and returns the button pressed" ((← tk #["set","::choiceResult"]) == "2" && (← tk #["set","::choiceText"]) == "Question?|One|active" && (← tk #["winfo","exists",".choice"]) == "0")
   script "lassign [.grid bbox 99 Z] x y w h; set ::editorAligned [expr {[winfo x .grid.editor] == $x && [winfo y .grid.editor] == $y && [winfo width .grid.editor] == $w && [winfo height .grid.editor] == $h}]"
   check "GUI active outline matches cell bounds" ((← tk #["set", "::editorAligned"]) == "1")
   -- Bug 16 of 12 December 2026: real key presses in the last column, scrolled fully right.
@@ -420,7 +480,7 @@ def guiTests : IO Unit := do
   check "GUI Command-V fills a selected range and adjusts formula references" ((← model.get).sheet[29]! == "=C2+1" && (← model.get).sheet[56]! == "=D3+1")
   script "event generate .grid <Command-z>; event generate .grid <Command-y>; update"
   check "GUI Command-Y restores a range paste after Undo" ((← model.get).sheet[56]! == "=D3+1")
-  script "event generate .grid <Command-1>; update"
+  script "event generate .grid <Command-Key-1>; update"
   check "GUI Command-1 opens Format Cells" ((← tk #["winfo","exists",".cellformat"]) == "1")
   -- Bug 17 of 12 December 2026: Done must hand the keyboard back to the grid.
   script ".cellformat.body.done invoke; update"
@@ -503,6 +563,7 @@ def guiTests : IO Unit := do
       shownAfterDelete := shownAfterDelete.push ((← tk #[".grid.editor","get"]) ++ "|" ++ (← tk #["set","::calcEditing"]) ++ "|" ++ (← tk #[".grid","set","0","B"]) ++ "|" ++ (← model.get).sheet[0]! ++ "|" ++ (← model.get).sheet[1]!)
   note ("NOTE after Delete column (editor|editing|B1): " ++ toString shownAfterDelete)
   check "GUI selected cell shows its value, not its formula, after Delete column" (shownAfterDelete.all (fun t => t == "6|0|6|2|=A1*3"))
+  guiPasteTests
   -- Bug 14, the rest: the grid shows the end of a chain longer than the depth limit.
   model.set (singleModel ((List.range 2999).foldl (fun s k => put s (k+1) ("=" ++ address k ++ "+1")) (put (Sheet.blank 26000) 0 "1")))
   saved.set (← model.get).book
@@ -887,6 +948,7 @@ def formulaPickingTests : IO Unit := do
   dispatch #["sheet","1"]
   check "A sheet tab clicked while a formula is being typed keeps the formula open" ((← model.get).active == 1 && (← model.get).book[0]!.cells[2]! == "" &&
     (← model.get).undo.isEmpty && (← tk #["set","::calcDraft"]) == "=SUM(" && (← tk #["set","::calcEditing"]) == "1" && (← editHome.get) == some (0,2))
+  let awayDuring ← tk #["set","::calcAway"]
   cmd #["calcClick","2","1"]
   cmd #["calcRelease","2","1"]
   check "A cell picked on another sheet is added with its sheet name" ((← tk #["set","::calcDraft"]) == "=SUM('Other sheet'!B2" && (← model.get).active == 1)
@@ -894,6 +956,9 @@ def formulaPickingTests : IO Unit := do
   dispatch #["enter"]
   check "Enter stores the formula in the cell it was started in and returns there" ((← model.get).active == 0 && (← model.get).book[0]!.cells[2]! == "=SUM('Other sheet'!B2)" &&
     Phase2.cellDisplay (← model.get).book 0 2 == "7" && (← model.get).book[1]!.cells[0]! == "5" && (← editHome.get).isNone && (← selected.get) == 28)
+  -- Hands-on finding of 14 December 2026: no editing box is drawn on the other sheet.
+  check "While a cell on another sheet is being picked, the window is told not to draw an editing box there"
+    (awayDuring == "1" && (← tk #["set","::calcAway"]) == "0")
   dispatch #["select","0","4"]
   dispatch #["type","=SUM("]
   dispatch #["sheet","1"]
@@ -924,6 +989,13 @@ def saveTabsTests : IO Unit := do
     refresh
     cmd #["set","::saveTestPath",csv]
     let persisted ← saveFile true
+    -- Bug 21 of 14 December 2026: Save As starts in the document's own folder.
+    let untitledOptions ← tk #["set","::saveOptions"]
+    discard <| saveFile true
+    let folder := ((System.FilePath.mk csv).parent.getD ".").toString
+    check "Save As opens in the folder of the open document, and names no folder for a new workbook"
+      ((← tk #["dict","exists",untitledOptions,"-initialdir"]) == "0" &&
+       (← tk #["dict","get",← tk #["set","::saveOptions"],"-initialdir"]) == folder)
     check "Save As with a CSV suffix writes quoted UTF-8 CSV values" ((← IO.FS.readFile csv) == "5,\"a,\"\"λ\"\"\"\r\n")
     check "Confirmed CSV Save As becomes the saved document path" (persisted && (← filePath.get) == csv && (← model.get).book == (← saved.get))
     check "Save dialog permits both native and CSV filename extensions" ((← tk #["dict","get",← tk #["set","::saveOptions"],"-filetypes"]) == FileFormats.saveTypes)
@@ -1073,6 +1145,14 @@ def stage3InteractionTests : IO Unit := do
     windowSize "" == none && windowSize "99999x700" == none && windowSize "/etc/passwd" == none)
   let sizeFile := System.FilePath.mk ((← IO.FS.realPath (← tk #["file","dirname",← tk #["file","normalize","tmp/x"]])).toString) / "window-size-test" / "window-size.txt"
   if ← sizeFile.pathExists then IO.FS.removeFile sizeFile
+  -- This group runs without a window. Load the two window scripts under test into a
+  -- namespace of their own, so that the grid code of this group does not start using
+  -- their drawing procedures, and make only the procedures under test visible.
+  script "namespace eval ::tk::mac {}; proc bind {args} {}; proc winfo {what args} {switch -- $what {screenwidth {return 1512} screenheight {return 982} default {return 0}}}"
+  script "proc unknown {args} {return {}}"
+  script ("namespace eval ::shipped {" ++ gridLayoutScript ++ "\n}")
+  script ("namespace eval ::shipped {" ++ shortcutsScript ++ "\n}")
+  script "rename unknown {}; foreach name {calcWindowPlacement calcPlaceWindow calcClipboardLines calcDocumentPath calcConflictChoice calcSaveConflict} {interp alias {} $name {} ::shipped::$name}"
   script "set ::wmCalls {}; interp alias {} wm {}; proc wm {args} {if {$args eq {geometry .}} {return 900x700+10+20}; lappend ::wmCalls $args; return {}}; proc tk_messageBox {args} {return no}"
   restoreWindowSize
   let first ← tk #["set","::wmCalls"]
@@ -1088,8 +1168,42 @@ def stage3InteractionTests : IO Unit := do
   let third ← tk #["set","::wmCalls"]
   windowSizeFile.set none
   IO.FS.removeFile sizeFile
-  check "Closing stores the window size and the next start restores it" (first == "{geometry . 1080x680}" && stored == "900x700\n" &&
-    second == "{geometry . 900x700}" && third == "{geometry . 1080x680}")
+  let screen := #[← tk #["winfo","screenwidth","."], ← tk #["winfo","screenheight","."]]
+  let standard := "{geometry . " ++ (← tk (#["calcWindowPlacement",""] ++ screen)) ++ "}"
+  let restored := "{geometry . " ++ (← tk (#["calcWindowPlacement","900x700"] ++ screen)) ++ "}"
+  check "Closing stores the window size and the next start restores it" (first == standard && stored == "900x700\n" &&
+    second == restored && third == standard)
+  -- Review feedback of 14 December 2026, MAC-4: the first window is a usable size, centred, on screen.
+  check "The start-up window is a usable size, centred and never larger than the screen"
+    ((← tk #["calcWindowPlacement","","1512","982"]) == "1134x765+189+72" &&
+     (← tk #["calcWindowPlacement","900x700","1512","982"]) == "900x700+306+94" &&
+     (← tk #["calcWindowPlacement","2000x1500","800","600"]) == "760x480+20+40" &&
+     (← tk #["calcWindowPlacement","","3840","2160"]) == "1600x1000+1120+386" &&
+     (← tk #["calcWindowPlacement","x; exit","1512","982"]) == "1134x765+189+72")
+  -- MAC-2: the window shown when Save finds the file changed on disk.
+  script "proc wm {args} {return $::fakeTitle}; set ::fakeTitle {* LeanCalc 0.6.2 - /tmp/my book.lcalc}"
+  let tied ← tk #["calcDocumentPath"]
+  script "set ::fakeTitle {LeanCalc 0.6.2 - Untitled}"
+  let untied ← tk #["calcDocumentPath"]
+  check "The file-changed window knows the workbook's file and what each button sends"
+    (tied == "/tmp/my book.lcalc" && untied == "" &&
+     (← tk #["calcConflictChoice","0","/tmp/my book.lcalc"]) == "calc saveas" &&
+     (← tk #["calcConflictChoice","1","/tmp/my book.lcalc"]) == "calc opendocuments {/tmp/my book.lcalc}" &&
+     (← tk #["calcConflictChoice","2","/tmp/my book.lcalc"]) == "" &&
+     (← tk #["calcConflictChoice","1",""]) == "" && (← tk #["calcConflictChoice","-1","/x"]) == "")
+  script "proc ::shipped::calcChoose {message detail default cancel args} {lappend ::dialogs [list $args [lindex $args $default] [lindex $args $cancel]]; return $::pick}; proc after {args} {lappend ::sent [lrange $args 1 end]}; set ::dialogs {}; set ::sent {}"
+  script "set ::fakeTitle {LeanCalc 0.6.2 - /tmp/a.lcalc}; foreach ::pick {0 1 2 -1} {calcSaveConflict}; set ::fakeTitle {LeanCalc 0.6.2 - Untitled}; foreach ::pick {0 1} {calcSaveConflict}"
+  check "The file-changed window offers Save As, Reload and Cancel, and no Reload for a workbook with no file"
+    ((← tk #["lindex",← tk #["set","::dialogs"],"0"]) == "{Reload Cancel {Save As...}} {Save As...} Cancel" &&
+     (← tk #["lindex",← tk #["set","::dialogs"],"4"]) == "{Cancel {Save As...}} {Save As...} Cancel" &&
+     (← tk #["set","::sent"]) == "{{calc opendocuments /tmp/a.lcalc}} {{calc saveas}} {{calc saveas}}")
+  script "proc ::shipped::calcChoose {message detail default cancel args} {return $::pick}; set ::answers {}; foreach ::pick {0 1 2 -1} {lappend ::answers [::shipped::calcSavePrompt]}"
+  check "The unsaved-changes window reads Don't Save, Cancel, Save and answers as the old one did" ((← tk #["set","::answers"]) == "no cancel yes cancel")
+  -- MAC-5: text of several lines pasted while a cell is being edited.
+  check "Text counts as several lines only when a line break is inside it"
+    ((← tk #["calcClipboardLines","one\ntwo\nthree"]) == "3" && (← tk #["calcClipboardLines","one\r\ntwo\r\n"]) == "2" &&
+     (← tk #["calcClipboardLines","a\rb"]) == "2" && (← tk #["calcClipboardLines","one\n"]) == "0" &&
+     (← tk #["calcClipboardLines","one\ttwo"]) == "0" && (← tk #["calcClipboardLines",""]) == "0")
   IO.println s!"{← passed.get} Phase 3 interaction checks passed."
 
 def featureInteractionTests : IO Unit := do
@@ -1247,6 +1361,10 @@ def fileFormatTests (numbers : Bool := false) : IO Unit := do
     check "XLSX formulas recalculate after a round trip" (Phase2.cellDisplay book 1 0 == "7")
     check "XLSX preserves literal formula-looking text and Unicode" (book[0]!.cells[26]! == "'=SUM(A1:A2)" && book[0]!.cells[27]! == "λ & <text>")
     check "XLSX preserves fonts emphasis and RGB colors" (Presentation.styleAt book[0]! 0 == st)
+    -- Bug 19 of 14 December 2026: LibreOffice writes General as a custom number format.
+    let (general,_) ← Excel.read "SRC/fixtures/libreoffice/saved-by-libreoffice.xlsx"
+    check "General numbers in an XLSX saved by LibreOffice stay General"
+      (general.size == 3 && !general[0]!.styles.isEmpty && general[0]!.styles.all (fun s => s.numberFormat == "general"))
     check "XLSX retains column width and alignment" (book[0]!.columns[0]!.width == 146 && book[0]!.columns[0]!.alignment == "center")
     check "New XLSX files carry LeanCalc provenance" (← FileFormats.isOurs xlsx)
     let foreign := (dir / "foreign.xlsx").toString
@@ -1419,6 +1537,8 @@ def rangeShortcutTests : IO Unit := do
   -- replaced. This checks the keyboard-to-command wiring without a desktop.
   script "namespace eval ::tk::mac {}; array set ::bindings {}; proc bind {w key handler} {set ::bindings($w,$key) $handler}; foreach menu {file edit format data} {interp alias {} .menu.$menu {} noop}; proc winfo {op w} {if {$op eq {toplevel}} {return .}; if {$op eq {class}} {return Entry}}; proc event {args} {set ::lastEvent $args}; set ::lastEvent {}"
   script shortcutsScript
+  -- No window here: the unsaved-changes question is answered "Don't Save" (its first button).
+  script "proc calcChoose {message detail default cancel args} {return 0}"
   cmd #["calcSetupShortcuts"]
   check "Open Close Save and Redo shortcuts are installed on the grid" ((← tk #["set","::bindings(.grid,<Command-o>)"]) == "if {[calcShortcut %W open]} {break}" && (← tk #["set","::bindings(.grid,<Command-w>)"]) == "if {[calcShortcut %W close]} {break}" && (← tk #["set","::bindings(.grid,<Command-y>)"]) == "if {[calcShortcut %W redo]} {break}")
   selected.set 0; selectionAnchor.set none; model.set (singleModel (put emptySheet 0 "=SUM(B1:C1)")); refresh

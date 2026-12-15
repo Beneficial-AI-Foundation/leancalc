@@ -49,6 +49,8 @@ def numFormat (root : Node) (id : Nat) : String := Id.run do
   if id == 11 then return "scientific"
   let fmt := ((descendants root "x:numFmt").find? (fun n => localAttr n "numFmtId" == toString id)).getD default
   let code := (localAttr fmt "formatCode").toLower
+  -- LibreOffice and Numbers write General (and plain Text) as a custom format.
+  if code == "general" || code == "@" then return "general"
   if code.contains 'y' || code.contains 'd' then return "date"
   if code.contains '%' then return "percent"
   if code.contains '$' then return "currency"

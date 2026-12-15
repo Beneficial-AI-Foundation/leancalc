@@ -198,3 +198,22 @@ proc calcRelease {x y} {
     }
     return [calcBodyRelease $x $y]
 }
+
+# Size and place the main window at start-up. The size is the one remembered
+# from last time, or a standard size that grows with the screen; it is never
+# larger than the main display, and the window is centred there so that it
+# does not open small in a corner or on another display.
+proc calcWindowPlacement {size screenWidth screenHeight} {
+    if {![regexp {^([0-9]+)x([0-9]+)$} $size -> width height]} {
+        set width [expr {max(1080, min(1600, int($screenWidth*0.75)))}]
+        set height [expr {max(680, min(1000, int($screenHeight*0.78)))}]
+    }
+    set width [expr {max(640, min($width, $screenWidth-40))}]
+    set height [expr {max(360, min($height, $screenHeight-120))}]
+    set x [expr {max(0, ($screenWidth-$width)/2)}]
+    set y [expr {max(30, ($screenHeight-$height)/3)}]
+    return ${width}x${height}+$x+$y
+}
+proc calcPlaceWindow {size} {
+    wm geometry . [calcWindowPlacement $size [winfo screenwidth .] [winfo screenheight .]]
+}

@@ -19,19 +19,10 @@ static Tcl_Interp *interp;
 static int diagnostics;
 static int tracing_startup;
 static FILE *diagnostic_stream;
-/* Log Finder launches beside the app when that directory is writable. This
-   needs no Terminal and survives Tk replacing stdout/stderr with /dev/null. */
-static void start_finder_diagnostics(const char *executable_directory) {
-    if (diagnostics || isatty(STDIN_FILENO)) return;
-    char path[PATH_MAX];
-    if (snprintf(path,sizeof(path),"%s/../../../LeanCalc-Finder-startup.log",
-                 executable_directory) >= sizeof(path)) return;
-    int fd = open(path,O_WRONLY|O_CREAT|O_TRUNC|O_CLOEXEC|O_NOFOLLOW,0600);
-    if (fd < 0) return;
-    diagnostic_stream = fdopen(fd,"w");
-    if (!diagnostic_stream) { close(fd); return; }
-    diagnostics = tracing_startup = 1;
-}
+/* LeanCalc writes no log or diagnostics file of its own accord. The start-up
+   trace below is produced only when the user asks for it by setting the
+   environment variable LEANCALC_DIAGNOSTICS, and then goes to standard error,
+   never to a file chosen by the app. */
 static void trace_startup(const char *stage) {
     if (!diagnostics) return;
     fprintf(diagnostic_stream, "[LeanCalc pid=%d main-thread=%d] %s\n",
@@ -50,7 +41,7 @@ __attribute__((constructor)) static void calc_configure_main_thread(void) {
         diagnostic_stream = fdopen(dup(STDERR_FILENO), "w");
         if (!diagnostic_stream) { diagnostics = 0; tracing_startup = 0; }
     }
-    trace_startup("native executable entered (diagnostic build 0.6.1)");
+    trace_startup("native executable entered");
 }
 lean_object *calc_is_main_thread(void) {
     return lean_io_result_mk_ok(lean_box(pthread_main_np() != 0));
@@ -93,10 +84,7 @@ lean_object *calc_tk_init(uint8_t gui) {
         char *slash = strrchr(resolved, '/');
         if (slash) {
             *slash = 0;
-            if (gui) {
-                start_finder_diagnostics(resolved);
-                trace_startup("native GUI startup: LeanCalc 0.6.2");
-            }
+            if (gui) trace_startup("native GUI startup: LeanCalc 0.6.2");
             snprintf(library,sizeof(library),"%s/../Resources/tcl9.0",resolved);
             if (access(library,R_OK)==0) setenv("TCL_LIBRARY",library,1);
             snprintf(library,sizeof(library),"%s/../Resources/tk9.0",resolved);

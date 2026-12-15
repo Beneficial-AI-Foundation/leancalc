@@ -8,7 +8,7 @@
       "sha256": "35b5d15e649c6c498210e6eb25db7f2ae5bf3d23fce811dfbd528414470dcaaf",
       "expected": "reject",
       "reason": "outside declared import subset; precise diagnostic recorded by corpus test",
-      "diagnostic": "table:content-validations"
+      "diagnostic": "data validation rules"
     },
     {
       "file": "SubtotalsSampleFile.ods",

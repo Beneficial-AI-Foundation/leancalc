@@ -24,7 +24,12 @@ on run argv
                 if outputKind is "numbers" then
                     save convertedDocument in outputFile
                 else
-                    export convertedDocument to outputFile as Microsoft Excel
+                    -- Leave out Numbers' own "Export Summary" index sheet: it is not part of the document.
+                    try
+                        export convertedDocument to outputFile as Microsoft Excel with properties {exclude summary worksheet:true}
+                    on error
+                        export convertedDocument to outputFile as Microsoft Excel
+                    end try
                 end if
                 close convertedDocument saving no
             on error errorMessage number errorNumber

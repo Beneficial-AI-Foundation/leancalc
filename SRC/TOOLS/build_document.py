@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check native tests and compile the LeanCalc manual and conversation record."""
+import os
 import json
 from pathlib import Path
 import shutil
@@ -15,10 +16,39 @@ def escape(text):
                '_': r'\_', '{': r'\{', '}': r'\}', '~': r'\textasciitilde{}', '^': r'\textasciicircum{}'}
     return ''.join(mapping.get(c, c) for c in text)
 
+GUIDE = ROOT/'tmp/pdfs/leancalc-guide/LeanCalcGuide.pdf'
+
+def build_user_guide():
+    """Compile the guide that ships inside the app: the same source with the
+    development sections left out. The whole document stays in the repository."""
+    out = GUIDE.parent
+    out.mkdir(parents=True, exist_ok=True)
+    wrapper = out/'LeanCalcGuide.tex'
+    wrapper.write_text('\\def\\userguidebuild{1}\\input{SRC/DOC/LeanCalc.tex}\n')
+    subprocess.run([shutil.which('latexmk') or '/Library/TeX/texbin/latexmk', '-pdf',
+                    '-interaction=nonstopmode', '-halt-on-error', '-file-line-error',
+                    '-outdir='+str(out), str(wrapper)], cwd=ROOT, check=True)
+    log = (out/'LeanCalcGuide.log').read_text(errors='replace')
+    if 'undefined' in log.lower() and 'Reference' in log:
+        raise RuntimeError('The user guide refers to a section it does not contain.')
+    pdftotext = shutil.which('pdftotext')
+    if pdftotext:
+        text = subprocess.run([pdftotext, '-layout', str(GUIDE), '-'], capture_output=True, text=True, check=True).stdout
+        for phrase in ('Bug reports', 'Maintenance notes', 'Unit tests', 'Remaining verification work',
+                       'Claude', 'Codex', 'LaunchServices', 'restricted session', 'this sandbox', '??'):
+            if phrase in text:
+                raise RuntimeError('The user guide contains development notes: ' + phrase)
+    print('Compiled:', GUIDE)
+
 def main():
     subprocess.run([sys.executable, str(ROOT/'SRC/TOOLS/verify_device_policy.py')], check=True)
     subprocess.run([sys.executable, str(ROOT/'SRC/TOOLS/check_engine.py')], check=True)
-    subprocess.run([sys.executable, str(ROOT/'SRC/TOOLS/check_proofs.py')], check=True)
+    # LEANCALC_QUICK=1 skips the long proof check, for trying a change to tests or
+    # converters. A build is not finished until it has passed without it.
+    if os.environ.get('LEANCALC_QUICK'):
+        print('QUICK RUN: proofs NOT checked.')
+    else:
+        subprocess.run([sys.executable, str(ROOT/'SRC/TOOLS/check_proofs.py')], check=True)
     binary = ROOT/'dist/LeanCalc.app/Contents/MacOS/LeanCalc'
     runtime_sources = [LEAN_SOURCE / module_path(m) for m in CODE_MODULES]
     runtime_sources += [ROOT/'SRC/NATIVE'/name for name in ('objects.tcl', 'mac_documents.tcl',
@@ -42,14 +72,14 @@ def main():
         raise RuntimeError('Expected 87 Phase 2 core checks and 23 interaction checks.')
     picking = subprocess.run([str(binary), '--formula-picking-test'], check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/formula-picking-test-results.log').write_text(picking.stdout)
-    if '30 formula-picking checks passed' not in picking.stdout:
-        raise RuntimeError('Expected 30 formula-picking checks.')
+    if '31 formula-picking checks passed' not in picking.stdout:
+        raise RuntimeError('Expected 31 formula-picking checks.')
     save_tabs = subprocess.run([str(binary), '--save-tabs-test'], check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/save-tabs-test-results.log').write_text(save_tabs.stdout)
-    if '22 save-and-tabs checks passed' not in save_tabs.stdout:
-        raise RuntimeError('Expected 22 save-and-tabs checks.')
+    if '23 save-and-tabs checks passed' not in save_tabs.stdout:
+        raise RuntimeError('Expected 23 save-and-tabs checks.')
     extra_names = []
-    for option, log, expected in [('--grid-layout-test', 'grid-layout-test-results.log', 22), ('--math-test', 'math-test-results.log', 82), ('--stage3-test', 'stage3-test-results.log', 41), ('--ods-test', 'ods-test-results.log', 16), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 16), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
+    for option, log, expected in [('--grid-layout-test', 'grid-layout-test-results.log', 22), ('--math-test', 'math-test-results.log', 82), ('--stage3-test', 'stage3-test-results.log', 41), ('--ods-test', 'ods-test-results.log', 21), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 21), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
         extra = subprocess.run([str(binary), option], cwd=ROOT, check=True, capture_output=True, text=True)
         (ROOT/'SRC/TEST'/log).write_text(extra.stdout)
         passed = [line.removeprefix('PASS: ') for line in extra.stdout.splitlines() if line.startswith('PASS: ')]
@@ -65,8 +95,8 @@ def main():
     formats = subprocess.run([sys.executable, str(ROOT/'SRC/TEST/check_file_formats.py')], cwd=ROOT, check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/file-format-test-results.log').write_text(formats.stdout)
     format_names = [line.removeprefix('PASS: ') for line in formats.stdout.splitlines() if line.startswith('PASS: ')]
-    if len(format_names) != 51:
-        raise RuntimeError(f'Expected 51 file-format/formatting checks, got {len(format_names)}')
+    if len(format_names) != 52:
+        raise RuntimeError(f'Expected 52 file-format/formatting checks, got {len(format_names)}')
     extra_names.extend(format_names)
     with zipfile.ZipFile(ROOT/'SRC/examples/Interoperability.ods') as archive:
         first = archive.infolist()[0]
@@ -122,6 +152,7 @@ def main():
                     '-outdir='+str(out), str(tex)], cwd=ROOT, check=True)
     shutil.copy2(out/'LeanCalc.pdf', ROOT/'LeanCalc.pdf')
     print('Compiled:', ROOT/'LeanCalc.pdf')
+    build_user_guide()
     if (ROOT/'answers.tex').is_file():
         subprocess.run([sys.executable, str(ROOT/'SRC/TOOLS/build_answers.py')], cwd=ROOT, check=True)
 

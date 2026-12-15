@@ -19,14 +19,23 @@
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
 \newcommand{\code}[1]{\texttt{\detokenize{#1}}}
 \newcommand{\proposed}[1]{{\color{blue}#1}}
+% One source, two documents. The app bundles the user guide: this file compiled
+% with \userguidebuild defined (SRC/TOOLS/build_document.py does that). The guide
+% drops everything marked \devonly and stops after the High-level
+% specifications. LeanCalc.pdf in the repository is the whole document.
+\newif\ifuserguide
+\ifdefined\userguidebuild\userguidetrue\fi
+\newcommand{\devonly}[1]{\ifuserguide\else#1\fi}
+\newcommand{\useronly}[1]{\ifuserguide#1\fi}
+\newcommand{\stopuserguide}{\ifuserguide\def\next{\end{document}}\else\let\next\relax\fi\next}
 \definecolor{provedgreen}{rgb}{0,0.42,0.12}
 \newcommand{\specproved}[1]{{\color{provedgreen}#1}}
 \newcommand{\specworking}[1]{{\color{red}#1}}
 \newcommand{\note}[1]{\par\smallskip\noindent\colorbox{pale}{\parbox{\dimexpr\linewidth-2\fboxsep}{#1}}\par\smallskip}
 \pagestyle{fancy}\fancyhf{}
 \fancyhead[L]{\small\textcolor{ink}{LeanCalc | Spreadsheet guide}}
-\fancyhead[R]{\small User guide and development notes}
-\fancyfoot[L]{\small 13 December 2026}
+\fancyhead[R]{\small\devonly{User guide and development notes}\useronly{User guide and guarantees}}
+\fancyfoot[L]{\small 14 December 2026}
 \fancyfoot[R]{\small\thepage\ / \pageref*{LastPage}}
 \setcounter{tocdepth}{1}
 \begin{document}
@@ -35,23 +44,23 @@
 \vspace{18pt}
 {\LARGE\bfseries\color{ink} LeanCalc: a free formally verified spreadsheet tool written in Lean\par}
 \vspace{9pt}
-{\large Sparse sheets, workbook objects, and OpenDocument interchange\par}
+{\large \devonly{Sparse sheets, workbook objects, and OpenDocument interchange}\useronly{User guide and guarantees}\par}
 \vspace{8pt}
-LeanCalc 0.6.2 \quad | \quad Lean 4.35.0-rc3 \quad | \quad Updated 13 December 2026
+LeanCalc 0.6.2 \quad | \quad Lean 4.35.0-rc3 \quad | \quad Updated 14 December 2026
 \vspace{14pt}\hrule\vspace{12pt}
 \vspace{10pt}
 \tableofcontents
 \vfill
-The table of contents is clickable. \proposed{Text in blue is a proposal awaiting approval.}
+The table of contents is clickable. \devonly{\proposed{Text in blue is a proposal awaiting approval.}}
 
-\small Run \code{python3 SRC/TOOLS/build_document.py} to check the test catalogues
-and compile this manual and the current-turn conversation record. Rebuild the app
-first whenever Lean or bridge source changes.
+\devonly{\small Run \code{python3 SRC/TOOLS/build_document.py} to check the test catalogues
+and compile this manual, the user guide bundled with the app, and the current-turn
+conversation record. Rebuild the app first whenever Lean or bridge source changes.}
 \clearpage
 
 \section{Overview}\label{sec:overview}
 LeanCalc is a free spreadsheet app. Today it runs on Apple-silicon Macs;
-Windows and Linux versions are planned (Section~\ref{sec:ports}). It has multiple
+Windows and Linux versions are planned\devonly{ (Section~\ref{sec:ports})}. It has multiple
 sheets, formulas with 81 functions, formatting, sorting and filtering, charts,
 pivot tables, named ranges and validation rules. It saves in its own
 \code{.lcalc} format and reads and writes Excel, OpenDocument, CSV and Numbers
@@ -61,9 +70,9 @@ language in which statements about a program can be proved and the proofs
 checked by machine. Some of LeanCalc's behaviour is guaranteed in this way,
 not only tested, and the aim is to extend that to everything users rely on.
 
-This document has two parts.
+\devonly{This document has two parts.
 
-\textbf{For everyone: the app and its guarantees.}
+\textbf{For everyone: the app and its guarantees.}}\useronly{This guide has two parts.}
 \begin{itemize}
 \item Section~\ref{sec:guide}, \emph{User guide}, describes the app: what it
 does and how to use it.
@@ -72,6 +81,10 @@ guarantees: the promises LeanCalc aims to keep, in plain language, and which
 of them are proved.
 \end{itemize}
 
+\ifuserguide
+The developers' notes (how the code is arranged, the tests, the known bugs and
+the plans) are kept with LeanCalc's source code, not in this guide.
+\else
 \textbf{For developers: making both better.} The remaining sections are
 technical.
 \begin{itemize}
@@ -86,15 +99,21 @@ that use the app as a person would.
 \item Section~\ref{sec:maintenance}, \emph{Maintenance notes}, records how the
 project is built and checked.
 \end{itemize}
+\fi
 
 \clearpage
 \section{User guide}\label{sec:guide}
 \subsection{Start and try a workbook}
-Open \code{dist/LeanCalc.app}. Save work and quit an older running copy first;
+Open \devonly{\code{dist/LeanCalc.app}}\useronly{LeanCalc}. Save work and quit an older running copy first;
 the new window title says \code{LeanCalc 0.6.2}. The app targets Apple silicon on
-macOS 14 or later and includes its runtime. Python and Lean are build tools only.
+macOS 14 or later and includes its runtime. \devonly{Python and Lean are build tools only.
 The diagnostic launcher, \code{dist/Diagnose LeanCalc.command}, starts this exact
-bundle and records startup information.
+bundle and records startup information, and only when it is run.}
+The first window opens centred on the main display, at a size that suits the
+screen. After that LeanCalc reopens at the size it had when you last closed it.
+LeanCalc writes no log or diagnostics file unless you ask for one.
+\useronly{The example workbooks named in this guide (paths beginning
+\code{SRC/examples/}) are in LeanCalc's source code, not inside the app.}
 
 The selected column-chart artwork is the app icon. Open or drop one
 \code{.lcalc}, \code{.xlsx}, \code{.numbers}, \code{.ods}, \code{.csv},
@@ -118,13 +137,15 @@ Conversion runs on a private temporary copy, closes only that converted document
 and may request macOS Automation permission. Existing open Numbers documents are
 not used as conversion targets. XLSX works without Numbers. Old directory-package
 Numbers documents must first be saved as a modern single-file document in Numbers.
-The Numbers/XLS adapter is implemented but its live round trip could not be
-validated here: LaunchServices returns error $-10822$ in this restricted session.
+\devonly{The Numbers/XLS adapter is implemented but its live round trip could not be
+validated here: LaunchServices returns error $-10822$ in this restricted session.}
 
+\ifuserguide\else
 The implementation uses \href{https://www.tcl-lang.org/man/tcl9.1/TkCmd/tk_mac.html}{Tk's macOS OpenDocument event}
 and \href{https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html}{Apple's document-type registration}.
 The handler and startup queue are regression-tested headlessly. End-to-end Finder
 and Dock gestures still need a desktop check in this environment.
+\fi
 
 
 \begin{enumerate}
@@ -147,8 +168,8 @@ The active sheet at the last explicit save is retained on reopening.
 A workbook contains 1--32 sheets, initially 100 rows and columns A through Z.
 Sheet $>$ Expand to 1,000 rows grows the active sheet. Native version 3 saves
 nonempty cells compactly; version 4 also stores workbook objects. Working sheets and display caches now store only populated entries. Thin gray grid lines and the
-green active-cell outline remain. The long image strips introduced in 0.1.4
-avoid expensive one-pixel tiling on repaint.
+green active-cell outline remain. \devonly{The long image strips introduced in 0.1.4
+avoid expensive one-pixel tiling on repaint.}
 
 \textbf{Worksheet tabs.} Named tabs sit along the bottom of the grid. Click a
 tab to switch sheets; the active tab has a green underline. Double-click a tab
@@ -229,14 +250,16 @@ with automatic horizontal/vertical pagination, sheet title, cell coordinates and
 page number. Long text is clipped to its cell. Charts/images and workbook objects
 are not included; use Export HTML to retain their printable views. Paper size, margins, scope and print scaling are not configurable.
 
+\ifuserguide\else
 \textbf{Measured scale.} A 1,000-row by 26-column fixture with 500 formulas
 referencing A1 measured 4 ms initial display, 4 ms after editing A1, and 40 MiB
 peak resident memory on this host. Only 501 cells were recalculated. This native
 headless benchmark excludes desktop events and repainting. The target for this
 fixture is under 250 ms per edit and under 256 MiB peak memory. Forty edit
 sequences are checked against a full-calculation oracle.
+\fi
 
-\subsection{OpenDocument subset: Phase 4 preview}
+\subsection{OpenDocument (ODS) files: the supported subset}
 File $>$ Open reads the supported ODS subset; ordinary Save writes back to
 that ODS filename. Save As can choose ODS for all sheets. Save \code{.lcalc} to
 retain exact rational values and all native details. The supplied
@@ -258,6 +281,7 @@ The package and formula conversion follow the
 \href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part2-packages.html}{OASIS package specification} and
 \href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part3-schema.html}{ODF schema}.
 
+\ifuserguide\else
 \textbf{Acceptance status.} Generated ODS round trips and validation against the OASIS ODF 1.3 XML schema
 pass, but comparison with
 Apache OpenOffice/LibreOffice has not been performed here. Phase 4 is a preview;
@@ -265,6 +289,7 @@ XLSX has a separate reader/writer; executable macros are not implemented. Native
 described below; their desktop acceptance remains pending.
 Desktop appearance/dialog acceptance also remains pending because Tk cannot
 start inside this sandbox. These gates are not counted as passing tests.
+\fi
 
 \subsection{Workbook objects and advanced functions}
 Select a rectangle before using the Insert or Data menus. Save as \code{.lcalc}
@@ -343,7 +368,7 @@ date formatting until those objects/styles have a tested ODS mapping. It does no
 silently discard them. CSV remains an explicit values-only export. Page setup,
 view preferences and application metadata are outside the declared ODS subset;
 unsupported workbook content is rejected and the original file is never replaced.
-See \code{SRC/DOC/phase-completion.txt} for the remaining acceptance gates.
+\devonly{See \code{SRC/DOC/phase-completion.txt} for the remaining acceptance gates.}
 
 \subsection{Editing and rectangular selection}
 Click a cell and type to replace it. Double-click, click the active cell, or press
@@ -383,6 +408,14 @@ formulas in it are used as supplied. Quoted fields preserve tabs, newlines, and
 quotes. Uneven rows and out-of-bounds pastes are rejected before any pasted data
 is written. A successful paste is one undo step.
 
+\textbf{Pasting several lines while typing in a cell.} A cell holds one line.
+If you press Cmd+V while editing a cell (or in the formula bar) and the
+clipboard holds text of several lines, the lines go into the cells below, one
+line per cell, with tabs going across, exactly as Paste does when no cell is
+being edited. If the cell being edited already has text, LeanCalc asks first:
+Yes replaces that cell and the cells below it, No keeps all the text in the
+one cell, and Cancel pastes nothing.
+
 \textbf{Cut and paste.} Cmd+X prepares a move; source cells remain until Paste.
 The complete move is one undo step, including any references updated elsewhere.
 Changing workbook content after Cut invalidates that pending move; select and Cut
@@ -396,8 +429,8 @@ Formulas adjust just as on Copy. Edit $>$ Clear cells, Delete, or Backspace clea
 the rectangle. Each operation is undoable as a whole.
 
 \subsection{References, structural edits, and undo}
-Reference behavior was specified before implementation in
-\code{SRC/DOC/phase2-reference-rules.txt}.
+\devonly{Reference behavior was specified before implementation in
+\code{SRC/DOC/phase2-reference-rules.txt}.}
 
 \begin{center}\small
 \begin{tabular}{@{}lll@{}}
@@ -437,8 +470,11 @@ not an undo step. Editing after undo clears redo history.
 Cells hold text, decimal numbers, or formulas beginning with \code{=}. A leading
 apostrophe makes literal text: \code{'=1+2} displays \code{=1+2}. Cells have a
 4096-character limit and cannot contain NUL. Arithmetic uses exact rational
-numbers; \code{0.1+0.2} is exactly \code{0.3}. Terminating results with up to ten
-decimal places display as decimals; other results display as fractions.
+numbers; \code{0.1+0.2} is exactly \code{0.3}. Results with up to ten
+decimal places display in full. Other results, such as \code{=1/3}, display
+rounded to ten significant digits (\code{0.3333333333}); the value kept and
+used in further calculation stays exact. Format $>$ Fraction shows such a
+value as a fraction.
 
 Arithmetic supports \code{+ - * /}, unary signs and parentheses. Comparisons
 \code{= <> < <= > >=} return 1 or 0; arithmetic has higher precedence. Equality
@@ -538,8 +574,10 @@ untouched and reports a save verification error. This extra work happens on Save
 not arrow-key navigation.
 
 Save commits a pending draft and compares the file with the bytes last read or
-saved. Conflicts are reported instead of overwritten. Save As can preserve both
-versions. The C bridge writes a temporary file beside the target, synchronizes it,
+saved. If another program has changed the file, nothing is written and a window
+offers three choices: \emph{Save As}, which keeps both versions; \emph{Reload},
+which opens the version on disk in place of the workbook, after asking whether
+to save your changes; and \emph{Cancel}. The C bridge writes a temporary file beside the target, synchronizes it,
 and atomically renames it. This is not a file lock; a concurrent writer can race
 the comparison and rename. Save resolves symlinks before replacement.
 
@@ -582,6 +620,7 @@ text while editing in the formula bar or cell editor, and on cells while navigat
 The Edit menu's cell clipboard commands always operate on cells. Shift-click and
 Shift-arrows extend the selection; Enter/Tab commit and move; Escape cancels; F2 or Ctrl+U edits.
 
+\ifuserguide\else
 \subsection{Build and validation}
 The compatibility engine is in \code{LeanCalcCore.lean}; the new workbook engine
 is in \code{Phase2.lean}. Tests are in \code{Phase2Tests.lean}, and the desktop
@@ -599,7 +638,7 @@ The toolchain is Lean 4.35.0-rc3, Apple command-line tools, Python 3.9+, Homebre
 static GMP/libuv, Tcl/Tk 9.0.4, and LaTeX/latexmk. The supplied runtime path can be
 overridden. Keep generated C files unedited.
 
-\textbf{Status.} All 654 automated checks pass and the app signature verifies.
+\textbf{Status.} All 667 automated checks pass and the app signature verifies.
 The user accepted Phase 1's responsiveness. The Phase 2 desktop suite still aborts
 at macOS GUI initialization in this sandbox, so new controls, dialogs, visual
 selection, and Finder activation need desktop acceptance. Headless tests exercise
@@ -607,6 +646,7 @@ real Lean handlers and Tcl translation, but substitute widget/dialog adapters.
 The navigation benchmark still performs zero grid-row writes for unchanged cells;
 it excludes painting. \code{--gui-render-benchmark} measures real Tk keyboard and
 painting work on a desktop and writes \code{dist/LeanCalc-render-benchmark.log}.
+\fi
 
 \clearpage
 \section{High-level specifications}\label{sec:specs}\label{sec:desired}\label{sec:verification}
@@ -614,7 +654,7 @@ These are the promises LeanCalc aims to guarantee, written for users and
 grouped into Privacy \& Security, Stability and Correctness. Within each
 category the most valuable promises come first. The exact statements that have
 been proved, with their conditions, are the Lean specs listed in
-\code{specs.csv}; what remains to be proved is in Section~\ref{sec:unproven}.
+\code{specs.csv}\devonly{; what remains to be proved is in Section~\ref{sec:unproven}}.
 
 Each entry ends with a \textbf{Route} tag, which says what a proof rests on.
 \emph{Lean}: provable about the app's own Lean code. \emph{macOS}: needs the
@@ -623,8 +663,8 @@ promise does. \emph{New feature}: the app must change before the promise can be
 true.
 
 A title in \textbf{dark green} is proved. A title in
-\textbf{red} is partly done; Section~\ref{sec:unproven} says what
-is missing.
+\textbf{red} is partly done\devonly{; Section~\ref{sec:unproven} says what
+is missing}.
 
 \note{A proof in Lean covers the app's own logic. The window toolkit (Tcl/Tk),
 the C bridge, the file converters and macOS itself are outside it. Promises
@@ -718,7 +758,7 @@ any other answer except Yes cancels what you were doing.
 \emph{Route: Lean for how the app builds its instructions; Tcl/Tk, Numbers and macOS themselves are outside.}
 
 \item \textbf{Temporary files stay in one place and are removed.} Any working file the app needs, for example while exporting, is created in one private temporary folder and deleted when the step ends. The app writes no log or diagnostics file unless you ask.
-\emph{Route: a Lean theorem about the actions \texttt{step} returns (Section~\ref{sec:state}), with macOS.}
+\emph{Route: a Lean theorem about the actions \texttt{step} returns\devonly{ (Section~\ref{sec:state})}, with macOS.}
 
 \item \textbf{A file changed by someone else is never overwritten silently.} If the file on disk is no longer what the app last read or wrote, Save stops and tells you.
 \emph{Route: Lean, and macOS for that gap.}
@@ -932,6 +972,7 @@ or an earlier session.
 \end{enumerate}
 
 \clearpage
+\stopuserguide
 \section{Architecture: The state and the functions that change it}
 \label{sec:state}
 \begingroup\small
@@ -1666,7 +1707,7 @@ done.
 \end{itemize}
 
 \Needspace{7\baselineskip}
-\noindent\textbf{6.\enspace Stop writing a start-up log beside the app}\hfill\textit{App change}\par\nopagebreak
+\noindent\specproved{\textbf{6.\enspace Stop writing a start-up log beside the app}}\hfill\textit{App change; done 14 December 2026}\par\nopagebreak
 \begin{itemize}\setlength{\itemsep}{1pt}
 \item \emph{Action.} Change the app (the C bridge) so that the file \code{LeanCalc-Finder-startup.log} is written only when diagnostics are asked for, not on every launch from Finder.
 \item \emph{Why.} A privacy promise about writing files should not sit beside an unannounced write. On every launch that does not come from a terminal, the bridge creates a log file in the folder that contains the app and records start-up stages and the first word of each window command. It is a diagnostic left over from early development. It contains no workbook data, but a user who reads ``only Save and Export write files'' would not expect it.
@@ -1995,11 +2036,11 @@ done.
 \end{itemize}
 
 \section{Unit tests}\label{sec:unit-tests}
-There are \textbf{654 named automated checks}: the original 61 baseline
+There are \textbf{667 named automated checks}: the original 61 baseline
 checks, 17 editing-interaction checks, 12 display-cache checks, 87 Phase 2 engine
-checks, 23 Phase 2 command-handler checks, 30 formula-picking checks, 22 saving/tab
-checks, 82 math checks, 41 Phase 3 checks, 16 ODS checks, 16 Phase 3 interaction checks, 81 Phase 5 checks, and 13 Phase 5
-interaction checks, 17 document-open checks, 33 file/formatting checks, 18 independent XLSX and PDF checks, 15 checked-persistence checks, 34 range/shortcut checks, 5 screenshot-reconstruction round-trip checks, 22 grid-layout checks, and 9 text-rendering adapter checks. A named check can contain several
+checks, 23 Phase 2 command-handler checks, 31 formula-picking checks, 23 saving/tab
+checks, 82 math checks, 41 Phase 3 checks, 21 ODS checks, 21 Phase 3 interaction checks, 81 Phase 5 checks, and 13 Phase 5
+interaction checks, 17 document-open checks, 34 file/formatting checks, 18 independent XLSX and PDF checks, 15 checked-persistence checks, 34 range/shortcut checks, 5 screenshot-reconstruction round-trip checks, 22 grid-layout checks, and 9 text-rendering adapter checks. A named check can contain several
 assertions. One differential check compares the new engine with the original
 arithmetic engine across 308 inputs. These are finite tests, not formal proofs.
 
@@ -2242,8 +2283,9 @@ The desktop suite separately exercises real pointer and key events.
 26 & A sheet tab clicked while a formula is being typed keeps the formula open.\\
 27 & A cell picked on another sheet is added with its sheet name.\\
 28 & Enter stores the formula in the cell it was started in and returns there.\\
-29 & Escape on the other sheet abandons the formula and returns to its cell.\\
-30 & A sheet tab clicked while plain text is being typed still stores the text.\\
+29 & While a cell on another sheet is being picked, the window is told not to draw an editing box there.\\
+30 & Escape on the other sheet abandons the formula and returns to its cell.\\
+31 & A sheet tab clicked while plain text is being typed still stores the text.\\
 % END PICKING CATALOGUE
 \bottomrule\end{longtable}
 
@@ -2255,28 +2297,29 @@ also have desktop checks, excluded from the passing count.
 \toprule\textbf{No.} & \textbf{What the test checks}\\\midrule\endfirsthead
 \toprule\textbf{No.} & \textbf{What the test checks (continued)}\\\midrule\endhead
 % BEGIN SAVE TABS CATALOGUE
-01 & Save As with a CSV suffix writes quoted UTF-8 CSV values.\\
-02 & Confirmed CSV Save As becomes the saved document path.\\
-03 & Save dialog permits both native and CSV filename extensions.\\
-04 & Native Save As still persists all sheets and marks the workbook saved.\\
-05 & Uppercase CSV extension also exports and commits the pending draft.\\
-06 & CSV Save As updates its conflict baseline and leaves the earlier native file intact.\\
-07 & Confirmed CSV save retains the in-memory workbook.\\
-08 & Save after CSV Save As overwrites the same CSV.\\
-09 & Cancelling Save As leaves existing files unchanged.\\
-10 & CSV save-before-close proceeds only after the loss warning is accepted.\\
-11 & CSV Save As exports the active sheet rather than the first sheet.\\
-12 & A typed extension wins over the one the Save window adds.\\
-13 & Save As keeps a typed extension when the Save window adds its own.\\
-14 & Save As asks before replacing the file named by a typed extension.\\
-15 & A workbook renders one visible named sheet tab.\\
-16 & Adding a sheet creates its named tab and marks it active.\\
-17 & Clicking a tab commits a pending draft and switches sheets.\\
-18 & Switching tabs removes the old active underline.\\
-19 & Cell navigation leaves unchanged sheet tabs untouched.\\
-20 & Renaming a sheet updates its tab with literal Unicode and punctuation.\\
-21 & Deleting a sheet removes its tab and selects the remaining sheet.\\
-22 & Undo restores deleted sheet tabs and the active indicator.\\
+01 & Save As opens in the folder of the open document, and names no folder for a new workbook.\\
+02 & Save As with a CSV suffix writes quoted UTF-8 CSV values.\\
+03 & Confirmed CSV Save As becomes the saved document path.\\
+04 & Save dialog permits both native and CSV filename extensions.\\
+05 & Native Save As still persists all sheets and marks the workbook saved.\\
+06 & Uppercase CSV extension also exports and commits the pending draft.\\
+07 & CSV Save As updates its conflict baseline and leaves the earlier native file intact.\\
+08 & Confirmed CSV save retains the in-memory workbook.\\
+09 & Save after CSV Save As overwrites the same CSV.\\
+10 & Cancelling Save As leaves existing files unchanged.\\
+11 & CSV save-before-close proceeds only after the loss warning is accepted.\\
+12 & CSV Save As exports the active sheet rather than the first sheet.\\
+13 & A typed extension wins over the one the Save window adds.\\
+14 & Save As keeps a typed extension when the Save window adds its own.\\
+15 & Save As asks before replacing the file named by a typed extension.\\
+16 & A workbook renders one visible named sheet tab.\\
+17 & Adding a sheet creates its named tab and marks it active.\\
+18 & Clicking a tab commits a pending draft and switches sheets.\\
+19 & Switching tabs removes the old active underline.\\
+20 & Cell navigation leaves unchanged sheet tabs untouched.\\
+21 & Renaming a sheet updates its tab with literal Unicode and punctuation.\\
+22 & Deleting a sheet removes its tab and selects the remaining sheet.\\
+23 & Undo restores deleted sheet tabs and the active indicator.\\
 % END SAVE TABS CATALOGUE
 \bottomrule\end{longtable}
 
@@ -2441,252 +2484,263 @@ also have desktop checks, excluded from the passing count.
 154 & ODS rejects DTD and external entities.\\
 155 & ODS rejects malformed XML.\\
 156 & ODS rejects merged cells without modifying a workbook.\\
-157 & ODS rejects unsupported formulas rather than importing wrong results.\\
-158 & ODS package has the spreadsheet MIME type.\\
-159 & Packaged ODS opens through the actual ZIP and XML reader.\\
-160 & Apache OpenOffice corpus rejects unsupported content explicitly: sampledata.ods.\\
-161 & Apache OpenOffice corpus rejects unsupported content explicitly: SubtotalsSampleFile.ods.\\
-162 & Format command updates display without changing the formula source.\\
-163 & Font command persists a cell font choice.\\
-164 & Sort command moves selected rows and their formats.\\
-165 & Undo command restores the original row order.\\
-166 & Find command selects matching cell text.\\
-167 & Filter command records a temporary view without changing contents.\\
-168 & Expanded-grid commands edit and calculate cell Z1000.\\
-169 & Expanded-grid navigation stops at the actual sheet boundary.\\
-170 & Validation and conditional-format windows ask a proper question.\\
-171 & Enter after a run of Tabs goes to the next row in the starting column.\\
-172 & Enter with no Tab run, or after a click, goes straight down.\\
-173 & Formatted cells and the editor are given the same default font family as plain cells.\\
-174 & Keys sent to the grid during an edit extend the edit.\\
-175 & The first key on a cell still starts a new entry.\\
-176 & Only a usable window size is ever remembered.\\
-177 & Closing stores the window size and the next start restores it.\\
-178 & =COUNTIF(A1:A3,">15") returns 2.\\
-179 & =SUMIF(B1:B3,"apple",A1:A3) returns 40.\\
-180 & =AVERAGEIF(A1:A3,">10") returns 25.\\
-181 & =SUMPRODUCT(A1:A3,A1:A3) returns 1400.\\
-182 & =SUMPRODUCT(A1:A3,A1:A2) returns \#VALUE!.\\
-183 & =INDEX(A1:B3,2,2) returns pear.\\
-184 & =INDEX(A1:B3,0,1) returns \#REF!.\\
-185 & =MATCH("PEAR",B1:B3,0) returns 2.\\
-186 & =MATCH(999,A1:A3,0) returns \#N/A.\\
-187 & =MATCH(10,A1:A3,1) returns \#N/A.\\
-188 & =VLOOKUP(20,A1:B3,2,FALSE) returns pear.\\
-189 & =VLOOKUP(20,A1:B3,3,FALSE) returns \#REF!.\\
-190 & =LEN("$\lambda$x") returns 2.\\
-191 & =LEFT("abcd",2) returns ab.\\
-192 & =RIGHT("abcd",2) returns cd.\\
-193 & =MID("abcd",2,2) returns bc.\\
-194 & =LEFT("abcd",-1) returns \#VALUE!.\\
-195 & =UPPER("apple") returns APPLE.\\
-196 & =LOWER("PEAR") returns pear.\\
-197 & =TRIM("  one   two  ") returns one two.\\
-198 & =CONCATENATE("Total ",A1) returns Total 10.\\
-199 & =SUBSTITUTE("one two one","one","1") returns 1 two 1.\\
-200 & =DATE(1900,1,1) returns 2.\\
-201 & =DATE(1900,2,29) returns \#NUM!.\\
-202 & =YEAR(DATE(2024,2,29)) returns 2024.\\
-203 & =MONTH(DATE(2024,2,29)) returns 2.\\
-204 & =DAY(DATE(2024,2,29)) returns 29.\\
-205 & =YEAR(DATE(9999,12,31)) returns 9999.\\
-206 & =DAY(60) returns 28.\\
-207 & =YEAR(1) returns \#NUM!.\\
-208 & =SUMIF(A1:A3,">99") returns 0.\\
-209 & =AVERAGEIF(A1:A3,">99") returns \#DIV/0!.\\
-210 & =NO\_SUCH\_FUNCTION(1) returns \#NAME?.\\
-211 & =SUM(revenue) returns 60.\\
-212 & =Revenue+1 returns \#VALUE!.\\
-213 & =Rate*2 returns 20.\\
-214 & Named ranges reject case-insensitive duplicates.\\
-215 & Named ranges reject built-in names.\\
-216 & Named-range dependencies invalidate cached sums.\\
-217 & =SUM(Revenue) returns 60.\\
-218 & Named ranges track inserted rows.\\
-219 & =SUM(Revenue) returns 60.\\
-220 & =DOUBLE(SUM(Revenue)) returns 120.\\
-221 & =DOUBLE(1,2) returns \#VALUE!.\\
-222 & =RECUR(1) returns \#LIMIT!.\\
-223 & =DOUBLE(9) returns 18.\\
-224 & Function packs reject unrelated objects.\\
-225 & Validation accepts in-range values.\\
-226 & Validation rejects out-of-range values.\\
-227 & Validation rejects bad pasted data atomically.\\
-228 & Validation permits blank cells.\\
-229 & Whole-number validation rejects fractions.\\
-230 & List validation accepts choices and rejects other text.\\
-231 & Conditional colors reflect evaluated numeric values.\\
-232 & Conditional formats appear in printable output.\\
-233 & Charts read a live source series.\\
-234 & Chart export escapes labels and creates SVG.\\
-235 & Charts update after source edits.\\
-236 & Native version 4 preserves all workbook objects exactly.\\
-237 & Removing an object is undoable.\\
-238 & ODS refuses to silently drop native workbook objects.\\
-239 & Pivot tables group repeated labels and sum values.\\
-240 & Pivot creation is one undo transaction.\\
-241 & Pivot refresh reads changed source values.\\
-242 & Pivot averages retain exact numeric results.\\
-243 & Pivot definitions survive native reopen and refresh.\\
-244 & A sparse working sheet stores only populated cells.\\
-245 & Clearing a sparse cell releases its entry.\\
-246 & The display cache stores no blank-cell results.\\
-247 & =SUM(Revenue) returns 60.\\
-248 & Cut moves complete named ranges with their cells.\\
-249 & Cut rejects partial named-range moves.\\
-250 & Pivot sources follow sheet renames.\\
-251 & Pivot sources follow inserted source columns.\\
-252 & Deleting a pivot key column is rejected explicitly.\\
-253 & Custom functions recalculate after named inputs change.\\
-254 & CSV replacement obeys validation rules.\\
-255 & Date formatting preserves serial values and displays ISO dates.\\
-256 & Date formatting survives native reopen.\\
-257 & Thirty-two large sparse sheets retain only thirty-two populated entries.\\
-258 & Line charts render a marker for a single data point.\\
-259 & Named-range menu saves the selected rectangle.\\
-260 & Custom-function menu defines a callable function.\\
-261 & Rejected cell validation preserves the workbook and draft.\\
-262 & Conditional-format menu paints matching cells.\\
-263 & Chart menu stores a source range and renders through canvas commands.\\
-264 & Undo removes a newly inserted chart.\\
-265 & Object removal uses one reversible workbook edit.\\
-266 & Function-pack menus round-trip declarative definitions.\\
-267 & PNG preflight accepts a small valid header.\\
-268 & PNG preflight rejects non-image input.\\
-269 & PNG preflight rejects excessive decoded dimensions.\\
-270 & Pivot menu creates and activates a summary sheet.\\
-271 & An unchanged pivot refresh does not add undo history.\\
-272 & Finder open requests wait until the interface is ready.\\
-273 & Queued Finder requests open a native workbook after startup.\\
-274 & Dropped paths preserve Unicode spaces and Tcl metacharacters.\\
-275 & Cancel keeps pending edits when another file is dropped.\\
-276 & Cancelled drops do not overwrite the original file.\\
-277 & Discard opens a file dropped onto a running app.\\
-278 & Invalid dropped workbooks leave the current workbook intact.\\
-279 & Missing dropped files leave the current workbook intact.\\
-280 & Multiple-file drops are rejected without silently replacing workbooks.\\
-281 & Unsupported file types receive a clear rejection.\\
-282 & Dropped CSV files retain their original path and saved baseline.\\
-283 & Dropped CSV formula-looking fields remain literal text.\\
-284 & Cancelling the save prompt cancels the document switch.\\
-285 & Dropped ODS files retain their path for ordinary Save.\\
-286 & Document events cannot reenter an in-progress open dialog.\\
-287 & Deferred document events resume after the current operation.\\
-288 & Save-before-open persists edits before installing the dropped workbook.\\
-289 & Native v2 checked save preserves Unicode and formulas.\\
-290 & Native v3 checked save preserves styles dimensions and active tab.\\
-291 & Native v4 checked save preserves workbook objects.\\
-292 & Checked native encoding rejects an invalid active sheet.\\
-293 & Checked native encoding rejects an empty workbook.\\
-294 & Checked native encoding rejects data that the serializer would discard.\\
-295 & Native byte decoder rejects malformed UTF-8.\\
-296 & Actual native file write and open recover every persisted field.\\
-297 & Failed round-trip verification leaves an existing file untouched.\\
-298 & Failed round-trip verification cannot create a new file.\\
-299 & CSV is a concrete counterexample to universal workbook recovery.\\
-300 & Checked native round trip accepts the existing Phase2-workbook gallery.\\
-301 & Checked native round trip accepts the existing Features-gallery gallery.\\
-302 & Checked native round trip accepts the existing Pivot-gallery gallery.\\
-303 & Checked native round trip accepts the existing Math-gallery gallery.\\
-304 & Copying one formula fills every selected cell with adjusted mixed references.\\
-305 & Repeated paste carries formatting across the entire destination.\\
-306 & Range paste preserves the destination selection.\\
-307 & Range paste creates exactly one undo step.\\
-308 & Undo restores all values and formatting before range paste.\\
-309 & Redo restores the complete repeated paste.\\
-310 & A two-by-two clipboard tiles a four-by-four selection across sheets.\\
-311 & Tiled paste clears old destination styles where the source is unformatted.\\
-312 & Mismatched selection dimensions reject paste without changing book or history.\\
-313 & Oversized paste at the sheet edge is rejected atomically.\\
-314 & Leftward repeated paste adjusts references once without spurious boundary errors.\\
-315 & External paste writes all six destination cells.\\
-316 & Cut moves the original block once even into a larger selection.\\
-317 & Command-Return fills the selected range from the edited cell with relative adjustment.\\
-318 & Data-edge navigation stops at the end of a contiguous block.\\
-319 & Data-edge navigation crosses gaps to the next occupied cell.\\
-320 & Data-edge navigation stops at sheet boundaries.\\
-321 & Select row includes all columns of every selected row.\\
-322 & Select column includes all rows of every selected column.\\
-323 & Select all covers the whole current sheet.\\
-324 & Page navigation uses the visible page size.\\
-325 & New-sheet shortcut adds and activates a uniquely named sheet.\\
-326 & Sheet shortcuts switch without wrapping past workbook boundaries.\\
-327 & Cancelling Close keeps the workbook and its pending edit.\\
-328 & Confirmed Close clears the document and withdraws its window.\\
-329 & New reopens a window after Close.\\
-330 & Open Close Save and Redo shortcuts are installed on the grid.\\
-331 & Copy from the nonediting cell overlay retains the cell formula and its origin.\\
-332 & Paste while editing is routed to the text widget.\\
-333 & Formula-bar Copy retains normal text-selection semantics.\\
-334 & Control-U edits while Command-U underlines on Mac.\\
-335 & Executing the actual Command-O binding opens the chosen document.\\
-336 & Executing Command-S while editing saves to the opened file.\\
-337 & Executing the actual Command-W binding closes the document.\\
-338 & Screenshot reconstruction retains all cell addresses and formula sources through XLSX Save and Open.\\
-339 & Screenshot reconstruction retains the sum and every chained mathematical result.\\
-340 & Screenshot reconstruction retains bold total and column dimensions.\\
-341 & Reloading XLSX updates the grid with all original table values.\\
-342 & A second XLSX Save and Open does not alter the reconstructed table.\\
-343 & Wrapping expands the row to fit all lines.\\
-344 & Wrapped text uses the cell width and preserves its literal contents.\\
-345 & Wrapped active cell uses its painted selection instead of a one-line editor.\\
-346 & Clip restores the row and removes the wrapping overlay.\\
-347 & Overflow spans empty cells.\\
-348 & Overflow stops at cells with raw content even when displayed text is empty.\\
-349 & Clearing formatting removes stale overlays and heights.\\
-350 & Cell text remains literal Tcl data during painting.\\
-351 & A row grows to fit one line of large text and shrinks back.\\
-352 & CSV detects semicolons outside quoted comma-containing fields.\\
-353 & CSV detects commas outside quoted semicolon-containing fields.\\
-354 & CSV removes a UTF-8 BOM and honors Excel separator directives.\\
-355 & Ambiguous one-column CSV defaults to comma.\\
-356 & Only existing foreign XLSX and Numbers files need the provenance warning.\\
-357 & Excel relationships cannot traverse outside their package.\\
-358 & Opening CSV remembers its delimiter and original filename.\\
-359 & Ordinary Save overwrites semicolon CSV without opening Save As.\\
-360 & CSV Save refuses externally changed files.\\
-361 & Font and character formatting apply across the selected rectangle.\\
-362 & Native JSON retains all new style fields.\\
-363 & Native files with missing optional style fields still decode.\\
-364 & XLSX retains multiple sheets and formula source.\\
-365 & XLSX formulas recalculate after a round trip.\\
-366 & XLSX preserves literal formula-looking text and Unicode.\\
-367 & XLSX preserves fonts emphasis and RGB colors.\\
-368 & XLSX retains column width and alignment.\\
-369 & New XLSX files carry LeanCalc provenance.\\
-370 & Declining the foreign-file warning preserves the original XLSX.\\
-371 & Foreign-file warning recommends a new filename and defaults to No.\\
-372 & Confirmed foreign XLSX Save overwrites its original path.\\
-373 & Overwriting a foreign XLSX does not relabel its origin.\\
-374 & The final post-conversion conflict check prevents replacement.\\
-375 & TSV exports tab-separated displayed values.\\
-376 & ODS round trips the expanded character styles.\\
-377 & Direct PDF export produces a PDF document.\\
-378 & Formatting commands toggle the whole selected range uniformly.\\
-379 & Italic and underline commands preserve bold and cell contents.\\
-380 & Undo restores the preceding formatting in one step.\\
-381 & Redo restores the cell formatting.\\
-382 & Invalid formatting leaves the workbook untouched.\\
-383 & Out-of-range font sizes cannot enter the workbook.\\
-384 & Clear formatting retains cell contents.\\
-385 & Independent XML inspection validates XLSX formulas fonts widths and cell alignment.\\
-386 & XLSX writes no white fill and states the used range.\\
-387 & PDF row numbers are level with the text of their rows.\\
-388 & External rich shared strings preserve Unicode and formula-looking text.\\
-389 & Shared formulas resolve even when the dependent precedes the anchor.\\
-390 & Shared formula relocation preserves absolute references.\\
-391 & Excel formula import never rewrites quoted string contents.\\
-392 & Out-of-bounds data are rejected by the native XLSX reader.\\
-393 & Duplicate cell addresses are rejected by the native XLSX reader.\\
-394 & Missing shared formula anchors are rejected by the native XLSX reader.\\
-395 & Missing shared strings are rejected by the native XLSX reader.\\
-396 & External workbook parts are rejected by the native XLSX reader.\\
-397 & Package traversal are rejected by the native XLSX reader.\\
-398 & DTD/entity declarations are rejected by the native XLSX reader.\\
-399 & Excel early-1900 date serials map to the native calendar.\\
-400 & Excel 1904 date serials map to the native calendar.\\
-401 & Fictitious Excel leap-day cells receive an explicit diagnostic.\\
-402 & Independent XML confirms reconstructed XLSX addresses formulas cached math and bold total.\\
+157 & ODS with empty named-range, validation and database-range lists opens.\\
+158 & ODS with a real named range is refused, in plain words.\\
+159 & ODS refusals name the feature in plain words, never an XML tag.\\
+160 & A LeanCalc ODS edited and saved by LibreOffice opens with its four sheets.\\
+161 & An ODS that LibreOffice converted from XLSX is refused for its fixed cell alignment, not for switched-off text properties.\\
+162 & ODS rejects unsupported formulas rather than importing wrong results.\\
+163 & ODS package has the spreadsheet MIME type.\\
+164 & Packaged ODS opens through the actual ZIP and XML reader.\\
+165 & Apache OpenOffice corpus rejects unsupported content explicitly: sampledata.ods.\\
+166 & Apache OpenOffice corpus rejects unsupported content explicitly: SubtotalsSampleFile.ods.\\
+167 & Format command updates display without changing the formula source.\\
+168 & Font command persists a cell font choice.\\
+169 & Sort command moves selected rows and their formats.\\
+170 & Undo command restores the original row order.\\
+171 & Find command selects matching cell text.\\
+172 & Filter command records a temporary view without changing contents.\\
+173 & Expanded-grid commands edit and calculate cell Z1000.\\
+174 & Expanded-grid navigation stops at the actual sheet boundary.\\
+175 & Validation and conditional-format windows ask a proper question.\\
+176 & Enter after a run of Tabs goes to the next row in the starting column.\\
+177 & Enter with no Tab run, or after a click, goes straight down.\\
+178 & Formatted cells and the editor are given the same default font family as plain cells.\\
+179 & Keys sent to the grid during an edit extend the edit.\\
+180 & The first key on a cell still starts a new entry.\\
+181 & Only a usable window size is ever remembered.\\
+182 & Closing stores the window size and the next start restores it.\\
+183 & The start-up window is a usable size, centred and never larger than the screen.\\
+184 & The file-changed window knows the workbook's file and what each button sends.\\
+185 & The file-changed window offers Save As, Reload and Cancel, and no Reload for a workbook with no file.\\
+186 & The unsaved-changes window reads Don't Save, Cancel, Save and answers as the old one did.\\
+187 & Text counts as several lines only when a line break is inside it.\\
+188 & =COUNTIF(A1:A3,">15") returns 2.\\
+189 & =SUMIF(B1:B3,"apple",A1:A3) returns 40.\\
+190 & =AVERAGEIF(A1:A3,">10") returns 25.\\
+191 & =SUMPRODUCT(A1:A3,A1:A3) returns 1400.\\
+192 & =SUMPRODUCT(A1:A3,A1:A2) returns \#VALUE!.\\
+193 & =INDEX(A1:B3,2,2) returns pear.\\
+194 & =INDEX(A1:B3,0,1) returns \#REF!.\\
+195 & =MATCH("PEAR",B1:B3,0) returns 2.\\
+196 & =MATCH(999,A1:A3,0) returns \#N/A.\\
+197 & =MATCH(10,A1:A3,1) returns \#N/A.\\
+198 & =VLOOKUP(20,A1:B3,2,FALSE) returns pear.\\
+199 & =VLOOKUP(20,A1:B3,3,FALSE) returns \#REF!.\\
+200 & =LEN("$\lambda$x") returns 2.\\
+201 & =LEFT("abcd",2) returns ab.\\
+202 & =RIGHT("abcd",2) returns cd.\\
+203 & =MID("abcd",2,2) returns bc.\\
+204 & =LEFT("abcd",-1) returns \#VALUE!.\\
+205 & =UPPER("apple") returns APPLE.\\
+206 & =LOWER("PEAR") returns pear.\\
+207 & =TRIM("  one   two  ") returns one two.\\
+208 & =CONCATENATE("Total ",A1) returns Total 10.\\
+209 & =SUBSTITUTE("one two one","one","1") returns 1 two 1.\\
+210 & =DATE(1900,1,1) returns 2.\\
+211 & =DATE(1900,2,29) returns \#NUM!.\\
+212 & =YEAR(DATE(2024,2,29)) returns 2024.\\
+213 & =MONTH(DATE(2024,2,29)) returns 2.\\
+214 & =DAY(DATE(2024,2,29)) returns 29.\\
+215 & =YEAR(DATE(9999,12,31)) returns 9999.\\
+216 & =DAY(60) returns 28.\\
+217 & =YEAR(1) returns \#NUM!.\\
+218 & =SUMIF(A1:A3,">99") returns 0.\\
+219 & =AVERAGEIF(A1:A3,">99") returns \#DIV/0!.\\
+220 & =NO\_SUCH\_FUNCTION(1) returns \#NAME?.\\
+221 & =SUM(revenue) returns 60.\\
+222 & =Revenue+1 returns \#VALUE!.\\
+223 & =Rate*2 returns 20.\\
+224 & Named ranges reject case-insensitive duplicates.\\
+225 & Named ranges reject built-in names.\\
+226 & Named-range dependencies invalidate cached sums.\\
+227 & =SUM(Revenue) returns 60.\\
+228 & Named ranges track inserted rows.\\
+229 & =SUM(Revenue) returns 60.\\
+230 & =DOUBLE(SUM(Revenue)) returns 120.\\
+231 & =DOUBLE(1,2) returns \#VALUE!.\\
+232 & =RECUR(1) returns \#LIMIT!.\\
+233 & =DOUBLE(9) returns 18.\\
+234 & Function packs reject unrelated objects.\\
+235 & Validation accepts in-range values.\\
+236 & Validation rejects out-of-range values.\\
+237 & Validation rejects bad pasted data atomically.\\
+238 & Validation permits blank cells.\\
+239 & Whole-number validation rejects fractions.\\
+240 & List validation accepts choices and rejects other text.\\
+241 & Conditional colors reflect evaluated numeric values.\\
+242 & Conditional formats appear in printable output.\\
+243 & Charts read a live source series.\\
+244 & Chart export escapes labels and creates SVG.\\
+245 & Charts update after source edits.\\
+246 & Native version 4 preserves all workbook objects exactly.\\
+247 & Removing an object is undoable.\\
+248 & ODS refuses to silently drop native workbook objects.\\
+249 & Pivot tables group repeated labels and sum values.\\
+250 & Pivot creation is one undo transaction.\\
+251 & Pivot refresh reads changed source values.\\
+252 & Pivot averages retain exact numeric results.\\
+253 & Pivot definitions survive native reopen and refresh.\\
+254 & A sparse working sheet stores only populated cells.\\
+255 & Clearing a sparse cell releases its entry.\\
+256 & The display cache stores no blank-cell results.\\
+257 & =SUM(Revenue) returns 60.\\
+258 & Cut moves complete named ranges with their cells.\\
+259 & Cut rejects partial named-range moves.\\
+260 & Pivot sources follow sheet renames.\\
+261 & Pivot sources follow inserted source columns.\\
+262 & Deleting a pivot key column is rejected explicitly.\\
+263 & Custom functions recalculate after named inputs change.\\
+264 & CSV replacement obeys validation rules.\\
+265 & Date formatting preserves serial values and displays ISO dates.\\
+266 & Date formatting survives native reopen.\\
+267 & Thirty-two large sparse sheets retain only thirty-two populated entries.\\
+268 & Line charts render a marker for a single data point.\\
+269 & Named-range menu saves the selected rectangle.\\
+270 & Custom-function menu defines a callable function.\\
+271 & Rejected cell validation preserves the workbook and draft.\\
+272 & Conditional-format menu paints matching cells.\\
+273 & Chart menu stores a source range and renders through canvas commands.\\
+274 & Undo removes a newly inserted chart.\\
+275 & Object removal uses one reversible workbook edit.\\
+276 & Function-pack menus round-trip declarative definitions.\\
+277 & PNG preflight accepts a small valid header.\\
+278 & PNG preflight rejects non-image input.\\
+279 & PNG preflight rejects excessive decoded dimensions.\\
+280 & Pivot menu creates and activates a summary sheet.\\
+281 & An unchanged pivot refresh does not add undo history.\\
+282 & Finder open requests wait until the interface is ready.\\
+283 & Queued Finder requests open a native workbook after startup.\\
+284 & Dropped paths preserve Unicode spaces and Tcl metacharacters.\\
+285 & Cancel keeps pending edits when another file is dropped.\\
+286 & Cancelled drops do not overwrite the original file.\\
+287 & Discard opens a file dropped onto a running app.\\
+288 & Invalid dropped workbooks leave the current workbook intact.\\
+289 & Missing dropped files leave the current workbook intact.\\
+290 & Multiple-file drops are rejected without silently replacing workbooks.\\
+291 & Unsupported file types receive a clear rejection.\\
+292 & Dropped CSV files retain their original path and saved baseline.\\
+293 & Dropped CSV formula-looking fields remain literal text.\\
+294 & Cancelling the save prompt cancels the document switch.\\
+295 & Dropped ODS files retain their path for ordinary Save.\\
+296 & Document events cannot reenter an in-progress open dialog.\\
+297 & Deferred document events resume after the current operation.\\
+298 & Save-before-open persists edits before installing the dropped workbook.\\
+299 & Native v2 checked save preserves Unicode and formulas.\\
+300 & Native v3 checked save preserves styles dimensions and active tab.\\
+301 & Native v4 checked save preserves workbook objects.\\
+302 & Checked native encoding rejects an invalid active sheet.\\
+303 & Checked native encoding rejects an empty workbook.\\
+304 & Checked native encoding rejects data that the serializer would discard.\\
+305 & Native byte decoder rejects malformed UTF-8.\\
+306 & Actual native file write and open recover every persisted field.\\
+307 & Failed round-trip verification leaves an existing file untouched.\\
+308 & Failed round-trip verification cannot create a new file.\\
+309 & CSV is a concrete counterexample to universal workbook recovery.\\
+310 & Checked native round trip accepts the existing Phase2-workbook gallery.\\
+311 & Checked native round trip accepts the existing Features-gallery gallery.\\
+312 & Checked native round trip accepts the existing Pivot-gallery gallery.\\
+313 & Checked native round trip accepts the existing Math-gallery gallery.\\
+314 & Copying one formula fills every selected cell with adjusted mixed references.\\
+315 & Repeated paste carries formatting across the entire destination.\\
+316 & Range paste preserves the destination selection.\\
+317 & Range paste creates exactly one undo step.\\
+318 & Undo restores all values and formatting before range paste.\\
+319 & Redo restores the complete repeated paste.\\
+320 & A two-by-two clipboard tiles a four-by-four selection across sheets.\\
+321 & Tiled paste clears old destination styles where the source is unformatted.\\
+322 & Mismatched selection dimensions reject paste without changing book or history.\\
+323 & Oversized paste at the sheet edge is rejected atomically.\\
+324 & Leftward repeated paste adjusts references once without spurious boundary errors.\\
+325 & External paste writes all six destination cells.\\
+326 & Cut moves the original block once even into a larger selection.\\
+327 & Command-Return fills the selected range from the edited cell with relative adjustment.\\
+328 & Data-edge navigation stops at the end of a contiguous block.\\
+329 & Data-edge navigation crosses gaps to the next occupied cell.\\
+330 & Data-edge navigation stops at sheet boundaries.\\
+331 & Select row includes all columns of every selected row.\\
+332 & Select column includes all rows of every selected column.\\
+333 & Select all covers the whole current sheet.\\
+334 & Page navigation uses the visible page size.\\
+335 & New-sheet shortcut adds and activates a uniquely named sheet.\\
+336 & Sheet shortcuts switch without wrapping past workbook boundaries.\\
+337 & Cancelling Close keeps the workbook and its pending edit.\\
+338 & Confirmed Close clears the document and withdraws its window.\\
+339 & New reopens a window after Close.\\
+340 & Open Close Save and Redo shortcuts are installed on the grid.\\
+341 & Copy from the nonediting cell overlay retains the cell formula and its origin.\\
+342 & Paste while editing is routed to the text widget.\\
+343 & Formula-bar Copy retains normal text-selection semantics.\\
+344 & Control-U edits while Command-U underlines on Mac.\\
+345 & Executing the actual Command-O binding opens the chosen document.\\
+346 & Executing Command-S while editing saves to the opened file.\\
+347 & Executing the actual Command-W binding closes the document.\\
+348 & Screenshot reconstruction retains all cell addresses and formula sources through XLSX Save and Open.\\
+349 & Screenshot reconstruction retains the sum and every chained mathematical result.\\
+350 & Screenshot reconstruction retains bold total and column dimensions.\\
+351 & Reloading XLSX updates the grid with all original table values.\\
+352 & A second XLSX Save and Open does not alter the reconstructed table.\\
+353 & Wrapping expands the row to fit all lines.\\
+354 & Wrapped text uses the cell width and preserves its literal contents.\\
+355 & Wrapped active cell uses its painted selection instead of a one-line editor.\\
+356 & Clip restores the row and removes the wrapping overlay.\\
+357 & Overflow spans empty cells.\\
+358 & Overflow stops at cells with raw content even when displayed text is empty.\\
+359 & Clearing formatting removes stale overlays and heights.\\
+360 & Cell text remains literal Tcl data during painting.\\
+361 & A row grows to fit one line of large text and shrinks back.\\
+362 & CSV detects semicolons outside quoted comma-containing fields.\\
+363 & CSV detects commas outside quoted semicolon-containing fields.\\
+364 & CSV removes a UTF-8 BOM and honors Excel separator directives.\\
+365 & Ambiguous one-column CSV defaults to comma.\\
+366 & Only existing foreign XLSX and Numbers files need the provenance warning.\\
+367 & Excel relationships cannot traverse outside their package.\\
+368 & Opening CSV remembers its delimiter and original filename.\\
+369 & Ordinary Save overwrites semicolon CSV without opening Save As.\\
+370 & CSV Save refuses externally changed files.\\
+371 & Font and character formatting apply across the selected rectangle.\\
+372 & Native JSON retains all new style fields.\\
+373 & Native files with missing optional style fields still decode.\\
+374 & XLSX retains multiple sheets and formula source.\\
+375 & XLSX formulas recalculate after a round trip.\\
+376 & XLSX preserves literal formula-looking text and Unicode.\\
+377 & XLSX preserves fonts emphasis and RGB colors.\\
+378 & General numbers in an XLSX saved by LibreOffice stay General.\\
+379 & XLSX retains column width and alignment.\\
+380 & New XLSX files carry LeanCalc provenance.\\
+381 & Declining the foreign-file warning preserves the original XLSX.\\
+382 & Foreign-file warning recommends a new filename and defaults to No.\\
+383 & Confirmed foreign XLSX Save overwrites its original path.\\
+384 & Overwriting a foreign XLSX does not relabel its origin.\\
+385 & The final post-conversion conflict check prevents replacement.\\
+386 & TSV exports tab-separated displayed values.\\
+387 & ODS round trips the expanded character styles.\\
+388 & Direct PDF export produces a PDF document.\\
+389 & Formatting commands toggle the whole selected range uniformly.\\
+390 & Italic and underline commands preserve bold and cell contents.\\
+391 & Undo restores the preceding formatting in one step.\\
+392 & Redo restores the cell formatting.\\
+393 & Invalid formatting leaves the workbook untouched.\\
+394 & Out-of-range font sizes cannot enter the workbook.\\
+395 & Clear formatting retains cell contents.\\
+396 & Independent XML inspection validates XLSX formulas fonts widths and cell alignment.\\
+397 & XLSX writes no white fill and states the used range.\\
+398 & PDF row numbers are level with the text of their rows.\\
+399 & External rich shared strings preserve Unicode and formula-looking text.\\
+400 & Shared formulas resolve even when the dependent precedes the anchor.\\
+401 & Shared formula relocation preserves absolute references.\\
+402 & Excel formula import never rewrites quoted string contents.\\
+403 & Out-of-bounds data are rejected by the native XLSX reader.\\
+404 & Duplicate cell addresses are rejected by the native XLSX reader.\\
+405 & Missing shared formula anchors are rejected by the native XLSX reader.\\
+406 & Missing shared strings are rejected by the native XLSX reader.\\
+407 & External workbook parts are rejected by the native XLSX reader.\\
+408 & Package traversal are rejected by the native XLSX reader.\\
+409 & DTD/entity declarations are rejected by the native XLSX reader.\\
+410 & Excel early-1900 date serials map to the native calendar.\\
+411 & Excel 1904 date serials map to the native calendar.\\
+412 & Fictitious Excel leap-day cells receive an explicit diagnostic.\\
+413 & Independent XML confirms reconstructed XLSX addresses formulas cached math and bold total.\\
 % END ADVANCED CATALOGUE
 \bottomrule\end{longtable}
 
@@ -3013,7 +3067,12 @@ Section~\ref{sec:human-tests}. The build tested is LeanCalc 0.6.2 from
 \code{bf0d0051}). Another Claude session kept changing the code during the run, so the copy
 was tested rather than the live build; bugs may already be fixed or changed in newer builds.
 No LeanCalc code was changed for this run. The test files and running notes are in
-\code{LeanCalcHumanTests/2026-12-12} in the home folder.}
+\code{LeanCalcHumanTests/2026-12-12} in the home folder.
+The remaining tests, H-C1 to H-G4, were run on 14 December 2026, 18:16--18:36, on the same
+copy of the 20:15 build, while another Claude instance was working on the code; again no code
+was changed. Where a test used fewer workbooks than Section~\ref{sec:human-tests} lists, the
+row says so. Some LibreOffice files were made with LibreOffice's own command-line converter
+(\code{soffice --headless}) rather than through its windows, to save screen time; the rows say which.}
 
 \subsection{Summary}
 \begin{longtable}{@{}P{0.11\linewidth}P{0.13\linewidth}P{0.68\linewidth}@{}}
@@ -3028,23 +3087,25 @@ H-B1 & Fail & W1 saved as XLSX and ODS and reopened with all sheets and formulas
 H-B2 & Fail & CSV warning shown with default No; file is UTF-8 with CRLF, active sheet only. But fractions are written as text such as \code{3475/3} (bug 9). TSV, TXT and W3: not run (time).\\
 H-B3 & Pass & W6 to XLSX: loss warning, default No, nothing written; W6 to ODS: refused with a message (bug 7); \code{W6.lcalc} unchanged on disk. Numbers: not run (bug 13).\\
 H-B4 & Fail & W1 PDF and HTML written; PDF shows values, grid and column widths, but the fraction \code{3475/3} (bug 9) and row numbers sit below their rows (bug 4). W2 and the browser view: not run (time).\\
-H-C1 & Blocked & W1.xlsx opened in LibreOffice with the same values and formulas; a value change and an inserted row recalculated correctly. Then a macOS system alert (UserNotificationCenter) took the front and blocked all clicks; only the user may answer it.\\
-H-C2 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-C3 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-D1 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-D2 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-E1 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-E2 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-E3 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-F1 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-F2 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-G1 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-G2 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-G3 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
-H-G4 & Not run & Blocked by the system alert and the 45-minute limit on use of the user's Mac.\\
+H-C1 & Pass & W1 only. In LibreOffice: same values and formulas; changed B2, inserted a row in \code{Income}, added sheet \code{LO} with \texttt{=\$Income.B2*2}, saved in Excel format. LeanCalc showed all four sheets, the edits and the same results; Cmd+S warned that the file was not created by LeanCalc (default No) and No left it byte-identical. Every number arrived with 2 decimals (bug 19).\\
+H-C2 & Fail & W1 only. LibreOffice opened LeanCalc's ODS with no repair message. After the same edits, saved as ODS, LeanCalc refused it: ``Unsupported ODS feature: table:named-expressions'' (bug 20); with that empty element removed it opened with all edits and the right results.\\
+H-C3 & Pass & W3 only. LeanCalc's CSV (UTF-8, CRLF) went through LibreOffice's Text Import correctly, except that \code{007} became 7, which the test allows. The semicolon CSV and TSV made by LibreOffice's converter were detected without asking, Save kept semicolons, and quotes, separators, spaces and Unicode survived. W4 and LeanCalc's own TSV: not run.\\
+H-D1 & Fail & W1 only. Saving as \code{.numbers} took a few seconds (the timeout of bug 13 did not recur). In Numbers: one table per sheet, same values; edited a value and a formula, added a table, saved. LeanCalc got the edits; the second table became sheet \code{Income - Table 2} and formulas followed the renamed sheet. But an extra first sheet, \code{Export Summary}, appears (bug 23). Cmd+S warned as expected; saving while Numbers had changed the file gave ``File changed on disk''.\\
+H-D2 & Pass & W1 only. Numbers' Export To Excel and To CSV of LeanCalc's XLSX open in LeanCalc with the same values and formulas (the summary sheet there is the user's export choice). Numbers' column width of 8 looks narrow in LeanCalc and clips ``Amount''.\\
+H-E1 & Fail & Files made by LibreOffice's converter from W1 and a hand-written W2/W7 (dates, merged cells); W3 not run. XLSX: all open; dates show as dates; merges dropped with the top-left value kept; formulas give the same results. XLS: opens through Numbers; Cmd+S asks for a new name. CSV: values, comma detected. ODS: W1 refused because of bug 20; W2/W7 refused naming \code{table:covered-table-cell} rather than merged cells (bug 22). The open workbook stayed unchanged each time.\\
+H-E2 & Pass & XLSX: LibreOffice's W1 edited in LeanCalc (value, new sheet with a formula) and saved under a new name opens in LibreOffice with no repair message and all edits; the original is byte-identical. General cells come back as \code{3,000.00} (bug 19). ODS: blocked by bug 20.\\
+H-E3 & Pass & Each file refused within a second with a clear reason, the open workbook unchanged and an unsaved edit kept: 1001 rows or 27 columns (XLSX and ODS), a 5000-character cell, 33 sheets, 29 February 1900, a text file renamed \code{.xlsx} (``Cannot read spreadsheet ZIP archive''), a Latin-1 CSV (``must be UTF-8''). The ODS copies had to have the empty element of bug 20 removed. Password-protected XLSX: not run (could not be made without more screen time).\\
+H-F1 & Fail & Made in Numbers by opening the LibreOffice W2/W7 XLSX and saving as \code{.numbers} (no hand-made header or footer rows; folder-style package not available). Dates and merged cells behave as for XLSX, and the result matches Numbers' Excel export, but every \code{.numbers} file opens with the extra \code{Export Summary} sheet (bug 23).\\
+H-F2 & Blocked & Needs the user to turn off LeanCalc's Automation permission in System Settings; privacy settings are the user's to change.\\
+H-G1 & Pass & Cmd+W and Quit (from the menu, as Computer Use cannot send Cmd+Q) on an edited W1: Cancel keeps the window, No discards, Yes saves to the same file and format. On an XLSX from LibreOffice, Yes leads to the not-created-by-LeanCalc warning, and No there keeps the app open with the file unchanged.\\
+H-G2 & Pass & \code{W1g2.xlsx} open in both programs; changed and saved in LibreOffice, then changed in LeanCalc: Cmd+S reports ``File changed on disk. Use Save As to keep both versions.'' and LibreOffice's version is unchanged (also checked with Numbers in H-D1).\\
+H-G3 & Pass & \texttt{Annual \$[set x] \{draft\};$\lambda$.lcalc} saved in a folder whose name has spaces: name kept exactly, nothing run. Saving through a symbolic link replaced the target and kept the link. Two files at once: ``Please open one file at a time. No files were opened.'' A \code{.pages} file: refused with the list of supported extensions. Save As opened in the last folder used, not the document's (bug 21).\\
+H-G4 & Pass & LibreOffice's W1 XLSX edited, then Quit with No; then edited, Quit with Yes (warning, No) and Save As a new name: the XLSX and ODS originals kept their size, modification time and checksum. The ODS could not be opened at all (bug 20).\\
 \bottomrule\end{longtable}
 
-Of the 24 tests in Section~\ref{sec:human-tests}, 11 were run: 4 passed, 6 failed and 1 was blocked part way. 13 were not run: a macOS system alert blocked the screen and the agreed 45 minutes ran out. Bug 18 is listed as suspected because it may come from the synthetic typing used by Computer Use.
+Of the 24 tests in Section~\ref{sec:human-tests}, 23 were run over the two sessions: 13 passed and 10 failed. One, H-F2, is blocked because it needs the user to change a privacy setting. Several tests were run with fewer workbooks than listed, as the rows say. Bug 18 is listed as suspected because it may come from the synthetic typing used by Computer Use. Bugs 1--18 were found on 12 December and bugs 19--23 on 14 December; the numbers are identifiers, and the list below is sorted by ease, not by number. Bugs 19--23 were still present in the source as of 14 December 2026, 18:40.
+
+The macOS alerts that blocked the first session were crash reports, according to the user. They appeared at about 20:53 on 12 December while \code{W1.xlsx} was being edited in LibreOffice Calc and the tested LeanCalc was open. That LeanCalc copy (started 20:51:56) was still running at 22:24, so the report probably came from another LeanCalc instance started earlier in the run. The crash logs in \texttt{\textasciitilde/Library/Logs/DiagnosticReports} could not be read from this session, so the crashing process and its cause are not confirmed. No crash occurred on 14 December.
 
 \subsection{Bug entries, easiest to fix first}
 Each entry gives the test, how to reproduce it, what was expected and what happened, the
@@ -3059,6 +3120,20 @@ format and other program involved, a first guess at the cause from the source (a
 \noindent\textit{Expected.}\enspace A title such as ``Rule name''.\par
 \noindent\textit{Happened.}\enspace The first prompt's title and label read ``validation title'' and ``conditionformat title''.\par
 \noindent\textit{Likely cause.}\enspace The dialog title strings in the Tk prompt code are internal identifiers.\par
+
+\htest{Bug 22}{ODS refusals name internal XML tags \specproved{(fixed 14 December 2026)}}
+\noindent\textit{Ease:} trivial.\enspace \textit{Test:} H-E1, H-C2.\enspace \textit{Format and programs:} ODS; LibreOffice.\par
+\hsteps Open an ODS from LibreOffice with merged cells.\par
+\noindent\textit{Expected.}\enspace A plain message such as ``Merged ODS cells are not supported'', as Section~\ref{sec:human-tests} expects.\par
+\noindent\textit{Happened.}\enspace ``Unsupported ODS feature: table:covered-table-cell. The original file is unchanged.'' (likewise \code{table:named-expressions}).\par
+\noindent\textit{Likely cause.}\enspace \code{OpenDocument.lean} (about line 120) builds the message from the tag name; a table of plain names for each tag would fix it.\par
+
+\htest{Bug 21}{Save As opens in the last folder used, not the document's folder \specproved{(fixed 14 December 2026; verified at the screen the same day)}}
+\noindent\textit{Ease:} trivial.\enspace \textit{Test:} H-C3, H-E2, H-G3.\enspace \textit{Format and programs:} All formats.\par
+\hsteps Open a file from one folder, choose File $>$ Save As.\par
+\noindent\textit{Expected.}\enspace The dialog opens in the folder of the open document.\par
+\noindent\textit{Happened.}\enspace It opens in whatever folder was used last, once in an unrelated project folder.\par
+\noindent\textit{Likely cause.}\enspace \code{Command.lean} (about line 54) calls \code{tk_getSaveFile} without \code{-initialdir}; passing the document's folder fixes it.\par
 
 \htest{Bug 2}{Currency has no thousands separator \specproved{(fixed 13 December 2026)}}
 \noindent\textit{Ease:} easy.\enspace \textit{Test:} H-A3.\enspace \textit{Format and programs:} W2, \code{.lcalc}.\par
@@ -3102,12 +3177,33 @@ format and other program involved, a first guess at the cause from the source (a
 \noindent\textit{Happened.}\enspace A fixed list ``named ranges, rules, charts, images, pivots or custom functions''. Safe, but less helpful.\par
 \noindent\textit{Likely cause.}\enspace The message is a constant rather than built from the workbook's objects.\par
 
-\htest{Bug 8}{Title-bar double-click does not zoom; window size not kept \specproved{(window size fixed 13 December 2026; zoom still open)}}
+\htest{Bug 8}{Title-bar double-click does not zoom; window size not kept \specproved{(window size fixed 13 December 2026; zoom verified fixed at the screen 14 December 2026)}}
 \noindent\textit{Ease:} easy.\enspace \textit{Test:} H-A1.\enspace \textit{Format and programs:} Any format.\par
 \hsteps Double-click the title bar; resize the window, quit, reopen.\par
 \noindent\textit{Expected.}\enspace The window zooms; the size is restored.\par
 \noindent\textit{Happened.}\enspace Nothing happens; the window reopens at its small default size.\par
 \noindent\textit{Likely cause.}\enspace Tk does not follow the macOS double-click setting by itself; the geometry is not saved.\par
+
+\htest{Bug 20}{Every ODS saved by LibreOffice is refused \specproved{(fixed 14 December 2026)}}
+\noindent\textit{Ease:} easy.\enspace \textit{Test:} H-C2, H-E1, H-E2, H-E3, H-G4.\enspace \textit{Format and programs:} ODS; LibreOffice.\par
+\hsteps Save any sheet as ODS in LibreOffice Calc (or open LeanCalc's ODS there and save it), then open it in LeanCalc.\par
+\noindent\textit{Expected.}\enspace It opens, or is refused only for a feature it really uses.\par
+\noindent\textit{Happened.}\enspace ``Unsupported ODS feature: table:named-expressions.'' LibreOffice writes an empty named-expressions element into every ODS; with it removed the same files open correctly.\par
+\noindent\textit{Likely cause.}\enspace \code{OpenDocument.lean} (about lines 119--120) refuses when any listed tag is present, even an empty one. Ignoring empty elements, at least for named expressions and database ranges, fixes it.\par
+
+\htest{Bug 19}{General numbers from LibreOffice show 2 decimals, and keep them on saving \specproved{(fixed 14 December 2026)}}
+\noindent\textit{Ease:} easy.\enspace \textit{Test:} H-C1, H-E1, H-E2.\enspace \textit{Format and programs:} XLSX; LibreOffice, Numbers.\par
+\hsteps Save a workbook in LibreOffice Calc as XLSX (cells in General format) and open it in LeanCalc.\par
+\noindent\textit{Expected.}\enspace \code{2000}, \code{0.2}, as in LibreOffice.\par
+\noindent\textit{Happened.}\enspace \code{2000.00}, \code{0.20}; the format box says Number. Saved again and opened in LibreOffice, the cells read \code{3,000.00}, so the user's formats change. Numbers' exports show the same.\par
+\noindent\textit{Likely cause.}\enspace LibreOffice writes General as custom format 164 with \code{formatCode="General"}. \code{numFormat} in \code{Excel.lean} (about lines 45--55) maps any custom code without \texttt{y}, \texttt{d}, \texttt{\%} or \texttt{\$} to Number; it should treat \code{General} (and \code{@}) as General.\par
+
+\htest{Bug 23}{Numbers files open with an extra ``Export Summary'' sheet \specproved{(fixed 14 December 2026; verified at the screen: a Numbers file opened with no Export Summary sheet)}}
+\noindent\textit{Ease:} easy.\enspace \textit{Test:} H-D1, H-F1.\enspace \textit{Format and programs:} \code{.numbers}; Numbers.\par
+\hsteps Open any \code{.numbers} file in LeanCalc.\par
+\noindent\textit{Expected.}\enspace The document's own sheets only.\par
+\noindent\textit{Happened.}\enspace An extra first sheet, \code{Export Summary}, listing Numbers' sheets and tables, becomes part of the workbook and the active sheet, and is written back on saving.\par
+\noindent\textit{Likely cause.}\enspace \code{SRC/NATIVE/convert_numbers.applescript} (line 27) exports with Numbers' default Excel options, which include the summary worksheet. Asking Numbers to leave it out (its \code{exclude summary worksheet} export property) should fix it.\par
 
 \htest{Bug 9}{Fractions instead of decimals in General format, CSV and PDF \specproved{(fixed 13 December 2026)}}
 \noindent\textit{Ease:} easy--medium.\enspace \textit{Test:} H-A1, H-B2, H-B4.\enspace \textit{Format and programs:} \code{.lcalc}, CSV, PDF, HTML; LibreOffice.\par
@@ -3165,7 +3261,7 @@ format and other program involved, a first guess at the cause from the source (a
 \noindent\textit{Happened.}\enspace Each keystroke replaces the previous one; Z1 gets \code{1}. Typing in the formula bar works.\par
 \noindent\textit{Likely cause.}\enspace Each keystroke scrolls the grid to reveal the cell and rebuilds the editor overlay, losing its text.\par
 
-\htest{Bug 17}{Keyboard dead after Format Cells; Cmd+1 ignored (likely known bug 2) \specworking{(changed 13 December 2026; needs a check by hand)}}
+\htest{Bug 17}{Keyboard dead after Format Cells; Cmd+1 ignored (likely known bug 2) \specproved{(fixed 13 and 14 December 2026, Cmd+1 included; verified at the screen 14 December 2026)}}
 \noindent\textit{Ease:} hard.\enspace \textit{Test:} H-A3.\enspace \textit{Format and programs:} Any format.\par
 \hsteps Format $>$ Format Cells\ldots, change something, click Done, then type or press Cmd+S.\par
 \noindent\textit{Expected.}\enspace Keys go to the grid again.\par
@@ -3310,8 +3406,9 @@ the code, not a diagnosis.
 \toprule\textbf{Priority} & \textbf{Ease} & \textbf{Bug}\\\midrule\endfirsthead
 \toprule\textbf{Priority} & \textbf{Ease} & \textbf{Bug}\\\midrule\endhead
 High & Easy & \specproved{(Fixed 13 December 2026.)} \textbf{The font in the selected cell changes size.} Selecting or editing a cell shows its text at a different size from the same text in other cells. Likely cause: the selected cell or editor is drawn with a fixed font instead of the cell's own font and size (\code{SRC/NATIVE/grid_layout.tcl}).\\
-High & Moderate & \textbf{The window does not always come to the front when clicked.} Clicking inside the window, rather than on its title bar, sometimes fails to bring it forward; and sometimes it stays in front after another program's window is clicked. Likely cause: how the Tk window takes and gives up focus on macOS; needs testing by hand with several apps open.\\
+High & Moderate & (Screen test of 14 December 2026: a first click after switching from Finder or from Numbers selected the cell or sheet tab at once, three times out of three; not reproduced.) \textbf{The window does not always come to the front when clicked.} Clicking inside the window, rather than on its title bar, sometimes fails to bring it forward; and sometimes it stays in front after another program's window is clicked. Likely cause: how the Tk window takes and gives up focus on macOS; needs testing by hand with several apps open.\\
 Medium & Moderate & \specproved{(Fixed 13 December 2026.)} \textbf{An \code{.xlsx} saved by LeanCalc looks wrong in Numbers}: no grid lines, and no empty rows or columns beyond the used area. Likely cause: the writer leaves out the sheet view and sheet dimension settings and default cell borders that Numbers uses to draw the table; part of the effect may be how Numbers sizes imported tables. Compare with an \code{.xlsx} saved by LibreOffice from the same data.\\
+Low & -- & \textbf{(Won't fix: widths come from the file.)} \textbf{Values are cut off in narrow columns of a file imported from Numbers.} Seen on 14 December 2026: an average shown as 1241.666\ldots{} did not fit column B. LeanCalc uses the column widths stored in the file, and Numbers shows the same widths; widen the column to see the whole value.\\
 \bottomrule
 \end{longtable}\endgroup
 
@@ -3566,7 +3663,7 @@ update the rule in \code{AGENTS.md}, which names Mac bundles only.
 \item \textbf{Build machines.} A Windows machine and a Linux machine (or
 virtual machines) are needed; neither exists yet. The VeriApps builders are an
 option once the submission that returned HTTP 401 is sorted out.
-\item \textbf{Automated checks.} Run the proof check and the 654 app checks
+\item \textbf{Automated checks.} Run the proof check and the 667 app checks
 on each system. Some checks press Command-key shortcuts or call macOS-only Tk
 commands and must be made aware of the system. Linux needs a display, real or
 virtual.
@@ -4017,6 +4114,165 @@ counterexample in 16,000 random steps); C7, C8, C26 (long; tests of Fill with
 C22 for tables without the two cases above (long); C9, C10, C12, C14 (long);
 S6 for Add Sheet, Fill, Paste and enlarging the sheet (see S6).
 \end{itemize}
+
+\subsection{Review feedback of 14 December 2026: the Mac app}\label{sec:feedback-mac}
+The VeriApps review of 14 December 2026 (\code{LeanCalc_feedback.pdf}, Section 3)
+reported five things about the Mac app. All five are changed. Each has
+automated checks; what still needs a person, or Claude Computer Use, at the
+screen is listed at the end.
+
+\begin{itemize}
+\item \textbf{MAC-1, the start-up log.} The C bridge wrote
+\code{LeanCalc-Finder-startup.log} beside the app on every launch that did not
+come from a terminal. That code is removed. The start-up trace now exists only
+when the environment variable \code{LEANCALC_DIAGNOSTICS} is set, and goes to
+standard error. \code{Diagnose LeanCalc.command} still writes a log, because
+running it is asking for one. This is also recommendation 6 of the adversarial
+review.
+\item \textbf{MAC-2, the file-changed message.} When Save finds that another
+program changed the file, the refusal is the same as before and nothing is
+written, so the proved promise is untouched. What changed is the window that
+reports it: it now offers \emph{Save As}, \emph{Reload} and \emph{Cancel}.
+The window script recognises the refusal message and shows the choices; each
+button sends an ordinary command (\code{saveas}, or \code{opendocuments} with
+the workbook's own file). No command was added to the engine and no spec
+changed. Reload therefore asks ``Save changes to this workbook?'' before it
+replaces anything, like any Open; the window says so. A dedicated Reload
+command without that second question would need a new command in six spec
+vocabularies, which is a decision for the owner.
+\item \textbf{MAC-3, the guide inside the app.} The app no longer carries these
+notes. \code{build_document.py} compiles a second PDF from the same source,
+with \code{\userguidebuild} defined: it drops every passage marked
+\code{\devonly} and stops after the High-level specifications (17 pages). The
+build fails if the guide contains a development phrase or a dangling
+reference. It is bundled as \code{Resources/LeanCalc-UserGuide.pdf}. The
+offline release recipe bundles no PDF at all, as before, because its builder
+has no LaTeX.
+\item \textbf{MAC-4, the first window.} The window script now chooses the
+start-up size and position: the remembered size, or three quarters of the
+main display (between $1080\times680$ and $1600\times1000$), never larger than
+the display, centred on it.
+\item \textbf{MAC-5, pasting several lines while editing a cell.} Cmd+V in the
+cell editor or formula bar with text of several lines on the clipboard now
+fills cells downwards, through the ordinary Paste command. If the cell being
+edited already has text, the app asks first (Yes, No, Cancel).
+\end{itemize}
+
+The guide's sentence that values such as $1/3$ ``display as fractions'' was
+wrong and is corrected: they display rounded to ten significant digits, and
+the stored value stays exact (the review's STORE-2, as far as the guide goes).
+
+\textbf{Checks.} Four headless checks were added (658 at that point), and six checks
+in the desktop suite (63 in all), which opens the real window. The pure parts
+(window placement, line counting, what each button sends) are checked
+exactly; the paste paths are driven through the real key bindings.
+
+\textbf{Still to be checked at the screen.} A launch from Finder that leaves
+no log; the look and the three buttons of the file-changed window, with a
+real second program changing the file; the first window on a Mac with two
+displays; and a real Cmd+V of several lines. Synthetic key presses in the
+desktop suite do not pass through macOS's own keyboard handling.
+
+\subsection{Hands-on results of 14 December 2026 and what followed}
+The Desktop session (LeanCalcA) tested the build of 14 December at the screen.
+It confirmed bugs 6, 8 (title-bar zoom), 9, 11 (grid lines), 12, 15, 21 and 23,
+the keyboard half of bug 17, and MAC-1, MAC-2 and MAC-5. Three things were
+changed in response.
+\begin{itemize}
+\item \textbf{Cmd+1 did nothing (the rest of bug 17).} In a Tk binding a bare
+digit names a mouse button, so \code{<Command-1>} was Command-click, not the 1
+key. The desktop suite sent the same wrong event, which is why it passed. The
+bindings are now \code{<Command-Key-1>} and \code{<Control-Key-5>}. Lesson:
+bind and test digit keys as \code{Key-}\emph{n}. Command-clicking a cell no
+longer opens Format Cells.
+\item \textbf{The file-changed window} is now a small window of the app's own
+(\code{calcChoose}), with an icon, padding and the buttons Reload, Cancel and
+Save As. \code{tk_dialog} drew a broken icon and ran text to the edges.
+\item \textbf{The unsaved-changes question} now reads ``Do you want to save
+the changes to this workbook?'' with Don't Save, Cancel and Save. The window
+script shows it in place of the engine's yes/no/cancel message box and returns
+the same three answers, so the engine and the specs are unchanged. Any
+unexpected answer counts as Cancel.
+\end{itemize}
+LeanCalcA then confirmed all three at the screen. A fourth finding was fixed
+in a later build the same evening: while a cell on another sheet was being
+picked, the editing box was drawn over that sheet's A1. The engine now sets
+\code{::calcAway} while the sheet on show is not the formula's own, and
+\code{calcPlaceEditor} draws no box then; \code{refresh} clears it.
+
+A reported lost first click after switching apps did not reproduce in three
+tries and was withdrawn by the tester; nothing was changed for it. Tk's Mac
+mouse code passes a click in a not-yet-active window through to the widget.
+Narrow columns in files from Numbers were left as they are (see the known-bugs
+list: the widths are the file's own). While a cell is picked on another sheet,
+the cell-name box now keeps naming the formula's home cell; it used to say A1.
+Two checks were added (667 in all); the desktop suite has 65.
+
+\subsection{Merge of 15 December 2026: VeriApps Challenge and bundle identifier}
+A collaborator's pull request (GitHub \code{main} at \code{408bb08}, on top of
+\code{b651b08}) was applied to this folder as a patch;
+\code{SRC/verification.json} was regenerated here, not copied. It changes no
+specification, docstring or \code{specs.csv}.
+\begin{itemize}
+\item \code{SRC/LEAN/SPEC/Challenge.lean} and \code{SRC/LEAN/SPEC/Challenge/}
+hold the 62 primary specs restated as claims ending in \code{sorry}, for
+VeriLib's certificate. They are not app sources: \code{source_layout.py} skips
+them and no library builds them. Note the folder is \code{SPEC}, beside
+\code{SPECS}.
+\item \code{SRC/LEAN} is now also a Lake project of its own (\code{lakefile.toml},
+\code{lean-toolchain}, \code{lake-manifest.json}) with the same three libraries
+as the root one; \code{veriapps-build.toml} points VeriLib at it. Check it with
+\code{lake build} inside \code{SRC/LEAN}; its output folder
+\code{SRC/LEAN/.lake} is ignored by Git and by the layout check.
+\item In the proof file, \code{set\_option allowUnsafeReducibility true} now
+applies to the whole file, not to one command with \code{in}.
+\item The Mac bundle identifier changed from
+\code{local.productivity.LeanCalc} to \code{org.baif.leancalc}, and the
+workbook type to \code{org.baif.leancalc.workbook}. Nothing in the code or
+tests is keyed on the identifier; the remembered window size is stored under
+the app's name. macOS, however, treats the rebuilt app as a new app:
+permissions granted to the old one (Computer Use, Automation for Numbers) must
+be granted again, and \code{.lcalc} files may ask which app to open them with
+until the new app has been launched once.
+\end{itemize}
+The cell-name box change of 14 December (21:10 build) and the first launch
+under the new identifier have not been seen at the screen.
+
+\subsection{Bug fixes of 14 December 2026: bugs 19 to 23}
+\begin{itemize}
+\item \textbf{Bug 20.} The ODS reader refused a file whenever one of its
+unsupported elements was present. Five of those elements only hold a list
+(named ranges, validation rules, database ranges, pivot tables, shapes), and
+LibreOffice writes them empty into every file. An empty one is now ignored;
+one with entries is still refused. The reader also refused LibreOffice's
+styles for text properties that are switched off (\code{false}, \code{none},
+\code{normal}), the copies of font settings for Asian and complex scripts, and
+the finer details of underline and strike-through. Those are now skipped,
+because none changes how a cell looks in LeanCalc.
+\item \textbf{What bug 20 does not cover.} An ODS that LibreOffice
+\emph{converted from XLSX} is still refused, with ``Per-cell paragraph
+alignment is outside the supported ODS subset.'' Its styles fix the alignment
+of every cell. Opening it would mean dropping that alignment without saying
+so, which the reader was designed not to do. Whether to accept such files and
+drop the alignment is an open decision. A LeanCalc ODS that LibreOffice edited
+and saved does open.
+\item \textbf{Bug 22.} Each unsupported ODS element now has a plain name, and
+the refusal reads, for example, ``This ODS file uses merged cells, which
+LeanCalc does not support. The original file is unchanged.''
+\item \textbf{Bug 19.} A custom Excel number format whose code is
+\code{General} or \code{@} is read as General. LibreOffice and Numbers write
+General that way.
+\item \textbf{Bug 21.} Save As passes the folder of the open document to the
+file window. A workbook with no file passes none, as before.
+\item \textbf{Bug 23.} The Numbers conversion script asks Numbers to leave out
+its summary worksheet, and falls back to the old export if Numbers refuses
+the option. The script compiles; it has not been run against Numbers, because
+that opens windows on the screen.
+\end{itemize}
+Seven checks were added (665 in all). Three files written by LibreOffice are
+kept as fixtures in \code{SRC/fixtures/libreoffice}. \code{build_document.py}
+gained a trial switch, \code{LEANCALC_QUICK=1}, which skips the proof check; a
+build counts only when it has passed without it.
 
 \subsection{Bug fixes of 13 December 2026}
 Ten bugs from the test run of 12 December were fixed: 1, 2, 3, 4, 5, 7, 9, 12,
