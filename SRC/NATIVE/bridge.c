@@ -374,7 +374,7 @@ lean_object *calc_atomic_write(b_lean_obj_arg path, b_lean_obj_arg bytes) {
         target = final_path(probe);
         if (!target) error = GetLastError();
         else if (GetFileInformationByHandle(probe, &info) && (info.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-            error = ERROR_DIRECTORY_NOT_SUPPORTED;
+            error = ERROR_ACCESS_DENIED;          /* what Windows reports for a folder */
         CloseHandle(probe);
         if (error) goto fail;
     } else {

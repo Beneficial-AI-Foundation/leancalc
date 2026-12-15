@@ -52,7 +52,7 @@
     "SRC/LEAN/CODE/Command.lean": "bc15ed153a5475e96b479f8863e22b8aff3cf0914843130aa2173a4984ffd168",
     "SRC/LEAN/CODE/Loop.lean": "52c7e00ce4be21783184ca9d63ca091d12728a7014675a38bf031ce0e34f14f0",
     "SRC/LEAN/CODE/LeanCalc.lean": "4b097d44dfb92b437a87ef025266db58c1aeab5da7d9e82d3efd20c9f7afe233",
-    "SRC/NATIVE/bridge.c": "4f3fdefdee1fe5fc032fc25cef78b5c1c037c85eed4646db592d32c95631cda6",
+    "SRC/NATIVE/bridge.c": "f876a8ed7e8971bb6041e2db81563d3b83fe01c619d87bbd0f39760488d61f4e",
     "SRC/NATIVE/interchange.c": "6aaa3342a2d419c33a60e9e87292d9d9184e13d81cfaf65dfe9fca0389d43a91",
     "SRC/NATIVE/pdf_bridge.m": "3806fae01daa9f2bd45815ce165aad4f4eebb261352c3f38a2238b5dcfa84d1e",
     "SRC/NATIVE/objects.tcl": "39ad2eeb799c1129342ac2a565d0464853529122ca387fb24f1919d51e4bc973",
