@@ -91,7 +91,7 @@ def main():
         shutil.copy2(dependency, compat / name)
     sdk = subprocess.check_output(['/usr/bin/xcrun', '--show-sdk-path'], text=True).strip()
     run(toolchain / 'bin/leanc', '-O2', '-isysroot', sdk, '-I', SOURCE / 'vendor/tcl9.0.4', '-o', binaries / 'LeanCalc',
-        *(generated / (module.split('.')[-1] + '.c') for module in CODE_MODULES), SOURCE / 'NATIVE/bridge.c', SOURCE / 'NATIVE/interchange.c', SOURCE / 'NATIVE/pdf_bridge.m', '-framework', 'AppKit', '-framework', 'CoreGraphics', '-I', Path(sdk) / 'usr/include/libxml2', '-I', SOURCE / 'vendor/libarchive', '-lxml2', '-larchive.2', '-L', compat, '-L', toolchain / 'lib', '-L', libraries, '-ltcl9.0', '-ltcl9tk9.0',
+        *(generated / (module.split('.')[-1] + '.c') for module in CODE_MODULES), SOURCE / 'NATIVE/bridge.c', SOURCE / 'NATIVE/interchange.c', SOURCE / 'NATIVE/pdf_bridge.m', '-framework', 'AppKit', '-framework', 'CoreGraphics', '-I', Path(sdk) / 'usr/include/libxml2', '-I', SOURCE / 'vendor/libarchive', '-lxml2', '-larchive.2', '-lz', '-L', compat, '-L', toolchain / 'lib', '-L', libraries, '-ltcl9.0', '-ltcl9tk9.0',
         '-Wl,-rpath,@executable_path/../Frameworks')
     runtime_sources = [LEAN_SOURCE / module_path(module) for module in CODE_MODULES]
     runtime_sources += [SOURCE / 'NATIVE' / name for name in ('bridge.c', 'interchange.c', 'pdf_bridge.m',

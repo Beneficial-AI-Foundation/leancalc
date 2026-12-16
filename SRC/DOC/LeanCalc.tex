@@ -3974,7 +3974,6 @@ it does not add these items to the accepted feature requests above.
 
 \clearpage
 \section{Maintenance notes}\label{sec:maintenance}
-\label{sec:maintenance}
 \subsection{Handover from Codex to Claude, 12 December 2026}
 \textbf{State verified on takeover.}
 \begin{itemize}
@@ -4207,6 +4206,53 @@ Narrow columns in files from Numbers were left as they are (see the known-bugs
 list: the widths are the file's own). While a cell is picked on another sheet,
 the cell-name box now keeps naming the formula's home cell; it used to say A1.
 Two checks were added (667 in all); the desktop suite has 65.
+
+\subsection{Merge of 15 December 2026: Linux and Windows builds}
+A collaborator's second pull request (GitHub \code{main} at \code{a6af8b9}, on
+top of \code{601f03d}) was applied to this folder as a patch;
+\code{SRC/verification.json} was again regenerated here, not copied. It changes
+no specification, proof, docstring or \code{specs.csv}.
+\begin{itemize}
+\item LeanCalc can now be built for x86\_64 Linux and Windows:
+\code{SRC/TOOLS/packaging/linux/build-release.sh} and
+\code{windows/release.ps1} build Tcl/Tk and the C libraries from the pinned
+sources and then run the shared \code{build\_desktop.py}. Neither can be run on
+this Mac; the collaborator's results are in
+\code{SRC/TOOLS/packaging/VALIDATION.txt}.
+\item \code{SRC/NATIVE/bridge.c} finds its files and the main thread on each
+system and has a Windows version of the atomic save. Two files are new and are
+not part of the Mac app: \code{pdf\_portable.c} (PDF export with the standard
+PDF fonts, in place of \code{pdf\_bridge.m}) and \code{desktop\_startup.tcl}
+(Ctrl keys, menu texts, and Close that leaves an empty workbook instead of
+hiding the window). None of the native code is covered by a proof.
+\item \code{interchange.c} gained a ZIP writer, \code{calc\_zip\_write}. It is
+compiled into the Mac app too, but \code{Excel.lean} and
+\code{OpenDocument.lean} call it only when the system is not macOS; the Mac
+app still packs XLSX and ODS with \code{/usr/bin/zip}.
+\item Three Lean code files changed (\code{Excel.lean},
+\code{OpenDocument.lean}, and the \code{--version} text in
+\code{LeanCalc.lean}). No specification mentions the two file-format modules.
+\item The Mac release recipe no longer strips the program's UUID
+(\code{-Wl,-no\_uuid} is gone): macOS~27 does not start a program without one.
+\code{SRC/TOOLS/packaging/macos/check\_uuid.py} stops the release if any
+Mach-O file in the bundle lacks it. The everyday build
+(\code{SRC/TOOLS/build.py}) never stripped it.
+\item One change was needed here that the pull request did not contain: the
+everyday build did not link zlib, which the new ZIP writer calls, so the first
+rebuild stopped at the link step. \code{build.py} now passes \code{-lz}
+(macOS's own \code{/usr/lib/libz.1.dylib}). The release recipe already linked
+it. With that, \code{verification.json} regenerated here equals the
+collaborator's in every hash except that of \code{build.py}.
+\item \code{check\_file\_formats.py} and \code{check\_ods\_corpus.py} take the
+program to test as an optional argument. \code{SRC/TEST/check\_desktop.py}
+drives the real window of a Linux or Windows build; it does nothing useful on a
+Mac and needs a screen.
+\end{itemize}
+Checked here without the screen: the full build, 78 theorems and the axiom
+audit, the 667 automated checks with the ODS schema and corpus checks, both
+Lake builds, the layout, catalogue and engine checks, \code{check\_uuid.py} and
+the code signature. Not checked: anything in a window, and the Linux and
+Windows recipes.
 
 \subsection{Merge of 15 December 2026: VeriApps Challenge and bundle identifier}
 A collaborator's pull request (GitHub \code{main} at \code{408bb08}, on top of
