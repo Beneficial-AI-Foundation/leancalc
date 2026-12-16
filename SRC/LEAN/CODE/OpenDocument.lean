@@ -3,6 +3,9 @@ namespace OpenDocument
 open Lean Phase2
 @[extern "calc_zip_text"] opaque zipText (path entry : @& String) : IO String
 @[extern "calc_xml_tree"] opaque xmlTree (text : @& String) : IO String
+-- Packs the files below `dir` into `dir/archive` (stored entries first, uncompressed).
+-- The macOS build packs with /usr/bin/zip; Linux and Windows have no such tool everywhere.
+@[extern "calc_zip_write"] opaque zipWrite (dir archive : @& String) (stored deflated : @& Array String) : IO Unit
 structure Node where
   tag : String
   attrs : Array (String × String)
@@ -249,8 +252,11 @@ def bytes (book : Book) : IO ByteArray := IO.FS.withTempDir fun dir => do
   IO.FS.writeFile (dir / "mimetype") "application/vnd.oasis.opendocument.spreadsheet"
   IO.FS.writeFile (dir / "content.xml") xml
   IO.FS.writeFile (dir / "META-INF/manifest.xml") "<?xml version=\"1.0\"?><manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>"
-  for args in [#["-X","-0","book.ods","mimetype"],#["-X","book.ods","content.xml","META-INF/manifest.xml"]] do
-    let result ← IO.Process.output {cmd:="/usr/bin/zip",args:=args,cwd:=some dir}
-    if result.exitCode != 0 then throw <| IO.userError ("ODS packaging failed: "++result.stderr)
+  if System.Platform.isOSX then
+    for args in [#["-X","-0","book.ods","mimetype"],#["-X","book.ods","content.xml","META-INF/manifest.xml"]] do
+      let result ← IO.Process.output {cmd:="/usr/bin/zip",args:=args,cwd:=some dir}
+      if result.exitCode != 0 then throw <| IO.userError ("ODS packaging failed: "++result.stderr)
+  else
+    zipWrite dir.toString "book.ods" #["mimetype"] #["content.xml","META-INF/manifest.xml"]
   IO.FS.readBinFile (dir / "book.ods")
 end OpenDocument

@@ -250,7 +250,10 @@ def bytes (book : Book) (active : Nat) (created : Bool := true) : IO ByteArray :
   IO.FS.writeFile (dir / "xl/_rels/workbook.xml.rels") (rels++"</Relationships>")
   IO.FS.writeFile (dir / "xl/styles.xml") (stylesXML styles)
   IO.FS.writeFile (dir / marker) (if created then "LeanCalc-1" else "Foreign-original")
-  let result ← IO.Process.output {cmd:="/usr/bin/zip",args:=#["-X","-q","-r","book.xlsx","[Content_Types].xml","_rels","xl","LeanCalc"],cwd:=some dir}
-  if result.exitCode != 0 then throw <| IO.userError ("Excel packaging failed: "++result.stderr)
+  if System.Platform.isOSX then
+    let result ← IO.Process.output {cmd:="/usr/bin/zip",args:=#["-X","-q","-r","book.xlsx","[Content_Types].xml","_rels","xl","LeanCalc"],cwd:=some dir}
+    if result.exitCode != 0 then throw <| IO.userError ("Excel packaging failed: "++result.stderr)
+  else
+    zipWrite dir.toString "book.xlsx" #[] #["[Content_Types].xml","_rels","xl","LeanCalc"]
   IO.FS.readBinFile (dir / "book.xlsx")
 end Excel

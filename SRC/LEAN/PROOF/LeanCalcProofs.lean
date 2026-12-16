@@ -806,4 +806,20 @@ theorem native_save_verification : LeanCalcSpec.native_save_verification := by
 theorem native_text_preservation : LeanCalcSpec.native_text_preservation := by
   exact ⟨native_utf8_roundtrip, native_invalid_utf8_rejected⟩
 
+theorem no_camera_or_microphone_capture : LeanCalcSpec.no_camera_or_microphone_capture := by
+  have denied : ∀ device, DevicePolicy.permitsCapture DevicePolicy.production device = false := by
+    intro device
+    cases device <;> decide
+  refine ⟨⟨rfl, denied⟩, ?_⟩
+  intro captures enforced
+  constructor
+  · intro member
+    have allowed := enforced .camera member
+    rw [denied] at allowed
+    contradiction
+  · intro member
+    have allowed := enforced .microphone member
+    rw [denied] at allowed
+    contradiction
+
 end LeanCalcProofs

@@ -28,7 +28,15 @@ proc calcBindGridShortcut {sequence args} {
         bind $widget $sequence "if {\[calcGridShortcut %W $args\]} {break}"
     }
 }
+# Aqua (Excel for Mac): Command is the command key, Control-U edits, Control-G goes to a cell.
+# Windows and X11: Ctrl is the command key (Ctrl+U underlines; F2 edits). Tk 9 accepts Command
+# everywhere: it is Control on Windows and Meta on X11. Without Tk (headless tests) the Mac
+# table is installed.
+proc calcMacShortcuts {} {
+    expr {[catch {tk windowingsystem} system] || $system eq {aqua}}
+}
 proc calcSetupShortcuts {} {
+    set mac [calcMacShortcuts]
     foreach {key action} {
         n new o open w close s save Shift-S saveas q quit
         z undo y redo Shift-Z redo c copy x cut v paste a selectall
@@ -39,9 +47,10 @@ proc calcSetupShortcuts {} {
         foreach modifier {Command Control} {calcBindShortcut <$modifier-$key> {*}$action}
     }
     # Excel for Mac uses Control-U for editing and Control-G for Go To.
-    calcBindShortcut <Control-u> begin
+    if {$mac} {calcBindShortcut <Control-u> begin}
     calcBindShortcut <Control-g> goto
-    calcBindShortcut <Command-g> findnext
+    # On Windows Command-G would be Control-G, which stays Go To as in Excel.
+    if {$mac || [tk windowingsystem] ne {win32}} {calcBindShortcut <Command-g> findnext}
     calcBindShortcut <Control-5> format strike
     foreach {key action} {F1 help F5 goto F9 recalculate F12 saveas Shift-F5 find Shift-F11 quicksheet} {
         calcBindShortcut <$key> {*}$action
@@ -64,8 +73,8 @@ proc calcSetupShortcuts {} {
         Control-Shift-space selectall Command-Shift-space selectall
         Control-Next nextsheet Control-Prior prevsheet
         Option-Right nextsheet Option-Left prevsheet
-        Control-u begin
     } {calcBindGridShortcut <$key> $action}
+    if {$mac} {calcBindGridShortcut <Control-u> begin}
     # Display discoverable equivalents in the native menus.
     foreach {menu label shortcut} {
         file New Command-N file Open... Command-O file Close Command-W file Save Command-S file {Save As...} Shift-Command-S file Quit Command-Q
