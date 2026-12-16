@@ -1,0 +1,21 @@
+Privacy: requested scope and current evidence
+==============================================
+
+Requested application-wide policy (not yet proved):
+- No information is saved online or to any file except the intended content of
+  a save explicitly requested by the user.
+- Preferences may be saved only when the user changes preferences and Privacy
+  mode is off. "Privacy mode" is the requested name for the earlier "Local mode".
+- Security/Requirements.txt records the explicit remote-volume exception.
+
+Checked evidence:
+FileSaving.lean groups the save safeguards into four contracts for particular save continuations:
+cancelled paths, detected conflicts, rejected serialization and prompt choices.
+Calculation.lean proves that closed exact expressions do not inspect workbook
+contents. Neither module establishes the complete policy above.
+
+There is no preferences/Privacy-mode implementation in the inspected runtime
+sources. Diagnostics, clipboard behavior, exports, converters, temporary files,
+OS behavior and every write path need an explicit policy and implementation
+model before a whole-app privacy theorem is justified. These requirements are
+not extra axioms or claims that the requested mode already exists.

@@ -1,0 +1,32 @@
+Stability: requested scope and current evidence
+================================================
+
+Requested: prevent out-of-document writes and other crashes, with explicit
+assumptions; never request malloc memory exceeding the amount available.
+
+Checked in Bounds.lean:
+15 combined propositions cover logical cell/index bounds, rejected out-of-range writes,
+input/work/depth limits, retained-history length and specific reported errors.
+They concern the production Lean definitions. Logical sheet bounds do not
+establish physical heap isolation in generated C or foreign libraries.
+
+The allocation-capacity claim is NOT proved and is not justified by the current
+implementation. SRC/interchange.c requests malloc(16*1024*1024+1) for a matching
+archive entry and checks the return value afterward. SRC/bridge.c similarly
+calls calloc before checking for failure. A small available-memory budget does
+not prevent these requests. Other allocations occur in Lean, Tcl/Tk, AppKit,
+libarchive and libxml. None has an available-memory/reservation contract in the
+current Lean model. Limiting document size or evaluator work is not a byte-level
+heap bound, and handling allocation failure does not prove it was never tried.
+
+A sound future theorem needs a defined meaning of "available" (allocator quota,
+reserved address space, committed memory, etc.), an enforced reservation or
+quota mechanism covering allocations, and verified bounds for the actual
+implementation and foreign functions. A free-memory observation alone would
+not supply a reservation lasting until a later request.
+
+Current proofs assume Lean's logical semantics. Whole-app crash freedom would
+also depend on compiler/runtime/native-library correctness, valid foreign
+inputs, successful required allocations and supported OS execution. Stating
+these assumptions must not be misreported as proving their truth, especially
+not as proving the requested allocation-capacity policy.

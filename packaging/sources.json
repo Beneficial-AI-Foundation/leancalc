@@ -1,0 +1,145 @@
+[
+  {
+    "name": "tcl",
+    "version": "9.0.4",
+    "file": "tcl9.0.4-src.tar.gz",
+    "sha256": "d0aed49230bc02a65c1e0229e65f34590a4b037ec40d546f32573b467f7551ea",
+    "url": "https://downloads.sourceforge.net/project/tcl/Tcl/9.0.4/tcl9.0.4-src.tar.gz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "tk",
+    "version": "9.0.4",
+    "file": "tk9.0.4-src.tar.gz",
+    "sha256": "d7a146d2917eb8b5cc95276dbf0e3d03c7464d2b19c1675357857c989301dbb4",
+    "url": "https://downloads.sourceforge.net/project/tcl/Tcl/9.0.4/tk9.0.4-src.tar.gz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "gmp",
+    "version": "6.3.0",
+    "file": "gmp-6.3.0.tar.xz",
+    "sha256": "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898",
+    "url": "https://ftp.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "libuv",
+    "version": "1.53.0",
+    "file": "libuv-v1.53.0-dist.tar.gz",
+    "sha256": "21425fa398be98b51181a1885df31428092d5435c4373a396351e427322e5f1b",
+    "url": "https://dist.libuv.org/dist/v1.53.0/libuv-v1.53.0-dist.tar.gz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "zlib",
+    "version": "1.4",
+    "file": "zlib-1.4.tar.gz",
+    "sha256": "02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584",
+    "url": "https://zlib.net/zlib-1.4.tar.gz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "libxml2",
+    "version": "2.15.4",
+    "file": "libxml2-2.15.4.tar.xz",
+    "sha256": "98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821",
+    "url": "https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "libarchive",
+    "version": "3.8.11",
+    "file": "libarchive-3.8.11.tar.xz",
+    "sha256": "a3dc0872b1b39da34dc18ef1b944f0f11ffd37425d70ae04be679279f1cf43d2",
+    "url": "https://github.com/libarchive/libarchive/releases/download/v3.8.11/libarchive-3.8.11.tar.xz",
+    "status": "pinned",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "ods-sampledata",
+    "version": "6a2f74207300e1eb0c86da8d2294d74c5e8a77cb",
+    "file": "sampledata.ods",
+    "sha256": "35b5d15e649c6c498210e6eb25db7f2ae5bf3d23fce811dfbd528414470dcaaf",
+    "url": "https://raw.githubusercontent.com/apache/openoffice/6a2f74207300e1eb0c86da8d2294d74c5e8a77cb/test/testgui/data/sc/sampledata.ods",
+    "status": "needs pinning",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "ods-subtotalssamplefile",
+    "version": "6a2f74207300e1eb0c86da8d2294d74c5e8a77cb",
+    "file": "SubtotalsSampleFile.ods",
+    "sha256": "05b7a755973d2894661838215404264c9809eb4c77c2ba532a426d2742c2b53e",
+    "url": "https://raw.githubusercontent.com/apache/openoffice/6a2f74207300e1eb0c86da8d2294d74c5e8a77cb/test/testgui/data/sc/SubtotalsSampleFile.ods",
+    "status": "needs pinning",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "odf-schema",
+    "version": "1.3",
+    "file": "OpenDocument-v1.3-schema.rng",
+    "sha256": "40bad03efdbb02825230d357da0aa6ac679934c5bf56c6281752c0c24d58e4e6",
+    "url": "https://docs.oasis-open.org/office/OpenDocument/v1.3/os/schemas/OpenDocument-v1.3-schema.rng",
+    "status": "needs pinning",
+    "platforms": [
+      "macos-arm64"
+    ]
+  },
+  {
+    "name": "lean",
+    "version": "4.35.0-rc3",
+    "file": "lean-4.35.0-rc3-windows.zip",
+    "sha256": "60dc217df401fda0878efd0d5fdead952e4c7459ecab6d02f8348d7bfa12cf97",
+    "url": "https://github.com/leanprover/lean4/releases/download/v4.35.0-rc3/lean-4.35.0-rc3-windows.zip",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "python",
+    "version": "3.12.10",
+    "file": "python-3.12.10-embed-amd64.zip",
+    "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
+    "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip",
+    "status": "pinned",
+    "platforms": [
+      "windows-x86_64"
+    ]
+  },
+  {
+    "name": "pkgconf",
+    "version": "2.5.1",
+    "file": "pkgconf-2.5.1.tar.xz",
+    "sha256": "cd05c9589b9f86ecf044c10a2269822bc9eb001eced2582cfffd658b0a50c243",
+    "url": "https://distfiles.ariadne.space/pkgconf/pkgconf-2.5.1.tar.xz",
+    "status": "needs pinning",
+    "platforms": [
+      "macos-arm64"
+    ]
+  }
+]

@@ -1,0 +1,23 @@
+name = "leancalc"
+version = "0.6.2"
+# All three libraries are default targets: `lake build` checks the implementation, the
+# specifications and the proofs, and VeriLib's atomizer (probe-lean) analyses exactly the
+# default targets of this package. The build directory stays .lake (probe-lean reads
+# .lake/build/lib/lean of this folder). The application itself is built by SRC/build.py.
+defaultTargets = ["LeanCalcCode", "LeanCalcSpec", "LeanCalcProof"]
+
+[[lean_lib]]
+name = "LeanCalcCode"
+roots = ["CODE.LeanCalc"]
+globs = ["CODE.+"]
+
+[[lean_lib]]
+name = "LeanCalcSpec"
+roots = ["SPEC.LeanCalcSpec"]
+# Not "SPEC.+": SPEC/Challenge.lean and SPEC/Challenge/ are the VeriApps Challenge, not part of this library.
+globs = ["SPEC.LeanCalcSpec", "SPEC.SPECS_FOR_HUMANS.+", "SPEC.SECONDARY_SPECS.+"]
+
+[[lean_lib]]
+name = "LeanCalcProof"
+roots = ["PROOF.LeanCalcProofs"]
+globs = ["PROOF.+"]

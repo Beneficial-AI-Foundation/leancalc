@@ -1,0 +1,410 @@
+[
+  {
+    "name": "no_camera_or_microphone_capture",
+    "group": "Security",
+    "description": "The checked build enables macOS protection without camera or microphone permission. If macOS enforces those signing settings, LeanCalc and libraries running inside its process cannot capture camera images or microphone audio. This does not cover separate apps such as Numbers, modified builds, or attempts that macOS refuses.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Security.Devices",
+    "kind": "primary"
+  },
+  {
+    "name": "calculation_results_no_effects",
+    "group": "Security",
+    "description": "The step that returns a cell’s calculated value or error does nothing else: it does not access files or communicate outside the app. The same holds when returning the exact answer to arithmetic using only numbers, +, -, multiplication and division, with no division by zero and enough calculation allowance.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
+    "kind": "primary"
+  },
+  {
+    "name": "native_read_error_is_effect_free",
+    "group": "Security",
+    "description": "When already-read .lcalc file data cannot be understood, the step that handles it reports the error without accessing files or communicating outside the app.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
+    "kind": "primary"
+  },
+  {
+    "name": "exact_workbook_noninterference",
+    "group": "Privacy",
+    "description": "For arithmetic using only numbers, +, -, multiplication and division, with no division by zero, changing the workbook, active sheet or previously followed cell references cannot change the result or steps used, provided the calculation limits allow it to finish.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
+    "kind": "primary"
+  },
+  {
+    "name": "detected_conflict_no_write",
+    "group": "Privacy",
+    "description": "If the final save check finds that the file’s contents or existence differ from what was expected, it reports a conflict and writes nothing.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "kind": "primary"
+  },
+  {
+    "name": "native_encoding_failure_no_write",
+    "group": "Privacy",
+    "description": "If preparing a .lcalc file fails its checks, that save step reports the error before checking or writing any file on disk.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "kind": "primary"
+  },
+  {
+    "name": "cancelled_save_no_effects",
+    "group": "Privacy",
+    "description": "If no destination is selected, the save step reports that nothing was saved and takes no further action.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "kind": "primary"
+  },
+  {
+    "name": "unsaved_prompt_no_save",
+    "group": "Privacy",
+    "description": "After the unsaved-changes question, choosing No allows the pending action to continue without saving. Any answer other than Yes or No cancels that action. These response-handling steps perform no further file access or communication.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
+    "kind": "primary"
+  },
+  {
+    "name": "navigation_bounded",
+    "group": "Stability",
+    "description": "On a sheet made of complete 26-column rows, moving from a cell inside the sheet always leaves the selection inside the sheet.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "resolved_indices_bounded",
+    "group": "Stability",
+    "description": "Whenever a cell reference is successfully located, both its sheet and its cell exist in the workbook.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "write_outside",
+    "group": "Stability",
+    "description": "An attempt to change a cell beyond the sheet’s last cell leaves the sheet unchanged.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "extraction_bounds",
+    "group": "Stability",
+    "description": "Taking a section of a sheet produces no more cells than either the original sheet or the requested section allows. If the section’s end is at or before its start, the result has no cells.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "valid_cell_contract",
+    "group": "Stability",
+    "description": "The cell-text check accepts text exactly when it has at most 4,096 characters and contains no null character (an invisible character used by some software to mark the end of text).",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "changed_edit_history_bound",
+    "group": "Stability",
+    "description": "After a change to the workbook, Undo stores at most 100 earlier workbook states.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "calculation_limits",
+    "group": "Stability",
+    "description": "Calculating a cell or formula reports #LIMIT! when no further levels of calculation are allowed. Calculating a formula, or requesting another calculation step, also reports #LIMIT! when no steps remain. #LIMIT! means a calculation limit has been reached.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "invalid_references",
+    "group": "Stability",
+    "description": "If calculation limits allow the initial check, trying to calculate a cell on a nonexistent sheet or beyond a sheet’s last cell reports #REF! (invalid cell reference), before reading that cell.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "eval_cycle",
+    "group": "Stability",
+    "description": "If calculation limits allow the check, returning to an existing cell already being calculated reports #CYCLE!: the calculation depends on itself, directly or through other cells.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "division_zero_errors",
+    "group": "Stability",
+    "description": "Dividing by zero reports #DIV/0! when both sides have successfully calculated as numbers. MOD and QUOTIENT also report #DIV/0! for a zero second number, as does raising zero to a negative power, such as 0^-1. #DIV/0! means division by zero.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "function_input_counts",
+    "group": "Stability",
+    "description": "ABS requires one number and MOD requires two. Supplying any other number of numeric inputs reports #VALUE! (invalid input).",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "round_digit_limit",
+    "group": "Stability",
+    "description": "ROUND reports #NUM! (invalid number) if its rounding-position setting is outside -100 to 100 after dropping any fractional part. For example, 100.9 is treated as 100.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "factorial_domain",
+    "group": "Stability",
+    "description": "FACT, which multiplies the whole numbers from 1 up to a chosen number, reports #NUM! (invalid number) for an input below 0 or above 170.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "logarithm_domain",
+    "group": "Stability",
+    "description": "LOG asks what power of one number produces another. It reports #NUM! (invalid number) if either number is zero or negative, or if the number being raised to a power is 1.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "sample_variance_too_small",
+    "group": "Stability",
+    "description": "VAR.S, which measures how spread out a sample’s numbers are, reports #DIV/0! if given fewer than two numbers.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
+    "kind": "primary"
+  },
+  {
+    "name": "exact_evaluation",
+    "group": "Correctness",
+    "description": "Once a formula has been read as arithmetic using only numbers, +, -, multiplication and division, its calculation gives the exact answer without rounding, counting one step per number or operation. Division must be by a nonzero number, and the calculation limits must allow it to finish.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "if_selected_branch",
+    "group": "Correctness",
+    "description": "When IF’s test successfully gives a number, zero selects the “if false” choice and any other number selects “if true”. Only the selected choice is calculated, using the allowance left after the test. Errors in the unused choice do not affect the result.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "iferror_alternative",
+    "group": "Correctness",
+    "description": "IFERROR returns a successful first result without calculating the alternative or using more steps. If the first calculation fails, it tries the alternative with the step allowance available before that attempt, after charging one step for IFERROR itself.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "eval_error",
+    "group": "Correctness",
+    "description": "If calculation limits allow the initial check, a formula already marked with an error returns that same error.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "absolute_value_properties",
+    "group": "Correctness",
+    "description": "ABS removes a number’s minus sign, if present, and leaves zero and positive numbers unchanged. Its underlying calculation is never negative and gives the same result for a number and its negative: for example, 3 and -3 both give 3.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "sign_value",
+    "group": "Correctness",
+    "description": "SIGN returns -1 for a negative number, 0 for zero, and 1 for a positive number.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "not_value",
+    "group": "Correctness",
+    "description": "For numeric inputs, NOT returns 1 for zero and 0 for every other number.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "int_floor",
+    "group": "Correctness",
+    "description": "INT rounds down to the nearest whole number: for example, 2.7 becomes 2 and -2.7 becomes -3.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "mod_value",
+    "group": "Correctness",
+    "description": "For a nonzero second number, MOD gives the remainder after division, with the same sign as that second number unless the remainder is zero. For example, MOD(-7, 3) is 2.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "quotient_value",
+    "group": "Correctness",
+    "description": "For a nonzero second number, QUOTIENT divides the two numbers and drops the fractional part: for example, -7 divided by 3 gives -2.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "saverage_correct",
+    "group": "Correctness",
+    "description": "SAVERAGE adds the supplied numbers and divides by how many there are, without rounding. With no numbers, it reports #DIV/0! (division by zero).",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "product_correct",
+    "group": "Correctness",
+    "description": "PRODUCT multiplies all supplied numbers together. With no numbers, it returns 0.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "sumsq_correct",
+    "group": "Correctness",
+    "description": "SUMSQ multiplies each supplied number by itself, then adds the results without rounding.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "population_variance_correct",
+    "group": "Correctness",
+    "description": "With at least one number, VAR.P measures spread by averaging the numbers, subtracting that average from each number, multiplying each difference by itself, and averaging those results. All calculations are exact, without rounding.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "sample_variance_correct",
+    "group": "Correctness",
+    "description": "With at least two numbers, VAR.S averages them, subtracts that average from each number, multiplies each difference by itself, adds those results, and divides by one less than the number of inputs. All calculations are exact, without rounding.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "variance_alias",
+    "group": "Correctness",
+    "description": "For any list of numbers, VAR gives exactly the same answer or error as VAR.S.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "cell_write_integrity",
+    "group": "Correctness",
+    "description": "Changing an existing cell stores exactly the supplied contents. Changing any cell leaves every other cell’s stored contents and the sheet’s size unchanged. This concerns stored entries, not the displayed results of formulas that depend on them.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "undo_redo_restore",
+    "group": "Correctness",
+    "description": "If an undo is available, Undo followed immediately by Redo restores the workbook and active sheet. Likewise, an available Redo followed immediately by Undo restores them. This concerns the workbook and active sheet, not every editing or screen setting.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "changed_edit_clears_redo",
+    "group": "Correctness",
+    "description": "Changing the workbook clears the previous Redo choices, so previously undone edits cannot be reapplied through Redo.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "empty_undo_redo",
+    "group": "Correctness",
+    "description": "If there is nothing to undo, Undo changes nothing in the stored workbook or editing state. The same applies to Redo when there is nothing to redo.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "blank_read",
+    "group": "Correctness",
+    "description": "Every cell read from a newly created blank sheet returns empty text.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "dense_size",
+    "group": "Correctness",
+    "description": "When the app expands its compact sheet storage into a list with an entry for every cell, the number of cells stays unchanged.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "native_file_roundtrip",
+    "group": "Correctness",
+    "description": "If .lcalc data passes the save checks and is later read back unchanged, interpreting that data restores the sheet names and sizes, stored cell contents, cell and column formatting, inserted objects and active sheet exactly. The app’s .lcalc reader also restores these items from the accepted data. Disk reliability, file location, Undo history and other screen settings are outside this promise.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "kind": "primary"
+  },
+  {
+    "name": "native_save_verification",
+    "group": "Correctness",
+    "description": "The .lcalc save check reads the proposed file data back before accepting it. It rejects data that cannot be read, reporting the reason, or that changes any sheet name or size, stored cell content, cell or column formatting, inserted object, or the active sheet.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "kind": "primary"
+  },
+  {
+    "name": "native_text_preservation",
+    "group": "Correctness",
+    "description": "Converting text to UTF-8 (a standard way of storing text characters as numbers) and back preserves it exactly, including characters from different languages. The .lcalc reader reports an error if supplied data does not follow UTF-8’s rules.",
+    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "kind": "primary"
+  },
+  {
+    "name": "eval_number",
+    "group": "Correctness",
+    "description": "A numeric literal evaluates to its exact rational value and uses one unit of work.",
+    "module": "SPEC.SECONDARY_SPECS.Correctness",
+    "kind": "secondary",
+    "role": "Base case used to prove correctness of arbitrary exact expressions."
+  },
+  {
+    "name": "abs_matches_rational_abs",
+    "group": "Correctness",
+    "description": "The ABS helper agrees with the rational library's mathematical absolute value.",
+    "module": "SPEC.SECONDARY_SPECS.Correctness",
+    "kind": "secondary",
+    "role": "Connects the implementation helper to library laws used for nonnegativity and sign invariance."
+  },
+  {
+    "name": "native_accepted_roundtrip",
+    "group": "Persistence",
+    "description": "Every byte sequence accepted by the native serializer decodes to exactly the original captured persisted fields and active tab.",
+    "module": "SPEC.SECONDARY_SPECS.Persistence",
+    "kind": "secondary",
+    "role": "Internal serializer lemma used to prove recovery through the public read path and unchanged disk bytes."
+  },
+  {
+    "name": "native_bytes_use_checked_serializer",
+    "group": "Persistence",
+    "description": "The actual native byte producer routes through the serializer that checks for information loss.",
+    "module": "SPEC.SECONDARY_SPECS.Persistence",
+    "kind": "secondary",
+    "role": "Routing identity used to prove that rejected native encoding cannot reach a write."
+  },
+  {
+    "name": "save_file_decomposition",
+    "group": "FilePrivacy",
+    "description": "Save commits the editor, chooses the existing or requested path according to writability and Save As, then delegates to saveToPath.",
+    "module": "SPEC.SECONDARY_SPECS.FilePrivacy",
+    "kind": "secondary",
+    "role": "Connects the save continuation to the real handler, supporting interpretation of cancelled-save and conflict guarantees."
+  },
+  {
+    "name": "discard_prompt_decomposition",
+    "group": "FilePrivacy",
+    "description": "The real unsaved-changes handler commits, checks for changes, asks the user when needed, and uses the specified post-prompt decision.",
+    "module": "SPEC.SECONDARY_SPECS.FilePrivacy",
+    "kind": "secondary",
+    "role": "Connects the post-prompt model to the real handler, supporting interpretation of the cancellation guarantees."
+  },
+  {
+    "name": "native_read_success_is_pure",
+    "group": "Privacy",
+    "description": "Given already supplied valid native bytes, the read adapter only returns the decoded workbook; this does not describe the earlier operating-system file read.",
+    "module": "SPEC.SECONDARY_SPECS.Privacy",
+    "kind": "secondary",
+    "role": "Successful-reader identity used to connect accepted serialized bytes to the public read path."
+  },
+  {
+    "name": "tick_succ",
+    "group": "Stability",
+    "description": "A tick with a positive work budget succeeds and subtracts exactly one.",
+    "module": "SPEC.SECONDARY_SPECS.Stability",
+    "kind": "secondary",
+    "role": "Budget-step identity used in compositional evaluator proofs."
+  },
+  {
+    "name": "extract_size",
+    "group": "Editing",
+    "description": "Extraction reports exactly the requested interval length after clipping its upper endpoint to the sheet size.",
+    "module": "SPEC.SECONDARY_SPECS.Editing",
+    "kind": "secondary",
+    "role": "Size identity used to prove bounded and reversed extraction."
+  }
+]
