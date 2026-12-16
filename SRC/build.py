@@ -44,6 +44,7 @@ APP = ROOT / 'dist/LeanCalc.app'
 TREE = ROOT / 'dist/LeanCalc'
 VERSION = 'leanprover--lean4---v4.35.0-rc3'
 RELEASE, BUILD_NUMBER = '0.6.2', 14
+MINIMUM_MACOS = '14.0'
 NATIVE_SOURCES = ('bridge.c', 'interchange.c', 'pdf_bridge.m', 'pdf_portable.c')
 SCRIPTS = ('objects.tcl', 'grid_layout.tcl', 'shortcuts.tcl', 'formatting.tcl', 'mac_documents.tcl',
            'convert_numbers.applescript')
@@ -52,7 +53,7 @@ SCRIPTS = ('objects.tcl', 'grid_layout.tcl', 'shortcuts.tcl', 'formatting.tcl', 
 NATIVE_TESTS = [('--self-test', 61), ('--interaction-self-test', 17), ('--phase2-self-test', 87),
                 ('--phase2-interaction-test', 23), ('--formula-picking-test', 25), ('--save-tabs-test', 19),
                 ('--math-test', 82), ('--stage3-test', 30), ('--ods-test', 15), ('--stage3-interaction-test', 8),
-                ('--features-test', 81), ('--features-interaction-test', 13), ('--document-open-test', 17),
+                ('--features-test', 87), ('--features-interaction-test', 13), ('--document-open-test', 17),
                 ('--persistence-test', 15), ('--range-shortcuts-test', 34), ('--screenshot-roundtrip-test', 5),
                 ('--grid-layout-test', 22)]
 
@@ -70,6 +71,17 @@ def remove_tree(path):
 def run(*args):
     print('+', ' '.join(map(str, args)), flush=True)
     subprocess.run(list(map(str, args)), cwd=ROOT, check=True)
+
+
+def version_key(text):
+    return tuple(int(part) for part in text.split('.'))
+
+
+def minimum_macos(library):
+    """Newest macOS version any object in a static library was built for."""
+    listing = subprocess.check_output(['/usr/bin/otool', '-l', str(library)], text=True)
+    found = [line.split()[1] for line in listing.splitlines() if line.strip().startswith('minos ')]
+    return max(found, key=version_key) if found else MINIMUM_MACOS
 
 
 def sync_literals(release):
@@ -188,6 +200,8 @@ def main():
     parser.add_argument('--release', action='store_true',
                         help='release build: no LaTeX, no source rewriting, headless native test suite')
     parser.add_argument('--gui-test', action='store_true')
+    parser.add_argument('--skip-manual', action='store_true',
+                        help='macOS: do not rebuild LeanCalc.pdf (no LaTeX needed); bundle the existing one')
     options = parser.parse_args()
     toolchain = options.toolchain.resolve()
     BUILD.mkdir(exist_ok=True)
@@ -237,11 +251,14 @@ def build_macos(parser, options, toolchain):
         shutil.copytree(tk_libraries / src, resources / dst, symlinks=False)
     shutil.copy2(SOURCE / 'mac_documents.tcl', resources / 'native-startup.tcl')
     os.environ['LEAN_CC'] = '/usr/bin/clang'
-    os.environ['MACOSX_DEPLOYMENT_TARGET'] = '14.0'
-    # Use macOS 14-compatible static GMP/libuv; the toolchain copies target macOS 15.
+    # Static GMP/libuv set the oldest macOS the app can run on (the toolchain copies target
+    # macOS 15). Prefer --compat-libs, then libraries built for macOS 14 by
+    # build_compat_libs.py; Homebrew's target its own macOS.
     compat = BUILD / 'compat-libs'
     compat.mkdir(exist_ok=True)
-    compat_source = options.compat_libs.resolve() if options.compat_libs else Path('/opt/homebrew/lib')
+    compat_source = options.compat_libs.resolve() if options.compat_libs else BUILD / 'compat-libs-14'
+    if not options.compat_libs and not all((compat_source / name).exists() for name in ('libgmp.a', 'libuv.a')):
+        compat_source = Path('/opt/homebrew/lib')
     for name in ('libgmp.a', 'libuv.a'):
         dependency = compat_source / name
         if not dependency.exists():
@@ -250,6 +267,11 @@ def build_macos(parser, options, toolchain):
         if (compat / name).exists():
             (compat / name).unlink()
         shutil.copy2(dependency, compat / name)
+    minimum = max([MINIMUM_MACOS] + [minimum_macos(compat / name) for name in ('libgmp.a', 'libuv.a')], key=version_key)
+    if minimum != MINIMUM_MACOS:
+        print(f'WARNING: {compat_source} libraries need macOS {minimum}, so the app will require macOS {minimum}.\n'
+              f'         For macOS {MINIMUM_MACOS} support, first run: python3 SRC/build_compat_libs.py', flush=True)
+    os.environ['MACOSX_DEPLOYMENT_TARGET'] = minimum
     sdk = subprocess.check_output(['/usr/bin/xcrun', '--show-sdk-path'], text=True).strip()
     # Reproducibility: no build-directory paths in the binary (-ffile-prefix-map) and no
     # debug map naming temporary object files (-Wl,-S).
@@ -266,7 +288,7 @@ def build_macos(parser, options, toolchain):
         'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'org.baif.leancalc',
         'CFBundleInfoDictionaryVersion': '6.0',
         'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': RELEASE, 'CFBundleVersion': str(BUILD_NUMBER),
-        'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': '14.0',
+        'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': minimum,
         'NSHighResolutionCapable': True,
         'NSAppleEventsUsageDescription': 'LeanCalc uses Numbers to open Numbers and legacy Excel files and to save Numbers files.',
         'CFBundleDocumentTypes': [
@@ -338,7 +360,7 @@ def build_macos(parser, options, toolchain):
         run(binaries / 'LeanCalc', '--self-test')
         if options.gui_test:
             run(binaries / 'LeanCalc', '--gui-self-test')
-        run(sys.executable, SOURCE / 'build_document.py')
+        run(sys.executable, SOURCE / 'build_document.py', *(['--skip-manual'] if options.skip_manual else []))
     shutil.copy2(ROOT / 'LeanCalc.pdf', resources / 'LeanCalc.pdf')
     shutil.copy2(proof_record(options.release), resources / 'verification.json')
     sign_app()

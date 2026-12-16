@@ -50,7 +50,7 @@ on macOS; zlib 1.4, libxml2 2.15.4 and libarchive 3.8.11 on Linux and Windows);
 the release builds use neither Homebrew nor SRC/vendor/tcltk-9.0.4. Each build
 re-checks the proofs, regenerates the proof record SRC/verification.json and
 ships it inside the app (next to LeanCalc.pdf), runs the headless native test
-suite (554 checks), and is run twice: both outputs must be identical. The certificate covers the Lake project in SRC/LEAN.
+suite (560 checks), and is run twice: both outputs must be identical. The certificate covers the Lake project in SRC/LEAN.
 On Linux and Windows, Numbers/legacy XLS conversion is unavailable (it needs
 Apple Numbers) and PDF export uses the standard PDF fonts (Latin-1 text).
 Linux needs X11 or XWayland with libX11, libXft and fontconfig.
@@ -62,7 +62,31 @@ Homebrew GMP and libuv (static libraries), and LaTeX/latexmk. Tcl/Tk 9.0.4 runti
 libraries and resources are included under SRC/vendor/tcltk-9.0.4. The build expects
 Apple-silicon Homebrew libraries under /opt/homebrew/lib.
 
+Install GMP, libuv and LaTeX (BasicTeX plus the packages the manual uses), then
+open a new terminal so latexmk is on the PATH:
+
+  brew install gmp libuv
+  brew install --cask basictex
+  sudo tlmgr update --self
+  sudo tlmgr install latexmk lastpage enumitem fancyhdr booktabs microtype \
+    psnfss mathpazo fpl palatino
+
+Homebrew's static GMP and libuv only run on the macOS version they were built for
+(currently 15 and 26). To keep macOS 14 support, build both for macOS 14 once
+(needs cmake; the build then uses them automatically):
+
+  python3 SRC/build_compat_libs.py
+
+Without them, the build warns and marks the app with the newer minimum macOS.
+
+Then build:
+
   python3 SRC/build.py
+
+LaTeX is only needed for the PDF manual. Without it, run every test and keep the
+existing LeanCalc.pdf:
+
+  python3 SRC/build.py --skip-manual
 
 The default Lean toolchain location is:
   ~/.elan/toolchains/leanprover--lean4---v4.35.0-rc3
@@ -82,7 +106,7 @@ Generated apps and build files are intentionally excluded from Git.
 
 Tests and documentation
 -----------------------
-The current local build passes 623 named automated checks, including 17
+The current local build passes 629 named automated checks, including 17
 file-opening checks and 49 file-format/formatting checks and 15 checked-persistence checks. For a standalone recheck and PDF build:
 
   python3 SRC/build_document.py
