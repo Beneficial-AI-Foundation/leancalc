@@ -4,7 +4,7 @@ open Lean Engine
 /-- The release this program belongs to, as named on its download page. --version
 and the window title show it. Change it for every release, together with the build
 number in SRC/TOOLS/build.py. -/
-def releaseName : String := "0.6.2"
+def releaseName : String := "0.6.2-poc.6"
 
 abbrev Model := Phase2.Model
 def singleModel (s : Sheet) : Model := {book:=Phase2.singleBook s}

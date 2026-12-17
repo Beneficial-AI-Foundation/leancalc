@@ -3,7 +3,7 @@ LeanCalc
 
 A standalone spreadsheet for macOS, Linux and Windows, with application and
 calculation logic written in Lean, compiled to C, and linked to Tcl/Tk. Current
-application: 0.6.2, build 14. It runs on Apple silicon with macOS 14 or later, and
+application: 0.6.2-poc.6, build 15. It runs on Apple silicon with macOS 14 or later, and
 on x86_64 Linux and Windows (see "Linux and Windows" for what differs there). The
 orange column-chart logo is the selected project icon.
 
