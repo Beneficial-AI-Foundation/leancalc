@@ -884,7 +884,7 @@ def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String M
   return updateBook m b m.active
 
 -- Strict CSV/TSV state machine, with quoted delimiters and embedded newlines.
-def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : Except String Table := do
+def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) (strict : Bool := false) : Except String Table := do
   let mut rows : Table := #[]
   let mut row : Array String := #[]
   let mut field := ""
@@ -911,9 +911,11 @@ def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : E
         rows := rows.push row; row := #[]; ended := true
         if c == '\r' && cs.head? == some '\n' then cs := cs.tail
     else if closed then throw "Unexpected character after closing quote."
-    else if c == '"' then
-      if field != "" then throw "Quote must begin a field."
-      quoted := true
+    -- A quotation mark starts a quoted field only at the start of a field; inside a
+    -- field, as in 12" or =IF(A1>0,"yes","no") copied from another program, it is text.
+    else if c == '"' && field == "" then quoted := true
+    -- Strict reading (delimiter detection only): a quotation mark inside a field is refused.
+    else if c == '"' && strict then throw "Quote must begin a field."
     else field := field.push c
     if field.length > 4096 || rows.size > maxRows || row.size > 26 then throw "Table exceeds sheet limits."
   if quoted then throw "Unclosed quoted field."

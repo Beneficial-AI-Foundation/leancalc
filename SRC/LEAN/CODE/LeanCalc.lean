@@ -1316,6 +1316,9 @@ def documentOpenTests : IO Unit := do
     dispatch #["opendocuments",b]
     let (savedA,_) ← unwrap (Phase2.decodeBook (← IO.FS.readFile a))
     check "Save-before-open persists edits before installing the dropped workbook" (savedA[0]!.cells[0]! == "88" && (← model.get).book == bb)
+  check "A quoted field with a comma does not make a semicolon file read as comma-separated"
+    ((FileFormats.csvInput "1;\"Smith, John\"\r\n2;\"Doe, Jane\"\r\n").2 == ';' && (FileFormats.csvInput "1;2,5\r\n2,5;\"a;b\"\r\n").2 == ';' &&
+     (FileFormats.csvInput "x,\"a,b;c;d\"\r\n").2 == ',' && (FileFormats.csvInput "Item;Size\nPipe;12\"\nBolt;3,5\"\n").2 == ';')
   IO.println s!"{← passed.get} document-open checks passed."
 
 def fileFormatTests (numbers : Bool := false) : IO Unit := do
@@ -1631,9 +1634,15 @@ def main (args : List String) : IO UInt32 := do
     if args.contains "--gui-self-test" then guiTests; return 0
     if args.contains "--gui-render-benchmark" then guiRenderBenchmark; return 0
     if args.length > 1 then throw <| IO.userError "Open one spreadsheet at a time."
+    if let some a := args.head? then
+      if a.startsWith "--" then throw <| IO.userError s!"Unknown option {a}. Run LeanCalc --help for the options."
     tkInit true
     windowSizeFile.set (← windowSizeLocation)
-    submit realTools (some (.start args.head?))
+    -- The window is built first; a file named on the command line is then opened as
+    -- File > Open opens it, so a file that cannot be opened leaves a usable window and
+    -- a message saying why.
+    submit realTools (some (.start none))
+    if let some path := args.head? then submit realTools (some (.openDocuments #[path]))
     tkLoop
     return 0
   catch e => IO.eprintln (toString e); return 1

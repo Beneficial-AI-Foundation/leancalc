@@ -44,6 +44,13 @@ def run : IO Unit := do
   let c := (Incremental.display (Incremental.synchronize {} nbook) 0 25).2
   let nbook := nbook.set! 0 {nbook[0]! with cells:=put nbook[0]!.cells 0 "11"}
   check "Named-range dependencies invalidate cached sums" ((Incremental.display (Incremental.synchronize c nbook) 0 25).1 == "61")
+  -- A sum of 40 cells joined by + nests 40 levels deep; its first cells must still count.
+  let ones := (List.range 40).foldl (fun s r => put s (r*26) "1") emptySheet
+  let chain := singleBook (put ones 2 ("=" ++ String.intercalate "+" ((List.range 40).map fun r => "A" ++ toString (r+1))))
+  let cached := (Incremental.display (Incremental.synchronize {} chain) 0 2).2
+  let edited := chain.set! 0 {chain[0]! with cells:=put chain[0]!.cells 0 "1000"}
+  check "A long sum joined by + is recalculated when its first cell changes"
+    ((Incremental.display cached 0 2).1 == "40" && (Incremental.display (Incremental.synchronize cached edited) 0 2).1 == "1039")
   let inserted ← must (structureEdit named true true 0)
   expect inserted.book "=SUM(Revenue)" "60"
   check "Named ranges track inserted rows" (inserted.book[0]!.objects[0]!.first == 26 && inserted.book[0]!.objects[0]!.last == 78)

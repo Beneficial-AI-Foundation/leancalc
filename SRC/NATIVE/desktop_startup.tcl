@@ -52,6 +52,12 @@ proc calcDesktopAdapt {} {
     calcBindShortcut <Control-u> format underline
     calcBindShortcut <Control-g> goto
     calcBindShortcut <Shift-F4> findnext
+    # The grid's own key binding ends with break, which kept F10 (and on Windows Alt,
+    # Alt+letter and Alt+F4) from the menu bar and the window. These bindings are more
+    # specific and let such keys go on to Tk's own handling.
+    set menukeys {<Key-F10>}
+    if {$windows} {lappend menukeys <Alt-Key> <Key-Alt_L> <Key-Alt_R>}
+    foreach sequence $menukeys {bind .grid $sequence continue}
     foreach widget {. .grid .formula .grid.editor} {
         bind $widget <Control-w> "if {\[winfo toplevel %W\] eq {.}} {calcDesktopClose; break}"
     }

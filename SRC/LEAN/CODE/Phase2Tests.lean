@@ -128,7 +128,10 @@ def run : IO Unit := do
   check "Semicolon delimiter is explicit" ((parseDelimited "a;\"b;c\"\n" ';').toOption == some #[#["a","b;c"]])
   check "CSV accepts CR LF and CRLF record endings" ((parseDelimited "a\rb\nc\r\n" ',').toOption == some #[#["a"],#["b"],#["c"]])
   check "CSV preserves trailing empty fields" ((parseDelimited "a,,\r\n" ',').toOption == some #[#["a","",""]])
-  check "CSV rejects malformed quoting" (error (parseDelimited "\"unclosed" ',') && error (parseDelimited "\"x\"z" ',') && error (parseDelimited "a\"b" ','))
+  check "CSV rejects malformed quoting" (error (parseDelimited "\"unclosed" ',') && error (parseDelimited "\"x\"z" ','))
+  check "A quotation mark inside a field is kept as it is"
+    ((parseDelimited "12\" pipe\ta\"b\n=IF(1>0,\"yes\",\"no\")\n" '\t').toOption == some #[#["12\" pipe","a\"b"],#["=IF(1>0,\"yes\",\"no\")"]] &&
+     (parseDelimited "x,He said \"hi\"\r\n" ',').toOption == some #[#["x","He said \"hi\""]])
   check "CSV rejects too many rows or columns" (error (parseDelimited (String.intercalate "\n" (List.replicate 101 "x")) ',') && error (parseDelimited (String.intercalate "," (List.replicate 27 "x")) ','))
   check "CSV rejects NUL and oversized fields" (error (parseDelimited "a\u0000b" ',') && error (parseDelimited (String.ofList (List.replicate 4097 'x')) ','))
   let imported ← must (importCSV m "1,=2+3\n4\n" ',')

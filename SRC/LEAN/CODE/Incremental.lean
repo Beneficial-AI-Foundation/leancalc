@@ -3,22 +3,25 @@ open Lean Phase2
 namespace Incremental
 -- Formula dependencies include unchosen IF branches, making invalidation safe
 -- when the branch condition changes. Evaluation still remains lazy.
-def referencesWithFuel : Nat → Book → Nat → Phase2.Expr → List Key
-  | 0,_,_,_ => []
-  | fuel+1,b,si,e => Id.run do
-    match e with
-    | .named n => return match namedExpr b n with | .ok e => referencesWithFuel fuel b si e | _ => []
-    | .call _ args =>
-      let direct := args.flatMap (referencesWithFuel fuel b si)
-      return direct
-    | .ref r => return match resolve b si r with | .ok (s,i) => [s*26000+i] | _ => []
-    | .range a c =>
-      match resolve b si a, resolve b si c with
-      | .ok (sa,ia),.ok (sc,ic) => return if sa == sc then (rangeCells ia ic).map (sa*26000+·) else []
-      | _,_ => return []
-    | .neg e => return referencesWithFuel fuel b si e
-    | .bin _ a c => return referencesWithFuel fuel b si a ++ referencesWithFuel fuel b si c
-    | _ => return []
+-- The whole formula is always walked, however deeply it nests: a+b+c+... nests one
+-- level per term, and a list that stopped early left long sums showing old results.
+-- `fuel` only limits how many named expressions are followed inside one another.
+def referencesWithFuel (fuel : Nat) (b : Book) (si : Nat) (e : Phase2.Expr) : List Key :=
+  match e with
+  | .named n =>
+    match fuel with
+    | 0 => []
+    | fuel+1 => match namedExpr b n with | .ok e => referencesWithFuel fuel b si e | _ => []
+  | .call _ args => args.attach.flatMap fun ⟨a, _⟩ => referencesWithFuel fuel b si a
+  | .ref r => match resolve b si r with | .ok (s,i) => [s*26000+i] | _ => []
+  | .range a c =>
+    match resolve b si a, resolve b si c with
+    | .ok (sa,ia),.ok (sc,ic) => if sa == sc then (rangeCells ia ic).map (sa*26000+·) else []
+    | _,_ => []
+  | .neg e => referencesWithFuel fuel b si e
+  | .bin _ a c => referencesWithFuel fuel b si a ++ referencesWithFuel fuel b si c
+  | _ => []
+termination_by (fuel, e)
 def references (b : Book) (si : Nat) (e : Phase2.Expr) : List Key := referencesWithFuel 32 b si e
 def dependencies (b : Book) (si i : Nat) : List Key :=
   let raw := trim b[si]!.cells[i]!
