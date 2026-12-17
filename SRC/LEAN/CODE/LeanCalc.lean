@@ -582,7 +582,7 @@ def guiRenderBenchmark : IO Unit := do
   setupUI
   script "focus -force .grid; update"
   let reportPath ← tk #["file", "normalize", ← tk #["file", "join", ← tk #["file", "dirname", ← tk #["info", "nameofexecutable"]], "..", "..", "..", "LeanCalc-render-benchmark.log"]]
-  let mut report := "LeanCalc 0.6.2: real Tk keyboard + repaint benchmark\n"
+  let mut report := "LeanCalc 0.7: real Tk keyboard + repaint benchmark\n"
   IO.FS.writeFile reportPath report
   for (size, label) in [(4096, "strip"), (1, "legacy one-pixel tile"), (4096, "strip repeated")] do
     cmd #["calcGridHorizontal", "configure", "-width", toString size]
@@ -1595,7 +1595,7 @@ def main (args : List String) : IO UInt32 := do
       return 0
     if args.contains "--version" || args.contains "--help" then
       let system := if System.Platform.isOSX then "macOS" else if System.Platform.isWindows then "Windows" else "Linux"
-      IO.println <| "LeanCalc 0.6.2 | Lean -> C -> native " ++ system ++ "\nUsage: LeanCalc [spreadsheet] | --inspect-file path | --file-formats-test [--with-numbers] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
+      IO.println <| "LeanCalc 0.7 (build 15) | Lean -> C -> native " ++ system ++ "\nUsage: LeanCalc [spreadsheet] | --inspect-file path | --file-formats-test [--with-numbers] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
       return 0
     if args.contains "--grid-layout-test" then gridLayoutTests; return 0
     if args.contains "--screenshot-roundtrip-test" then screenshotRoundtripTests; return 0

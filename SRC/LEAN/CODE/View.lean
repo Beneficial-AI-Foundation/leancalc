@@ -326,7 +326,7 @@ def refresh : Engine Unit := do
   cmd #[".grid","focus",toString (i/26)]
   cmd #["calcRevealCell"]
   let path ← filePath.get
-  cmd #["wm","title",".",(if (← model.get).book != (← saved.get) then "* " else "") ++ "LeanCalc 0.6.2 - " ++ (if path == "" then "Untitled" else path)]
+  cmd #["wm","title",".",(if (← model.get).book != (← saved.get) then "* " else "") ++ "LeanCalc 0.7 - " ++ (if path == "" then "Untitled" else path)]
   cmd #[".status","configure","-text",address i ++ "  |  " ++ values[i]! ++ ""]
 
 def beginCellEdit (replacement : Option String := none) : Engine Unit := do

@@ -1,5 +1,5 @@
 name = "leancalc"
-version = "0.6.2"
+version = "0.7.0"
 defaultTargets = ["LeanCalcCode", "LeanCalcSpec", "LeanCalcProof"]
 buildDir = ".lake/build"
 srcDir = "SRC/LEAN"

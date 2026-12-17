@@ -46,7 +46,7 @@
 \vspace{9pt}
 {\large \devonly{Sparse sheets, workbook objects, and OpenDocument interchange}\useronly{User guide and guarantees}\par}
 \vspace{8pt}
-LeanCalc 0.6.2 \quad | \quad Lean 4.35.0-rc3 \quad | \quad Updated 14 December 2026
+LeanCalc 0.7 \quad | \quad Lean 4.35.0-rc3 \quad | \quad Updated 16 December 2026
 \vspace{14pt}\hrule\vspace{12pt}
 \vspace{10pt}
 \tableofcontents
@@ -105,7 +105,7 @@ project is built and checked.
 \section{User guide}\label{sec:guide}
 \subsection{Start and try a workbook}
 Open \devonly{\code{dist/LeanCalc.app}}\useronly{LeanCalc}. Save work and quit an older running copy first;
-the new window title says \code{LeanCalc 0.6.2}. The app targets Apple silicon on
+the new window title says \code{LeanCalc 0.7}. The app targets Apple silicon on
 macOS 14 or later and includes its runtime. \devonly{Python and Lean are build tools only.
 The diagnostic launcher, \code{dist/Diagnose LeanCalc.command}, starts this exact
 bundle and records startup information, and only when it is run.}
@@ -4206,6 +4206,19 @@ Narrow columns in files from Numbers were left as they are (see the known-bugs
 list: the widths are the file's own). While a cell is picked on another sheet,
 the cell-name box now keeps naming the formula's home cell; it used to say A1.
 Two checks were added (667 in all); the desktop suite has 65.
+
+\subsection{Release 0.7 (16 December 2026): renumbered from 0.6.2}
+The user asked that LeanCalc, LeanWrite and LeanEdit all be numbered 0.7.
+LeanCalc 0.7, build 15, is what was 0.6.2, build 14 (0.6.2-poc.4 on the store
+page) with the zlib link fix of the merge below; only the version number
+changed. The window title, \code{--version}, \code{Info.plist}
+(\code{CFBundleShortVersionString} 0.7, \code{CFBundleVersion} 15), the Lake
+package version (0.7.0), the start-up trace and the README carry the new number.
+Older notes in this document that say 0.6.2 describe the copy tested at the time.
+
+The fixes for the review of 16 December 2026 are finished but are not in this
+release: the user paused them so that a known working version could be
+published first. They are kept in \code{tmp/review-fixes-wip-20261216-1814}.
 
 \subsection{Merge of 15 December 2026: Linux and Windows builds}
 A collaborator's second pull request (GitHub \code{main} at \code{a6af8b9}, on

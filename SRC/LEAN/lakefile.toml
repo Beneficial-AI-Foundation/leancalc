@@ -2,7 +2,7 @@
 # libraries as the root lakefile.toml, which still builds the app. SPEC/Challenge.lean
 # and SPEC/Challenge/ (the VeriApps claims) are not part of any library here.
 name = "leancalc"
-version = "0.6.2"
+version = "0.7.0"
 defaultTargets = ["LeanCalcCode", "LeanCalcSpec", "LeanCalcProof"]
 
 [[lean_lib]]
