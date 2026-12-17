@@ -10,6 +10,103 @@ def filled (cache : Incremental.Cache) (si : Nat := 0) : Incremental.Cache := Id
   for i in [:2600] do cache := (Incremental.display cache si i).2
   return cache
 
+/-- A loan table: month, opening balance, interest, principal and closing balance. Each
+closing balance uses the opening balance twice, once directly and once through the interest. -/
+def loanTable (months : Nat) (rate : String := "0.06") : Sheet := Id.run do
+  let mut s := Sheet.blank 26000
+  for k in [:months] do
+    let r := toString (k+1)
+    s := put s (k*26) r
+    s := put s (k*26+1) (if k == 0 then "10000" else "=E" ++ toString k)
+    s := put s (k*26+2) ("=B" ++ r ++ "*" ++ rate ++ "/12")
+    s := put s (k*26+3) ("=110-C" ++ r)
+    s := put s (k*26+4) ("=B" ++ r ++ "-D" ++ r)
+  return s
+
+/-- The closing balance worked out directly, without the spreadsheet. -/
+def loanBalance (months : Nat) (rate : Rat := mkRat 6 100) : Rat :=
+  (List.range months).foldl (fun balance _ => balance - (110 - balance*rate/12)) 10000
+
+/-- A running balance that keeps the last good balance when an entry is not a number. -/
+def runningBalance (rows : Nat) (entry : String) : Sheet := Id.run do
+  let mut s := put (put (Sheet.blank 26000) 0 entry) 1 "=A1"
+  for k in [1:rows] do
+    s := put s (k*26) (toString k)
+    s := put s (k*26+1) ("=IFERROR(B" ++ toString k ++ "+A" ++ toString (k+1) ++ ",B" ++ toString k ++ ")")
+  return s
+
+/-- Run a calculation that must not take long. The program stops if it does: the
+calculation cannot be interrupted. -/
+def within (seconds : Nat) (name : String) (work : IO α) : IO α := do
+  let task ← IO.asTask work .dedicated
+  for _ in [:seconds*50] do
+    if ← IO.hasFinished task then return ← IO.ofExcept task.get
+    IO.sleep 20
+  IO.eprintln s!"FAIL: {name}: not finished after {seconds} seconds"
+  IO.Process.exit 1
+
+/-- Each formula is calculated once per recalculation. -/
+def calculatedOnce : IO Unit := do
+  for months in [24,120] do
+    let name := toString months
+    let book := singleBook (loanTable months)
+    let last := (months-1)*26+4
+    let loaded := filled (Incremental.synchronize {} (singleBook (put book[0]!.cells 5 ("=IFERROR(E" ++ name ++ ",0)"))))
+    check s!"A {name}-month loan table calculates every month exactly" (
+      let values := Incremental.settle book
+      (List.range months).all fun k => cellValue values 0 (k*26+4) == .ok (.number (loanBalance (k+1))))
+    check s!"IFERROR on the last balance of a {name}-month loan shows the balance in the grid and in files" (
+      let written := singleBook (put book[0]!.cells 5 ("=IFERROR(E" ++ name ++ ",0)"))
+      let shown := MathFunctions.display (loanBalance months)
+      (Incremental.display loaded 0 5).1 == shown && (Incremental.display loaded 0 last).1 == shown &&
+      (exportCSV {book:=written} ',' (some (Incremental.forValues written))).startsWith ("1,10000,50,60,9940," ++ MathFunctions.general (loanBalance months) ++ "\r\n"))
+  let long := singleBook (loanTable 360)
+  check "The numbers of a 360-month loan stay readable" (
+    let values := Incremental.settle long
+    cellGeneral values 0 (359*26+4) == "-50270.9025471586" && ((exportCSV {book:=long} ',' (some values)).splitOn "nan").length == 1)
+  let loan := singleBook (loanTable 120)
+  let loanCache := filled (Incremental.synchronize {} loan)
+  let cheaper := singleBook (put loan[0]!.cells 2 "=B1*0.12/12")
+  check "An edit at the top of a loan table reaches the last month" (
+    let next := filled (Incremental.synchronize loanCache cheaper)
+    (Incremental.display next 0 (119*26+4)).1 == (MathFunctions.display ((List.range 119).foldl (fun b _ => b - (110 - b*mkRat 6 1200)) 9990)))
+  let balance := loanBalance 120
+  let decorated ← must (do
+    let m ← Features.addObject {book:=loan} {kind:="chart",title:="Balance",first:=0,last:=119*26+1,options:=#["line"]}
+    let m ← Features.addObject m {kind:="condition",title:="Owing",first:=4,last:=119*26+4,options:=#["<","0","#fee2e2"]}
+    Features.addObject m {kind:="validation",title:="Limit",first:=4,last:=119*26+4,options:=#["number","-20000","20000"]})
+  let page := Presentation.printHTML decorated
+  check "Charts, conditional colours, validation and print read a long loan table" (
+    (Features.series (Incremental.forValues decorated.book) 0 decorated.book[0]!.objects[0]!).toOption.map (fun points => (points.size, points[119]!.2)) == some (120, loanBalance 119) &&
+    Features.colorAt (Incremental.forValues decorated.book) 0 (119*26+4) == (if balance < 0 then "#fee2e2" else "") &&
+    (page.splitOn "#LIMIT!").length == 1 && (page.splitOn (MathFunctions.general balance)).length > 1 && (page.splitOn "<svg").length == 2)
+  -- The entry depends on the clock so that the work cannot be done before the clock starts.
+  let now ← IO.monoMsNow
+  let entry := if now == 0 then "" else "paid"
+  let (grid, found) ← within 20 "A text entry in a running balance" do
+    let m : Model := {book:=singleBook (runningBalance 1000 entry)}
+    let before := filled (Incremental.synchronize {} (singleBook (runningBalance 1000 "5")))
+    let cache := Incremental.synchronize before m.book
+    let shown := (List.range 1000).toArray.map fun k => (Incremental.display cache 0 (k*26+1)).1
+    let sorted ← must (Presentation.sortRows {book:=singleBook (runningBalance 60 entry)} (rectangle 1 (59*26+1)) 1 true)
+    let rows := Presentation.filterRows m 1 "paid"
+    let csv := exportCSV m ',' (some (Incremental.forValues m.book))
+    return (shown, sorted.undo.isEmpty && rows.length == 1000 && (csv.splitOn "#LIMIT!").length == 1)
+  check "A text entry in a running balance of 1,000 rows calculates at once" (
+    grid[0]! == "paid" && grid[1]! == "paid" && grid[999]! == "paid" && found)
+  let circle ← within 20 "A circle of IFERROR cells" do
+    let first := "=IFERROR(A60+A60," ++ (if now == 0 then "1" else "A60") ++ ")"
+    let s := (List.range 59).foldl (fun s k => put s ((k+1)*26) ("=IFERROR(A" ++ toString (k+1) ++ "+A" ++ toString (k+1) ++ ",A" ++ toString (k+1) ++ ")")) (put emptySheet 0 first)
+    return (List.range 60).all fun k => cellDisplay (Incremental.settle (singleBook s)) 0 (k*26) == "#CYCLE!"
+  check "A circle of sixty IFERROR cells ends with #CYCLE!" circle
+  let lazy := singleBook (put (put (put (put emptySheet 0 "=IF(D1=0,5,B1)") 1 "=A1+1") 2 "=IFERROR(B1,A1)") 26 "=SUM(A1:C1)")
+  check "A circle through an IF branch that is not used still calculates" (
+    let values := Incremental.settle lazy
+    cellDisplay values 0 0 == "5" && cellDisplay values 0 1 == "6" && cellDisplay values 0 2 == "6" && cellDisplay values 0 26 == "17")
+  check "Results kept for reading are not part of the workbook" (
+    let values := Incremental.settle loan
+    values == loan && encodeBook values 0 == encodeBook loan 0 && (put values[0]!.cells 0 "2").known.isEmpty)
+
 def run : IO Unit := do
   AdvancedTests.count.set 0
   let b := singleBook (put (put (put (put emptySheet 0 "1") 1 "=A1*2") 2 "=B1+1") 3 "=SUM(10,20)")
@@ -127,5 +224,6 @@ def run : IO Unit := do
   let awkward := singleBook (put (put (put (put (put (Sheet.blank 2600) 0 "=B1") 1 "=A1") 2 "=1/0") 3 "=C1+1") 4 "=SUM(A1:D1)")
   check "Dependency-order calculation leaves cycles and errors as they were" (
     (List.range 6).all (fun k => cellDisplay (Incremental.settle awkward) 0 k == cellDisplay awkward 0 k) && cellDisplay awkward 0 0 == "#CYCLE!")
+  calculatedOnce
   IO.println s!"{← AdvancedTests.count.get} Phase 3 checks passed."
 end Stage3Tests

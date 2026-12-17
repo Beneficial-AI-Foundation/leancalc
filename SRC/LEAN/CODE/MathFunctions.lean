@@ -14,7 +14,16 @@ def literal (s : String) : Option Rat := do
       some (if e < 0 then n/scale else n*scale)
   | _ => none
 
-def asFloat (q : Rat) : Float := q.num.toFloat / (Int.ofNat q.den).toFloat
+/-- The nearest floating-point number, or close to it. A numerator or denominator with
+more than about 300 digits is too large for a floating-point number by itself, also when
+the fraction is not; both are then shortened first, and the result is scaled back. -/
+def asFloat (q : Rat) : Float :=
+  if q.num.natAbs.log2 < 1000 && q.den.log2 < 1000 then q.num.toFloat / (Int.ofNat q.den).toFloat
+  else
+    let up := q.num.natAbs.log2 - 200
+    let down := q.den.log2 - 200
+    let size := ((q.num.natAbs >>> up).toFloat / (q.den >>> down).toFloat).scaleB (Int.ofNat up - Int.ofNat down)
+    if q < 0 then -size else size
 def approximate (x : Float) : Except String Rat := do
   if x.isNaN || x.isInf then throw "#NUM!"
   let some q := literal (floatText x) | throw "#NUM!"
@@ -23,15 +32,9 @@ def approximate (x : Float) : Except String Rat := do
 def display (q : Rat) : String := Id.run do
   let ordinary := showNumber q
   if !ordinary.contains '/' then return ordinary
-  let mut den := q.den
-  -- Halving or dividing by five takes fewer steps than the denominator itself.
-  for _ in [:q.den] do
-    if den%2 != 0 then break
-    den := den/2
-  for _ in [:q.den] do
-    if den%5 != 0 then break
-    den := den/5
-  return if den == 1 then floatText (asFloat q) else ordinary
+  -- The decimals end when twos and fives are the denominator's only factors. It has at
+  -- most `log2` of either.
+  return if 10^q.den.log2 % q.den == 0 then floatText (asFloat q) else ordinary
 
 def absQ (q : Rat) := if q < 0 then -q else q
 def truncQ (q : Rat) : Int := if q < 0 then q.ceil else q.floor

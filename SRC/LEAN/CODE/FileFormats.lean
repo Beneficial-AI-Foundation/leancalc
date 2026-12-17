@@ -29,8 +29,8 @@ def saveTypes := "{{Spreadsheets} {.lcalc .xlsx .numbers .ods .csv .tsv .txt}} {
 
 def cleanCSV (text : String) : String := if text.startsWith "\uFEFF" then text.drop 1 |>.toString else text
 
-def delimiterScore (text : String) (d : Char) : Nat :=
-  match parseDelimited text d 1000 with
+def delimiterScore (text : String) (d : Char) (strict : Bool := false) : Nat :=
+  match parseDelimited text d 1000 strict with
   | .error _ => 0
   | .ok rows =>
     let rows := rows.filter (fun r => r.any (· != ""))
@@ -44,7 +44,13 @@ def csvInput (text : String) : String × Char :=
   else if text.startsWith "sep=,\r\n" then (text.drop 7 |>.toString,',')
   else if text.startsWith "sep=;\n" then (text.drop 6 |>.toString,';')
   else if text.startsWith "sep=,\n" then (text.drop 6 |>.toString,',')
-  else (text,if delimiterScore text ';' > delimiterScore text ',' then ';' else ',')
+  else
+    -- Score with the strict rule first, so that a quotation mark inside a field cannot make
+    -- the wrong delimiter read; the lenient rule decides only when neither reads strictly.
+    let semi := delimiterScore text ';' true
+    let comma := delimiterScore text ',' true
+    if semi == 0 && comma == 0 then (text,if delimiterScore text ';' > delimiterScore text ',' then ';' else ',')
+    else (text,if semi > comma then ';' else ',')
 
 structure Opened where
   book : Book

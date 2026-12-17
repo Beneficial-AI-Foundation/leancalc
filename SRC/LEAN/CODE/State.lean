@@ -1,5 +1,6 @@
 import Std.Data.TreeMap
 import Std.Data.HashMap
+import Init.Data.Rat
 /-!
 # The state
 
@@ -12,11 +13,22 @@ The file also lists every `Command` the engine accepts, every `Effect` it can
 ask the outside world to carry out, and every `Answer` it can get back.
 -/
 
+/-- What a formula can calculate: an exact number or a text. -/
+inductive Phase2.Value where
+  | number : Rat → Value
+  | text : String → Value
+  deriving Inhabited, BEq
+
 /-- The cells of one sheet. `size` counts cells (rows of 26 columns); `entries`
-holds the typed text of the cells that are not empty, by position. -/
+holds the typed text of the cells that are not empty, by position. `known` holds
+results already calculated for formula cells, so that a cell used many times is
+calculated once. Only `Incremental.settle` fills it, in a copy of the workbook that
+is used for reading values. It is empty in the workbook being edited, it is never
+saved, and any change to the cells empties it. -/
 structure Sheet where
   size : Nat
   entries : Std.TreeMap Nat String := {}
+  known : Std.TreeMap Nat (Except String Phase2.Value) := {}
   deriving Inhabited
 
 namespace Phase2

@@ -249,9 +249,22 @@ def findCommand (kind : String) (supplied : Option String) : Engine Unit := do
     else findText.get
   if query != "" then
     findText.set query
-    match Presentation.findCell (← model.get) query (← selected.get) with
+    let m ← model.get
+    match Presentation.findCell {m with book := Incremental.forValues m.book} query (← selected.get) with
     | some i => filterText.set ""; selected.set i; selectionAnchor.set none; refresh
     | none => cmd #[".status","configure","-text","No match for: "++query]
+
+/-- Bytes in base64, the form in which a workbook keeps a picture. -/
+def base64 (bytes : ByteArray) : String := Id.run do
+  let digit := fun (n : Nat) => Char.ofNat (if n < 26 then 65+n else if n < 52 then 71+n else if n < 62 then n-4 else if n == 62 then 43 else 47)
+  let byte := fun (i : Nat) => (bytes[i]?.getD 0).toNat
+  let mut out := ""
+  for k in [:(bytes.size+2)/3] do
+    let i := 3*k
+    let n := byte i*65536 + byte (i+1)*256 + byte (i+2)
+    out := out.push (digit (n/262144)) |>.push (digit (n/4096%64))
+      |>.push (if i+1 < bytes.size then digit (n/64%64) else '=') |>.push (if i+2 < bytes.size then digit (n%64) else '=')
+  return out
 
 def newOrClose (close : Bool) : Engine Unit := do
   if ← mayDiscard then
@@ -406,7 +419,7 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
         let color := match options[2]! with | "red" => "#fee2e2" | "green" => "#dcfce7" | "yellow" => "#fef3c7" | "blue" => "#dbeafe" | s => s
         options := options.set! 2 color
     let o : Phase2.SheetObject := {kind:=kind,title:=title,first:=first,last:=last,options:=options}
-    if kind == "chart" then discard <| unwrap (Features.series (← model.get).book (← model.get).active o)
+    if kind == "chart" then discard <| unwrap (Features.series (Incremental.forValues (← model.get).book) (← model.get).active o)
     model.set (← unwrap (Features.addObject (← model.get) o))
     refresh
     if kind == "chart" then showObjects
@@ -414,7 +427,9 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
     commit
     let path ← match supplied with | some p => pure p | none => tk #["tk_getOpenFile","-title","Insert PNG image","-filetypes","{{PNG images} {.png}}"]
     if path != "" then
-      let data ← tk #["calcReadPNG",path]
+      let size ← fileSize path
+      if size > 1400000 then fail "Choose a PNG image smaller than 1.4 MB."
+      let data ← tk #["calcCheckPicture",base64 (← readBinFile path)]
       let o : Phase2.SheetObject := {kind:="image",title:=System.FilePath.fileName path |>.getD "Image",first:=← selected.get,last:=← selected.get,data:=data}
       model.set (← unwrap (Features.addObject (← model.get) o))
       refresh
@@ -582,7 +597,7 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
         if clip.book != m.book then fail <| "Workbook changed after Cut. Cut the cells again."
         unwrap (Phase2.moveRect m clip.sourceSheet clip.rect dest)
       else unwrap (Phase2.pasteSelection m rect clip.table (some (clip.rect.top,clip.rect.left)))
-    else unwrap (Phase2.pasteSelection m rect (← unwrap (Phase2.parseDelimited text '\t' (m.sheet.size/26))))
+    else unwrap (Phase2.pasteSelection m rect (← unwrap (Phase2.parsePasted text (m.sheet.size/26))))
     let next ← match clip.filter (fun c => c.text == text) with
       | some c => do
         if c.cut then pure (Presentation.transferStyles next c.book c.sourceSheet c.rect dest true (some m))

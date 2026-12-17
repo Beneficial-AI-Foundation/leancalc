@@ -68,8 +68,8 @@ def main():
     phase2_ui = subprocess.run([str(binary), '--phase2-interaction-test'], check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/phase2-test-results.log').write_text(phase2.stdout)
     (ROOT/'SRC/TEST/phase2-interaction-test-results.log').write_text(phase2_ui.stdout)
-    if '88 Phase 2 checks passed' not in phase2.stdout or '23 Phase 2 interaction checks passed' not in phase2_ui.stdout:
-        raise RuntimeError('Expected 88 Phase 2 core checks and 23 interaction checks.')
+    if '92 Phase 2 checks passed' not in phase2.stdout or '23 Phase 2 interaction checks passed' not in phase2_ui.stdout:
+        raise RuntimeError('Expected 92 Phase 2 core checks and 23 interaction checks.')
     picking = subprocess.run([str(binary), '--formula-picking-test'], check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/formula-picking-test-results.log').write_text(picking.stdout)
     if '31 formula-picking checks passed' not in picking.stdout:
@@ -79,7 +79,7 @@ def main():
     if '23 save-and-tabs checks passed' not in save_tabs.stdout:
         raise RuntimeError('Expected 23 save-and-tabs checks.')
     extra_names = []
-    for option, log, expected in [('--grid-layout-test', 'grid-layout-test-results.log', 22), ('--math-test', 'math-test-results.log', 83), ('--stage3-test', 'stage3-test-results.log', 41), ('--ods-test', 'ods-test-results.log', 21), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 21), ('--features-test', 'features-test-results.log', 81), ('--features-interaction-test', 'features-interaction-test-results.log', 13), ('--document-open-test', 'document-open-test-results.log', 17), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
+    for option, log, expected in [('--grid-layout-test', 'grid-layout-test-results.log', 22), ('--math-test', 'math-test-results.log', 83), ('--stage3-test', 'stage3-test-results.log', 52), ('--ods-test', 'ods-test-results.log', 21), ('--stage3-interaction-test', 'stage3-interaction-test-results.log', 21), ('--features-test', 'features-test-results.log', 82), ('--features-interaction-test', 'features-interaction-test-results.log', 14), ('--document-open-test', 'document-open-test-results.log', 18), ('--persistence-test', 'persistence-test-results.log', 15), ('--range-shortcuts-test', 'range-shortcuts-test-results.log', 34), ('--screenshot-roundtrip-test', 'screenshot-roundtrip-test-results.log', 5)]:
         extra = subprocess.run([str(binary), option], cwd=ROOT, check=True, capture_output=True, text=True)
         (ROOT/'SRC/TEST'/log).write_text(extra.stdout)
         passed = [line.removeprefix('PASS: ') for line in extra.stdout.splitlines() if line.startswith('PASS: ')]

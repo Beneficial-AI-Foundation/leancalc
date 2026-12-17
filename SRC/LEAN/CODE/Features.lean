@@ -66,16 +66,18 @@ def svg (b : Book) (si : Nat) (o : SheetObject) : Except String String := do
   return s ++ "</svg>"
 
 def objectsHTML (m : Model) : String := Id.run do
+  let values := Incremental.forValues m.book
   let mut out := ""
   for o in m.book[m.active]!.objects do
     if o.kind == "chart" then
-      out := out ++ (match svg m.book m.active o with | .ok s => "<figure>"++s++"</figure>" | .error e => "<p>"++escape e++"</p>")
+      out := out ++ (match svg values m.active o with | .ok s => "<figure>"++s++"</figure>" | .error e => "<p>"++escape e++"</p>")
     if o.kind == "image" then out := out ++ "<figure><img style=\"max-width:100%;max-height:500px\" alt=\""++escape o.title++"\" src=\"data:image/png;base64,"++o.data++"\"><figcaption>"++escape o.title++"</figcaption></figure>"
   return out
 
 -- A pivot is a materialized, refreshable summary on a separate sheet. It keeps
 -- a source definition and uses exactly one undo transaction for each refresh.
-def pivotCells (b : Book) (o : SheetObject) : Except String Sheet := do
+def pivotCells (book : Book) (o : SheetObject) : Except String Sheet := do
+  let b := Incremental.forValues book
   let some si := sheetIndex b o.options[0]! | throw "Pivot source sheet is missing."
   let r := rectangle o.first o.last
   let some group := o.options[1]!.toNat? | throw "Invalid grouping column."

@@ -62,22 +62,24 @@ def only_save_and_export_write_files : Prop :=
     MayWriteFile command
 
 /-- Vocabulary for the next promise: the commands during which LeanCalc's logic may
-ask to read a file's contents. Opening and importing read the chosen file. Saving reads
-the destination to check whether it changed on disk, and New, Close and Quit may save
-first. Starting the app may open a file handed to it. -/
+ask to read a file's contents. Opening and importing read the chosen file, and Insert >
+PNG image reads the chosen picture. Saving reads the destination to check whether it
+changed on disk, and New, Close and Quit may save first. Starting the app may open a file
+handed to it. -/
 def MayReadFile : _root_.Command → Prop
   | .openDialog | .openDocuments _ | .importODS | .importCSV _ | .importFunctions _ => True
+  | .insertImage _ => True
   | .save | .saveAs | .newWorkbook | .close | .quit => True
   | .start _ => True
   | _ => False
 
 /--PRIMARY SPEC
 LeanCalc's logic asks to read a file's contents only while opening or importing a file,
-while saving (to check whether the file on disk has changed), when New, Close or Quit
-first offer to save, or when the app is started with a file. No other command ever asks
-to read a file, whatever you type and whatever answers it receives. The promise is about
-what LeanCalc's own logic requests; the window toolkit and the file converters it calls
-are outside it.
+while inserting a PNG image (it reads the picture you choose), while saving (to check
+whether the file on disk has changed), when New, Close or Quit first offer to save, or
+when the app is started with a file. No other command ever asks to read a file, whatever
+you type and whatever answers it receives. The promise is about what LeanCalc's own logic
+requests; the window toolkit and the file converters it calls are outside it.
 -/
 def only_open_import_and_save_read_files : Prop :=
   ∀ (state : State) (command : _root_.Command) (answers : Array Answer) (path : String)
