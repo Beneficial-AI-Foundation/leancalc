@@ -123,7 +123,7 @@ def main():
     for entry in info.get('CFBundleDocumentTypes',[]): entry.pop('CFBundleTypeIconFile',None)
     (contents/'Info.plist').write_bytes(plistlib.dumps(info,sort_keys=True))
     shutil.copyfile(ROOT/'LICENSE', resources/'LICENSE')
-    shutil.copyfile(ROOT/'README.md', resources/'README.md')
+    shutil.copyfile(SOURCE/'DOC/README-app.md', resources/'README.md')
     licenses = resources/'Licenses'; licenses.mkdir()
     for name in ('LICENSE','LICENSES'): shutil.copyfile(toolchain/name,licenses/('Lean-'+name))
     for name, src in unpacked.items():

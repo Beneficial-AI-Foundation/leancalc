@@ -70,6 +70,59 @@ def names : List String := ["ABS","SIGN","INT","TRUNC","ROUND","ROUNDUP","ROUNDD
   "FLOOR","CEILING","EVEN","ODD","PRODUCT","SUMSQ","MEDIAN","VAR","VAR.S","VAR.P",
   "STDEV","STDEV.S","STDEV.P","SAVERAGE","AND","OR","NOT"]
 def aggregateNames : List String := ["SUM","MIN","MAX","AVERAGE","SAVERAGE","COUNT","PRODUCT","SUMSQ","MEDIAN","VAR","VAR.S","VAR.P","STDEV","STDEV.S","STDEV.P","GCD","LCM","AND","OR"]
+/-- Letter pairs whose capital is the even code point and the small letter the next one:
+Latin Extended-A and -B, Cyrillic beyond U+045F, and Latin Extended Additional
+(Vietnamese). -/
+def evenCapital (n : Nat) : Bool :=
+  (0x100 ≤ n && n ≤ 0x137 && n != 0x130 && n != 0x131) || (0x14A ≤ n && n ≤ 0x177) ||
+  (0x200 ≤ n && n ≤ 0x21F) || (0x222 ≤ n && n ≤ 0x233) ||
+  (0x460 ≤ n && n ≤ 0x481) || (0x48A ≤ n && n ≤ 0x4BF) || (0x4D0 ≤ n && n ≤ 0x52F) ||
+  (0x1E00 ≤ n && n ≤ 0x1E95) || (0x1EA0 ≤ n && n ≤ 0x1EFF)
+
+/-- Letter pairs whose capital is the odd code point. -/
+def oddCapital (n : Nat) : Bool :=
+  (0x139 ≤ n && n ≤ 0x148) || (0x179 ≤ n && n ≤ 0x17E) || (0x4C1 ≤ n && n ≤ 0x4CE)
+
+/-- The capital letter for a small letter of the Latin, Greek and Cyrillic alphabets
+listed above and in the cases below; other characters are returned unchanged. Used by
+UPPER. -/
+def upperChar (c : Char) : Char :=
+  let n := c.toNat
+  let within := fun (a b : Nat) => a ≤ n && n ≤ b
+  if n < 128 then c.toUpper
+  else if (within 0xE0 0xFE && n != 0xF7) || within 0x3B1 0x3C1 || within 0x3C3 0x3CB || within 0x430 0x44F then Char.ofNat (n - 32)
+  else if n == 0xFF then 'Ÿ'
+  else if n == 0x3C2 then 'Σ'
+  else if evenCapital n then Char.ofNat (n - n % 2)
+  else if oddCapital n then Char.ofNat (n - (n + 1) % 2)
+  else if n == 0x131 then 'I'
+  else if n == 0x17F then 'S'
+  else if n == 0x4CF then 'Ӏ'
+  else if n == 0x3AC then 'Ά' else if within 0x3AD 0x3AF then Char.ofNat (n - 37)
+  else if n == 0x3CC then 'Ό' else if n == 0x3CD || n == 0x3CE then Char.ofNat (n - 63)
+  else if within 0x450 0x45F then Char.ofNat (n - 80)
+  else c
+
+/-- The small letter for a capital letter of the same alphabets. Used by LOWER. -/
+def lowerChar (c : Char) : Char :=
+  let n := c.toNat
+  let within := fun (a b : Nat) => a ≤ n && n ≤ b
+  if n < 128 then c.toLower
+  else if (within 0xC0 0xDE && n != 0xD7) || (within 0x391 0x3AB && n != 0x3A2) || within 0x410 0x42F then Char.ofNat (n + 32)
+  else if n == 0x178 then 'ÿ'
+  else if evenCapital n then Char.ofNat (n + (n + 1) % 2)
+  else if oddCapital n then Char.ofNat (n + n % 2)
+  else if n == 0x130 then 'i'
+  else if n == 0x4C0 then 'ӏ'
+  else if n == 0x386 then 'ά' else if within 0x388 0x38A then Char.ofNat (n + 37)
+  else if n == 0x38C then 'ό' else if n == 0x38E || n == 0x38F then Char.ofNat (n + 63)
+  else if within 0x400 0x40F then Char.ofNat (n + 80)
+  else c
+
+/-- UPPER: German ß becomes SS, as in other spreadsheets. -/
+def upperText (s : String) : String := (s.replace "ß" "SS").map upperChar
+def lowerText (s : String) : String := s.map lowerChar
+
 def extraNames : List String := ["COUNTIF","SUMIF","AVERAGEIF","SUMPRODUCT","INDEX","MATCH","VLOOKUP","LEN","LEFT","RIGHT","MID","UPPER","LOWER","TRIM","CONCATENATE","SUBSTITUTE","DATE","YEAR","MONTH","DAY"]
 def supported (s : String) := (extraNames ++ names ++ ["SUM","MIN","MAX","AVERAGE","COUNT","IF","IFERROR"]).contains s
 

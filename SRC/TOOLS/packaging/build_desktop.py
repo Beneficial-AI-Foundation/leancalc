@@ -120,7 +120,7 @@ def build_linux(lean, work, generated):
     (share/'pixmaps').mkdir()
     shutil.copyfile(SOURCE/'assets/LeanCalc.png', share/'pixmaps/leancalc.png')
     copy_licenses(share/'licenses/leancalc', lean, work)
-    shutil.copyfile(ROOT/'README.md', tree/'README.md')
+    shutil.copyfile(SOURCE/'DOC/README-app.md', tree/'README.md')
     shipped = {p.name for p in libraries.iterdir()}
     for path in (binary, *libraries.iterdir()):
         dynamic = subprocess.check_output(['/usr/bin/readelf', '-d', str(path)], text=True).splitlines()
@@ -189,7 +189,7 @@ def build_windows(lean, work, generated, sysroot):
     for path in sorted((sysroot/'share/licenses/crt').iterdir()):
         if path.is_file():   # start-up code linked into the Tcl/Tk DLLs
             shutil.copyfile(path, licenses/('mingw-w64-' + path.name))
-    shutil.copyfile(ROOT/'README.md', tree/'README.md')
+    shutil.copyfile(SOURCE/'DOC/README-app.md', tree/'README.md')
     return tree, binary
 
 
