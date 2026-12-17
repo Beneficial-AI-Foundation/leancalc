@@ -58,6 +58,8 @@ proc calcDesktopAdapt {} {
     set menukeys {<Key-F10>}
     if {$windows} {lappend menukeys <Alt-Key> <Key-Alt_L> <Key-Alt_R>}
     foreach sequence $menukeys {bind .grid $sequence continue}
+    # an underlined letter in each menu title lets Alt+letter open it (Alt+O for Format)
+    if {$windows} {foreach {title at} {File 0 Edit 0 Format 1 Insert 0 Data 0 Sheet 0 Help 0} {.menu entryconfigure $title -underline $at}}
     foreach widget {. .grid .formula .grid.editor} {
         bind $widget <Control-w> "if {\[winfo toplevel %W\] eq {.}} {calcDesktopClose; break}"
     }
