@@ -51,5 +51,9 @@ def run : IO Unit := do
   check "New aggregates accept ranges and ignore referenced text" (cellValue (b.set! 0 {b[0]! with cells:=put b[0]!.cells 26 "=PRODUCT(A1:C1)+MEDIAN(A1:C1)"}) 0 26 == .ok (.number 11))
   check "Scalar math rejects a rectangle instead of silently flattening it" (error "ABS(A1:B2)" "#VALUE!")
   check "Scientific literal signs survive copy rewriting" (shiftFormula "=A1+1e-3" 1 0 == "=A2+1e-3")
+  check "UPPER and LOWER change accented, Greek and Cyrillic letters"
+    (value "UPPER(\"éàü ß straße łódź αβγάς ёж\")" == .ok (.text "ÉÀÜ SS STRASSE ŁÓDŹ ΑΒΓΆΣ ЁЖ") &&
+     value "LOWER(\"ÉÀÜ ŁÓDŹ ΑΒΓΆΣ ЁЖ\")" == .ok (.text "éàü łódź αβγάσ ёж") && value "UPPER(\"x1 ✓\")" == .ok (.text "X1 ✓") &&
+     value "UPPER(\"șțґệ\")" == .ok (.text "ȘȚҐỆ") && value "LOWER(\"ȘȚҐỆ\")" == .ok (.text "șțґệ"))
   IO.println s!"{← count.get} advanced math checks passed."
 end AdvancedTests

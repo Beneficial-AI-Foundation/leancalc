@@ -17,7 +17,7 @@ proc calcDesktopText {text} {
         "Shift-Command-" "Ctrl+Shift+" "Command-" "Ctrl+" "Control-" "Ctrl+" \
         "\u21e7\u2318" "Ctrl+Shift+" "\u2318" "Ctrl+" \
         "XLS/Numbers conversion requires Apple Numbers." "XLS and Numbers files can be converted only on a Mac with Apple Numbers." \
-        "The bundled The user guide, LeanCalc-UserGuide.pdf inside the app, has the reference-adjustment and CSV rules." "README.md in the LeanCalc folder has more." \
+        "README.md inside the app (LeanCalc.app/Contents/Resources) says what is proved and lists known limits." "README.md in the LeanCalc folder says what is proved and lists known limits." \
     ] $text]
 }
 # Mac apps stay in the Dock without a window. Here Close leaves an empty workbook in the
@@ -79,7 +79,7 @@ proc calcDesktopAdapt {} {
     }
     # The same rule as on the Mac, for paths such as C:/Work/book.lcalc too.
     proc calcDocumentPath {} {
-        if {[regexp {^(?:\* )?LeanCalc [0-9.]+ - (.+)$} [wm title .] -> path] && [file pathtype $path] eq {absolute}} {return $path}
+        if {[regexp {^(?:\* )?LeanCalc [^ ]+ - (.+)$} [wm title .] -> path] && [file pathtype $path] eq {absolute}} {return $path}
         return {}
     }
 }

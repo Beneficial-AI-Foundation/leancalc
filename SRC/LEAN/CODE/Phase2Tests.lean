@@ -117,6 +117,11 @@ def run : IO Unit := do
   check "Phase 2 round-trip preserves sheets and active sheet" (roundtrip == b && active == 1)
   check "Version and active-sheet validation" (error (decodeBook ((encodeBook b 0).replace "LeanCalc-2" "LeanCalc-99")) && error (decodeBook (encodeBook b 3)))
   check "Workbook format rejects duplicate names and invalid shapes" (error (decodeBook (encodeBook #[{},{}] 0)) && error (decodeBook (encodeBook #[{cells:=#["x"]}] 0)))
+  let long := "{\"format\":\"LeanCalc-3\",\"active\":0,\"sheets\":[{\"name\":\"Data\",\"rows\":100,\"entries\":[[27,\"" ++ String.ofList (List.replicate 4097 'x') ++ "\"]],\"styles\":[],\"columns\":[]}]}"
+  check "A file with an over-long cell is refused with the cell, the sheet and the limit"
+    (decodeBook long matches .error "Cell B2 on sheet Data has 4097 characters; LeanCalc allows at most 4,096." &&
+     decodeBook (long.replace (String.ofList (List.replicate 4097 'x')) "a\\u0000b") matches .error "Cell B2 on sheet Data contains a NUL character, which LeanCalc does not allow." &&
+     decodeBook (long.replace "\"rows\":100" "\"rows\":2000") matches .error "Sheet Data has 2000 rows; LeanCalc allows 100 to 1,000.")
   let csv ← must (parseDelimited "\uFEFFa,\"b,c\",\"d\"\"e\"\r\n1,\"two\nlines\",3\r\n" ',')
   check "CSV handles BOM quoted delimiters doubled quotes and newlines" (csv == #[#["a","b,c","d\"e"],#["1","two\nlines","3"]])
   check "CSV round-trip preserves embedded CR LF quotes and Unicode" ((parseDelimited (encodeDelimited #[#["λ","a\r\nb","\"",""],#["x,y","z","","tail"]] ',') ',').toOption == some #[#["λ","a\r\nb","\"",""],#["x,y","z","","tail"]])

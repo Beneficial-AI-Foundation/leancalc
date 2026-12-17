@@ -46,7 +46,7 @@ proc calcPasteLines {widget} {
 # unsaved changes before it replaces anything.
 set ::calcConflictMessage {File changed on disk. Use Save As to keep both versions.}
 proc calcDocumentPath {} {
-    if {[regexp {^(?:\* )?LeanCalc [0-9.]+ - (/.*)$} [wm title .] -> path]} {return $path}
+    if {[regexp {^(?:\* )?LeanCalc [^ ]+ - (/.*)$} [wm title .] -> path]} {return $path}
     return {}
 }
 proc calcConflictChoice {choice path} {

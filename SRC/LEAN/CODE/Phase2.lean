@@ -323,7 +323,7 @@ mutual
         let t := ss[0]!
         if ["LEN","UPPER","LOWER","TRIM"].contains name then
           if args.length != 1 then throw "#VALUE!"
-          return if name == "LEN" then .number (Rat.ofInt t.length) else .text (if name == "UPPER" then t.toUpper else if name == "LOWER" then t.toLower else String.intercalate " " ((t.splitOn " ").filter (· != "")))
+          return if name == "LEN" then .number (Rat.ofInt t.length) else .text (if name == "UPPER" then MathFunctions.upperText t else if name == "LOWER" then MathFunctions.lowerText t else String.intercalate " " ((t.splitOn " ").filter (· != "")))
         if name == "SUBSTITUTE" then
           if args.length != 3 || ss[1]! == "" then throw "#VALUE!"
           return .text (t.replace ss[1]! ss[2]!)
@@ -588,11 +588,18 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
     let mut b := #[]
     for si in [:d.sheets.size] do
       let s := d.sheets[si]!
-      if s.rows < 100 || s.rows > 1000 || s.entries.size > s.rows*26 then throw "Invalid sparse sheet dimensions."
+      if s.rows < 100 || s.rows > 1000 then
+        throw s!"Sheet {s.name} has {s.rows} rows; LeanCalc allows 100 to 1,000."
+      if s.entries.size > s.rows*26 then throw s!"Sheet {s.name} lists more cells than it has."
       let mut cells := Sheet.blank (s.rows*26)
       let mut seen := Std.HashSet.emptyWithCapacity
       for (i,v) in s.entries do
-        if i >= cells.size || seen.contains i || !validCell v then throw "Invalid or duplicate sparse cell."
+        if i >= cells.size then throw s!"Sheet {s.name} lists cell {address i}, which is outside the sheet."
+        if seen.contains i then throw s!"Sheet {s.name} lists cell {address i} twice."
+        if !validCell v then
+          throw (if v.length > 4096 then
+            s!"Cell {address i} on sheet {s.name} has {v.length} characters; LeanCalc allows at most 4,096."
+          else s!"Cell {address i} on sheet {s.name} contains a NUL character, which LeanCalc does not allow.")
         seen := seen.insert i
         cells := cells.set! i v
       b := b.push {name:=s.name,cells:=cells,styles:=s.styles,columns:=s.columns,objects:=(extended.map fun d => d.sheets[si]!.objects).getD #[]}

@@ -1181,9 +1181,9 @@ def stage3InteractionTests : IO Unit := do
      (← tk #["calcWindowPlacement","","3840","2160"]) == "1600x1000+1120+386" &&
      (← tk #["calcWindowPlacement","x; exit","1512","982"]) == "1134x765+189+72")
   -- MAC-2: the window shown when Save finds the file changed on disk.
-  script "proc wm {args} {return $::fakeTitle}; set ::fakeTitle {* LeanCalc 0.6.2 - /tmp/my book.lcalc}"
+  script ("proc wm {args} {return $::fakeTitle}; set ::fakeTitle {* LeanCalc " ++ releaseName ++ " - /tmp/my book.lcalc}")
   let tied ← tk #["calcDocumentPath"]
-  script "set ::fakeTitle {LeanCalc 0.6.2 - Untitled}"
+  script ("set ::fakeTitle {LeanCalc " ++ releaseName ++ " - Untitled}")
   let untied ← tk #["calcDocumentPath"]
   check "The file-changed window knows the workbook's file and what each button sends"
     (tied == "/tmp/my book.lcalc" && untied == "" &&
@@ -1595,7 +1595,7 @@ def main (args : List String) : IO UInt32 := do
       return 0
     if args.contains "--version" || args.contains "--help" then
       let system := if System.Platform.isOSX then "macOS" else if System.Platform.isWindows then "Windows" else "Linux"
-      IO.println <| "LeanCalc 0.6.2 | Lean -> C -> native " ++ system ++ "\nUsage: LeanCalc [spreadsheet] | --inspect-file path | --file-formats-test [--with-numbers] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
+      IO.println <| "LeanCalc " ++ releaseName ++ " | Lean -> C -> native " ++ system ++ "\nUsage: LeanCalc [spreadsheet] | --inspect-file path | --file-formats-test [--with-numbers] | --math-test | --stage3-test | --ods-test | --stage3-benchmark | --save-tabs-test | --self-test | --formula-picking-test | --phase2-self-test | --phase2-interaction-test | --interaction-self-test | --performance-self-test | --navigation-benchmark | --gui-self-test | --gui-render-benchmark"
       return 0
     if args.contains "--grid-layout-test" then gridLayoutTests; return 0
     if args.contains "--screenshot-roundtrip-test" then screenshotRoundtripTests; return 0
