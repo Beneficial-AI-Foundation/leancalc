@@ -938,7 +938,7 @@
     "specs.csv": "43fb4949a7d926e4730804b89b54b42e05edde81a488e147501c133ac0c28b62",
     "SRC/TOOLS/build.py": "749ee02dd2feaf9ce4e60e1c8b5dde4a41d3d435da5f0114df43af68ba38f438",
     "SRC/TOOLS/verify_device_policy.py": "6448ae845265ebb89b77ea27774beb65a4fcd8c878452f976ba185fcc84db657",
-    "lakefile.toml": "f3db861930f4a14bc2490d417346356347e6580846e0a3e0c58cf3b972293b72",
+    "lakefile.toml": "d069b26229730f38079b9c3c6561d73ebe160e776c4a2456d294d0467f6c5ffd",
     "lean-toolchain": "bc84812c94489d1e3e191baa1dc10d5eb684382d7fe9d2a5ab085e72c1c67e47"
   },
   "scope": "Lean definitions and specified IO continuations only; native code, compiler correctness, runtime, OS, full privacy, all formulas and whole-app crash freedom are not certified."

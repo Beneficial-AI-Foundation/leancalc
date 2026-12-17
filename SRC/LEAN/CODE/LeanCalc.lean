@@ -582,7 +582,7 @@ def guiRenderBenchmark : IO Unit := do
   setupUI
   script "focus -force .grid; update"
   let reportPath ← tk #["file", "normalize", ← tk #["file", "join", ← tk #["file", "dirname", ← tk #["info", "nameofexecutable"]], "..", "..", "..", "LeanCalc-render-benchmark.log"]]
-  let mut report := "LeanCalc 0.6.2: real Tk keyboard + repaint benchmark\n"
+  let mut report := "LeanCalc " ++ releaseName ++ ": real Tk keyboard + repaint benchmark\n"
   IO.FS.writeFile reportPath report
   for (size, label) in [(4096, "strip"), (1, "legacy one-pixel tile"), (4096, "strip repeated")] do
     cmd #["calcGridHorizontal", "configure", "-width", toString size]

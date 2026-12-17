@@ -91,12 +91,12 @@ def main():
         shutil.copy2(dependency, compat / name)
     sdk = subprocess.check_output(['/usr/bin/xcrun', '--show-sdk-path'], text=True).strip()
     run(toolchain / 'bin/leanc', '-O2', '-isysroot', sdk, '-I', SOURCE / 'vendor/tcl9.0.4', '-o', binaries / 'LeanCalc',
-        *(generated / (module.split('.')[-1] + '.c') for module in CODE_MODULES), SOURCE / 'NATIVE/bridge.c', SOURCE / 'NATIVE/interchange.c', SOURCE / 'NATIVE/pdf_bridge.m', '-framework', 'AppKit', '-framework', 'CoreGraphics', '-I', Path(sdk) / 'usr/include/libxml2', '-I', SOURCE / 'vendor/libarchive', '-lxml2', '-larchive.2', '-L', compat, '-L', toolchain / 'lib', '-L', libraries, '-ltcl9.0', '-ltcl9tk9.0',
+        *(generated / (module.split('.')[-1] + '.c') for module in CODE_MODULES), SOURCE / 'NATIVE/bridge.c', SOURCE / 'NATIVE/interchange.c', SOURCE / 'NATIVE/pdf_bridge.m', '-framework', 'AppKit', '-framework', 'CoreGraphics', '-I', Path(sdk) / 'usr/include/libxml2', '-I', SOURCE / 'vendor/libarchive', '-lxml2', '-larchive.2', '-lz', '-L', compat, '-L', toolchain / 'lib', '-L', libraries, '-ltcl9.0', '-ltcl9tk9.0',
         '-Wl,-rpath,@executable_path/../Frameworks')
     runtime_sources = [LEAN_SOURCE / module_path(module) for module in CODE_MODULES]
     runtime_sources += [SOURCE / 'NATIVE' / name for name in ('bridge.c', 'interchange.c', 'pdf_bridge.m',
         'objects.tcl', 'shortcuts.tcl', 'formatting.tcl', 'mac_documents.tcl', 'convert_numbers.applescript')]
-    manifest = {'release': '0.6.2-poc.6', 'build': 15, 'lean_modules': list(CODE_MODULES),
+    manifest = {'release': '0.7', 'build': 16, 'lean_modules': list(CODE_MODULES),
                 'sources': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in runtime_sources}}
     (SOURCE / 'release-sources.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -105,7 +105,7 @@ def main():
         'CFBundleExecutable': 'LeanCalc', 'CFBundleName': 'LeanCalc',
         'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'org.baif.leancalc',
         'CFBundleInfoDictionaryVersion': '6.0',
-        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.6.2', 'CFBundleVersion': '15',
+        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.7', 'CFBundleVersion': '16',
         'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': '14.0',
         'NSHighResolutionCapable': True,
         'NSAppleEventsUsageDescription': 'LeanCalc uses Numbers to open Numbers and legacy Excel files and to save Numbers files.',
