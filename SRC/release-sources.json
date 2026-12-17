@@ -1,6 +1,6 @@
 {
-  "release": "0.6.2-poc.6",
-  "build": 15,
+  "release": "0.7",
+  "build": 16,
   "lean_modules": [
     "CODE.DevicePolicy",
     "CODE.State",
@@ -48,11 +48,11 @@
     "SRC/LEAN/CODE/Converters.lean": "8163bca62d03d61f82881a88c6e51f57c18f7966906a1d9a7c26aa95ad6a8c99",
     "SRC/LEAN/CODE/InterchangeTests.lean": "279d94581d632846d665062b360b08a10cec20e86eceb11cf4ef29436108f9c4",
     "SRC/LEAN/CODE/FeatureTests.lean": "bb5edf56fe63d15ce9176154a46746d53c7008c7eba5facf623229cdeb67c405",
-    "SRC/LEAN/CODE/View.lean": "5e94538f3987dafcb7d73b57ac4bd83f4bb785cef22d5e498ec9bccd7de1b3db",
+    "SRC/LEAN/CODE/View.lean": "5a37c18e3d1530073d8050261e9861b8fc15142b61796232f8cba84c262cebda",
     "SRC/LEAN/CODE/Command.lean": "5a3d1538f7691dbeb1d85d0def5e11a14ea302547a9a9c19fbfc916b7266c9b9",
     "SRC/LEAN/CODE/Loop.lean": "52c7e00ce4be21783184ca9d63ca091d12728a7014675a38bf031ce0e34f14f0",
-    "SRC/LEAN/CODE/LeanCalc.lean": "2dccf8d2fa164f8c433fd24a1a2e1649c94be5d4516cbef649c8fd033d191109",
-    "SRC/NATIVE/bridge.c": "f876a8ed7e8971bb6041e2db81563d3b83fe01c619d87bbd0f39760488d61f4e",
+    "SRC/LEAN/CODE/LeanCalc.lean": "d0dce50cc4330d690c73842b57c82bede52ca1cd6279407a6f3de77af9618635",
+    "SRC/NATIVE/bridge.c": "dcb3420648bb5cb77e45bf349ce6534d894357972602f9f70f8ebbd691427eab",
     "SRC/NATIVE/interchange.c": "6aaa3342a2d419c33a60e9e87292d9d9184e13d81cfaf65dfe9fca0389d43a91",
     "SRC/NATIVE/pdf_bridge.m": "3806fae01daa9f2bd45815ce165aad4f4eebb261352c3f38a2238b5dcfa84d1e",
     "SRC/NATIVE/objects.tcl": "b5c4dda57f9e5d74f6642867ca4d6ba1a37b761f36c20301cc77e3701ad18490",
