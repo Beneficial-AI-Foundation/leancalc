@@ -1242,6 +1242,14 @@ def featureInteractionTests : IO Unit := do
   check "PNG preflight rejects non-image input" (bad == "1")
   let tooBig ← tk #["catch","calcCheckPNG [string replace $bytes 16 23 [binary format II 100000 100000]]"]
   check "PNG preflight rejects excessive decoded dimensions" (tooBig == "1")
+  let picture := ByteArray.mk #[0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A]
+  let ask := fun answers => (advance {} (.insertImage (some "picture.png")) answers).2.back?
+  check "Insert PNG image reads the picture with the app's own file tool"
+    (base64 picture == "iVBORw0KGgo=" && base64 (picture.push 255) == "iVBORw0KGgr/" && base64 ⟨#[]⟩ == "" &&
+     (ask #[.text ""] matches some (.ask (.fileSize "picture.png"))) &&
+     (ask #[.text "",.text "8"] matches some (.ask (.readFile "picture.png"))) &&
+     (ask #[.text "",.text "8",.bytes picture] matches some (.ask (.window #["calcCheckPicture","iVBORw0KGgo="]))) &&
+     !(ask #[.text "",.text "1400001"] matches some (.ask _)))
   let s := put (put (put (put emptySheet 0 "Group") 1 "Value") 26 "A") 27 "3"
   model.set (singleModel s); selected.set 27; selectionAnchor.set (some 0); refresh
   dispatch #["pivot","Summary","A,B,SUM"]
@@ -1613,12 +1621,14 @@ def main (args : List String) : IO UInt32 := do
     if args.contains "--stage3-test" then Stage3Tests.run; return 0
     if args.head? == some "--inspect-file" && args.length == 2 then
       let opened ← FileFormats.read args[1]! (← IO.FS.readBinFile args[1]!)
-      let sheets := opened.book.mapIdx fun si s => Json.mkObj [("name",toJson s.name),("styles",toJson s.styles),("cells",toJson (s.cells.entries.toList.map fun (i,v) => (address i,v,Phase2.cellDisplay opened.book si i)))]
+      let values := Incremental.forValues opened.book
+      let sheets := opened.book.mapIdx fun si s => Json.mkObj [("name",toJson s.name),("styles",toJson s.styles),("cells",toJson (s.cells.entries.toList.map fun (i,v) => (address i,v,Phase2.cellDisplay values si i)))]
       IO.println (toJson sheets).pretty
       return 0
     if args.head? == some "--ods-inspect" && args.length == 2 then
       let book ← OpenDocument.read args[1]!
-      let sheets := book.mapIdx fun si s => Json.mkObj [("name",toJson s.name),("cells",toJson (s.cells.entries.toList.map fun (i,_) => (address i,Phase2.cellDisplay book si i)))]
+      let values := Incremental.forValues book
+      let sheets := book.mapIdx fun si s => Json.mkObj [("name",toJson s.name),("cells",toJson (s.cells.entries.toList.map fun (i,_) => (address i,Phase2.cellDisplay values si i)))]
       IO.println (toJson sheets).pretty
       return 0
     if args.contains "--features-interaction-test" then featureInteractionTests; return 0

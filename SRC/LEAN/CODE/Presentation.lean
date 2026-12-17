@@ -120,7 +120,8 @@ def sortRows (m : Model) (rect : Rect) (column : Nat) (descending : Bool) : Exce
   if rect.bottom <= rect.top then throw "Select at least two rows to sort."
   if column < rect.left || column > rect.right then throw "Sort column is outside the selection."
   let rows := (List.range (rect.bottom-rect.top+1)).map (·+rect.top)
-  let keyed := rows.map fun r => (r, trim m.sheet[r*26+column]! == "", cellValue m.book m.active (r*26+column))
+  let values := Incremental.forValues m.book
+  let keyed := rows.map fun r => (r, trim m.sheet[r*26+column]! == "", cellValue values m.active (r*26+column))
   let ordered := keyed.mergeSort fun a b =>
     if a.2.1 != b.2.1 then !a.2.1
     else let c := compareValue a.2.2 b.2.2
@@ -166,8 +167,9 @@ def transferRepeatedStyles (next before : Model) (source : Book) (sourceSheet : 
   return updateBook before (next.book.set! next.active {next.book[next.active]! with styles:=styles}) next.active
 
 def filterRows (m : Model) (column : Nat) (query : String) : List Nat :=
+  let values := Incremental.forValues m.book
   (List.range (m.sheet.size/26)).filter fun row => query == "" ||
-    (((cellDisplay m.book m.active (row*26+column)).toLower).splitOn query.toLower).length > 1
+    (((cellDisplay values m.active (row*26+column)).toLower).splitOn query.toLower).length > 1
 
 def htmlEscape (s : String) : String :=
   s.replace "&" "&amp;" |>.replace "<" "&lt;" |>.replace ">" "&gt;" |>.replace "\"" "&quot;"
@@ -176,6 +178,7 @@ def cssFont (name : String) : String :=
   "&quot;" ++ htmlEscape ((fontName name).replace "\\" "\\\\" |>.replace "\"" "\\\"") ++ "&quot;"
 
 def printHTML (m : Model) : String := Id.run do
+  let values := Incremental.forValues m.book
   let rect := usedRect m.sheet
   let mut html := "<!doctype html><meta charset=\"utf-8\"><title>" ++ htmlEscape m.book[m.active]!.name ++ "</title><style>body{font:12px -apple-system,sans-serif;color:#222}table{border-collapse:collapse}td,th{border:1px solid #ccc;padding:4px 8px;white-space:pre-wrap}th{background:#eee}@page{size:landscape;margin:12mm}@media print{thead{display:table-header-group}tr{break-inside:avoid}}</style><h1>" ++ htmlEscape m.book[m.active]!.name ++ "</h1><table><thead><tr><th></th>"
   for col in [:rect.right+1] do html := html ++ "<th>" ++ String.singleton (Char.ofNat (65+col)) ++ "</th>"
@@ -185,7 +188,7 @@ def printHTML (m : Model) : String := Id.run do
     for col in [:rect.right+1] do
       let st := styleAt m.book[m.active]! (row*26+col)
       let family := cssFont st.fontFamily
-      html := html ++ "<td style=\"background:" ++ (let c := Features.colorAt m.book m.active (row*26+col); if c == "" then st.background else c) ++ ";color:" ++ st.foreground ++ ";font-family:" ++ family ++ ";font-size:" ++ toString st.fontSize ++ "px;font-weight:" ++ (if st.bold then "bold" else "normal") ++ ";font-style:" ++ (if st.italic then "italic" else "normal") ++ ";text-decoration:" ++ (if st.underline && st.strike then "underline line-through" else if st.underline then "underline" else if st.strike then "line-through" else "none") ++ "\">" ++ htmlEscape (shown m.book m.active (row*26+col)) ++ "</td>"
+      html := html ++ "<td style=\"background:" ++ (let c := Features.colorAt values m.active (row*26+col); if c == "" then st.background else c) ++ ";color:" ++ st.foreground ++ ";font-family:" ++ family ++ ";font-size:" ++ toString st.fontSize ++ "px;font-weight:" ++ (if st.bold then "bold" else "normal") ++ ";font-style:" ++ (if st.italic then "italic" else "normal") ++ ";text-decoration:" ++ (if st.underline && st.strike then "underline line-through" else if st.underline then "underline" else if st.strike then "line-through" else "none") ++ "\">" ++ htmlEscape (shown values m.active (row*26+col)) ++ "</td>"
     html := html ++ "</tr>"
   return html ++ "</tbody></table>" ++ Features.objectsHTML m
 end Presentation

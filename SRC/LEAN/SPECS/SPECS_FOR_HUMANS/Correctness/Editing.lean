@@ -199,9 +199,9 @@ shown for any cell also equals a full recalculation, and the stored results stay
 afterwards. A store with no results in it, which is what LeanCalc starts from after
 opening a file or defining a function, is always fresh. Not proved here: that the stored
 results are still fresh after an edit, which is the step that decides which results to
-throw away. One exception: where the full recalculation gives up on a cell because the
-chain of formulas above it is too long (it reports #LIMIT!), the grid shows a value worked
-out in dependency order instead. That value is tested, not proved.
+throw away. The full recalculation meant here reads LeanCalc's own copy of the workbook,
+in which each formula has been calculated once, in dependency order, and its result noted
+for the formulas that use it. That the noted results are right is tested, not proved.
 -/
 def reused_results_match_full_recalculation : Prop :=
   (∀ (cache : Incremental.Cache) (sheet cell : Nat)

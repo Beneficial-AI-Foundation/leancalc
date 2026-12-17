@@ -144,6 +144,17 @@ def run : IO Unit := do
   check "CSV literal apostrophes survive import and export" (exportCSV literal ',' == "'=1,=2+2\r\n")
   let table := #[#["a\tb","line\nnext","\"quote\""]]
   check "Clipboard TSV round-trip preserves tabs newlines and quotes" ((parseDelimited (encodeDelimited table '\t') '\t').toOption == some table)
+  check "Paste keeps a cell that begins with a quotation mark as text"
+    ((parsePasted "\"Best\" seller\t5\n\"unclosed\t6\n").toOption == some #[#["\"Best\" seller","5"],#["\"unclosed","6"]] &&
+     (parsePasted "\"").toOption == some #[#["\""]])
+  check "Paste keeps ditto marks in their own cells"
+    ((parsePasted "pen\t5\r\n\"\t6\r\n\"\t7\r\n").toOption == some #[#["pen","5"],#["\"","6"],#["\"","7"]] &&
+     (parsePasted "5\tpen\n6\t\"\n7\t\"\n").toOption == some #[#["5","pen"],#["6","\""],#["7","\""]] &&
+     (parsePasted "\"\t12\"\n").toOption == some #[#["\"","12\""]])
+  check "Paste still reads quoted cells with tabs, line ends and doubled marks"
+    ((parsePasted (encodeDelimited table '\t')).toOption == some table &&
+     (parsePasted "\"a\nb\"\t\"c\td\"\r\n\"say \"\"hi\"\"\"\t\"\"\r\n").toOption == some #[#["a\nb","c\td"],#["say \"hi\"",""]] &&
+     (parsePasted "\"\nnext\"\tb\n").toOption == some #[#["\nnext","b"]])
   let blankRef := singleBook (put emptySheet 1 "=COUNT(A1)")
   check "COUNT ignores a blank scalar reference" (cellDisplay blankRef 0 1 == "0")
   let bangs : Book := #[{name:="Bang!",cells:=put emptySheet 0 "8"},{name:="Result",cells:=put emptySheet 0 "='Bang!'!A1"}]

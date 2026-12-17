@@ -143,22 +143,15 @@ def refreshValues : Engine Sheet := do
   if previous == m.toSnapshot then return values
   let mut cache := Incremental.synchronize (← calculationCache.get) m.book
   let mut next := #[]
-  -- Bug 14 of 12 December 2026: a cell the calculation gives up on as too deep is read
-  -- from a copy of the workbook calculated in dependency order. The copy is made once
-  -- per refresh, and only when some cell needs it.
-  let mut settled : Option Phase2.Book := none
+  -- Every cell is read from the cache's copy of the workbook, in which each formula has
+  -- been calculated once, in dependency order (see `Incremental.settle`).
   for r in [0:m.sheet.size/26] do
     let mut row := #[]
     let mut changed := false
     for c in [0:26] do
       let i := r*26+c
       let (direct,updated) := Incremental.display cache m.active i
-      let mut text := ""
-      if direct == "#LIMIT!" then
-        let values := settled.getD (Incremental.settle m.book)
-        settled := some values
-        text := Presentation.shownFrom values m.active i (Phase2.cellDisplay values m.active i)
-      else text := Presentation.shownFrom m.book m.active i direct
+      let text := Presentation.shownFrom cache.book m.active i direct
       cache := updated
       row := row.push text
       next := next.push text
@@ -199,7 +192,7 @@ def refreshStyles : Engine Unit := do
   cmdIfDefined (#["calcSetTextLayouts"] ++ s.styles.flatMap (fun st => #[toString st.cell,st.textLayout]))
   paintedStyles.set (some next)
 
-def objectUIScript : String := "# All data enters these procedures as Tcl arguments, never evaluated as script.\nproc calcObjectsStart {sheet} {\n    catch {destroy .objects}\n    foreach name [image names] {if {[string match calcObjectPhoto* $name]} {image delete $name}}\n    toplevel .objects\n    wm title .objects \"Sheet objects — $sheet\"\n    ttk::notebook .objects.tabs\n    pack .objects.tabs -fill both -expand 1 -padx 12 -pady 12\n    wm geometry .objects 700x440\n}\nproc calcObjectPage {index title} {\n    set frame .objects.tabs.p$index\n    ttk::frame $frame\n    .objects.tabs add $frame -text $title\n    return $frame\n}\nproc calcCheckPNG {bytes} {\n    if {[string length $bytes] < 24 || [string length $bytes] > 1400000 || [string range $bytes 0 7] ne \"\\x89PNG\\r\\n\\x1a\\n\"} {error \"Choose a PNG image smaller than 1.4 MB.\"}\n    binary scan [string range $bytes 16 23] II width height\n    if {$width < 1 || $height < 1 || $width > 4096 || $height > 4096 || $width*$height > 4000000} {error \"PNG dimensions must be at most 4096 per side and 4 million pixels.\"}\n}\nproc calcReadPNG {path} {\n    set file [open $path rb]\n    try {set bytes [read $file 1400001]} finally {close $file}\n    calcCheckPNG $bytes\n    # Decode once to reject malformed PNGs before storing them.\n    set picture [image create photo -data $bytes -format png]\n    image delete $picture\n    return [binary encode base64 -maxlen 0 $bytes]\n}\nproc calcObjectImage {frame data} {\n    set bytes [binary decode base64 -strict $data]\n    calcCheckPNG $bytes\n    set original [image create photo -data $bytes -format png]\n    set scale [expr {max(1,int(ceil([image width $original]/640.0)),int(ceil([image height $original]/340.0)))}]\n    set photo [image create photo calcObjectPhoto[string map {. _} $frame]]\n    $photo copy $original -subsample $scale $scale\n    image delete $original\n    ttk::label $frame.image -image $photo\n    pack $frame.image -expand 1 -padx 12 -pady 12\n}\n"
+def objectUIScript : String := "# All data enters these procedures as Tcl arguments, never evaluated as script.\nproc calcObjectsStart {sheet} {\n    catch {destroy .objects}\n    foreach name [image names] {if {[string match calcObjectPhoto* $name]} {image delete $name}}\n    toplevel .objects\n    wm title .objects \"Sheet objects — $sheet\"\n    ttk::notebook .objects.tabs\n    pack .objects.tabs -fill both -expand 1 -padx 12 -pady 12\n    wm geometry .objects 700x440\n}\nproc calcObjectPage {index title} {\n    set frame .objects.tabs.p$index\n    ttk::frame $frame\n    .objects.tabs add $frame -text $title\n    return $frame\n}\nproc calcCheckPNG {bytes} {\n    if {[string length $bytes] < 24 || [string length $bytes] > 1400000 || [string range $bytes 0 7] ne \"\\x89PNG\\r\\n\\x1a\\n\"} {error \"Choose a PNG image smaller than 1.4 MB.\"}\n    binary scan [string range $bytes 16 23] II width height\n    if {$width < 1 || $height < 1 || $width > 4096 || $height > 4096 || $width*$height > 4000000} {error \"PNG dimensions must be at most 4096 per side and 4 million pixels.\"}\n}\nproc calcCheckPicture {data} {\n    # LeanCalc has read the chosen file and passes its contents; no file is opened here.\n    set bytes [binary decode base64 -strict $data]\n    calcCheckPNG $bytes\n    # Decode once to reject malformed PNGs before storing them.\n    set picture [image create photo -data $bytes -format png]\n    image delete $picture\n    return $data\n}\nproc calcObjectImage {frame data} {\n    set bytes [binary decode base64 -strict $data]\n    calcCheckPNG $bytes\n    set original [image create photo -data $bytes -format png]\n    set scale [expr {max(1,int(ceil([image width $original]/640.0)),int(ceil([image height $original]/340.0)))}]\n    set photo [image create photo calcObjectPhoto[string map {. _} $frame]]\n    $photo copy $original -subsample $scale $scale\n    image delete $original\n    ttk::label $frame.image -image $photo\n    pack $frame.image -expand 1 -padx 12 -pady 12\n}\n"
 
 /-- The question asked for the name of a new sheet object of the given kind. -/
 def objectPrompt (kind : String) : String :=
@@ -217,8 +210,9 @@ def refreshConditions : Engine Unit := do
   let m ← model.get
   let mut next := []
   if m.book[m.active]!.objects.any (·.kind == "condition") then
+    let values := Incremental.valuesFrom (← calculationCache.get) m.book
     for (i,_) in m.sheet.entries.toList do
-      let color := Features.colorAt m.book m.active i
+      let color := Features.colorAt values m.active i
       if color != "" then next := (i,color)::next
   let old ← paintedConditions.get
   if old == next then return
@@ -238,7 +232,7 @@ def showObjects : Engine Unit := do
     cmd #["calcObjectPage",toString index,o.title]
     let frame := ".objects.tabs.p" ++ toString index
     if o.kind == "chart" then
-      let values ← unwrap (Features.series m.book m.active o)
+      let values ← unwrap (Features.series (Incremental.valuesFrom (← calculationCache.get) m.book) m.active o)
       let lo := values.foldl (fun n p => min n p.2) 0
       let hi := values.foldl (fun n p => max n p.2) 0
       let span := if hi == lo then 1 else hi-lo

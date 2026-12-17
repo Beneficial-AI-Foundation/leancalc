@@ -19,14 +19,14 @@ proc calcCheckPNG {bytes} {
     binary scan [string range $bytes 16 23] II width height
     if {$width < 1 || $height < 1 || $width > 4096 || $height > 4096 || $width*$height > 4000000} {error "PNG dimensions must be at most 4096 per side and 4 million pixels."}
 }
-proc calcReadPNG {path} {
-    set file [open $path rb]
-    try {set bytes [read $file 1400001]} finally {close $file}
+proc calcCheckPicture {data} {
+    # LeanCalc has read the chosen file and passes its contents; no file is opened here.
+    set bytes [binary decode base64 -strict $data]
     calcCheckPNG $bytes
     # Decode once to reject malformed PNGs before storing them.
     set picture [image create photo -data $bytes -format png]
     image delete $picture
-    return [binary encode base64 -maxlen 0 $bytes]
+    return $data
 }
 proc calcObjectImage {frame data} {
     set bytes [binary decode base64 -strict $data]

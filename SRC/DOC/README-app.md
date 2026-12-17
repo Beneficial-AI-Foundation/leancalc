@@ -53,8 +53,8 @@ Known limits
 ------------
 - Macros, encrypted workbooks and the full detail of Excel and Numbers files are
   not supported.
-- A column of IFERROR formulas that each refer to the cell above can make one
-  recalculation take a very long time. Save your work before such an edit.
+- A custom function that calls itself inside IFERROR can make one recalculation
+  take a very long time. Save your work before you define one.
 
 Licence: MIT (the file LICENSE in the Mac app; LeanCalc-LICENSE in the licenses folder
 on Linux and Windows). Problems can be reported in the repository's issues.
