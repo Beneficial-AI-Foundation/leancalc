@@ -49,7 +49,7 @@ pinning; see SOURCES.txt for all inputs, official URLs and SHA-256 hashes.
 
 The recipe builds the existing native executable and GUI, preserves the signed
 Hardened Runtime/device policy, audits library paths, and runs the existing
-687 automated checks plus the ODS schema/corpus checks before packing.
+692 automated checks plus the ODS schema/corpus checks before packing.
 GUI interaction and optional Apple Numbers integration require separate tests.
 The release omits the generated icon and PDF manual; their original build
 requires Pillow and TeX, which are not supplied by the declared builders.
@@ -69,7 +69,7 @@ Linux recipe
 ------------
 SRC/TOOLS/packaging/linux/build-release.sh builds Tcl/Tk 9.0.4 (X11, Xft) and
 static zlib, libxml2 and libarchive from the pinned sources, then runs
-build_desktop.py: fresh Lake build, axiom audit, the program, and the 687 checks
+build_desktop.py: fresh Lake build, axiom audit, the program, and the 692 checks
 with the ODS schema and corpus checks. The archive holds LeanCalc/bin/LeanCalc,
 its two Tcl/Tk libraries, scripts, licences, a .desktop file and the icon.
 Only libc, libm, libgcc_s, libX11, libXft, fontconfig and zlib come from the system.
