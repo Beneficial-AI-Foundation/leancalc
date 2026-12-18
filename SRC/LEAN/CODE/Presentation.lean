@@ -24,6 +24,29 @@ def fixedGrouped (q : Rat) (digits : Nat := 2) : String :=
   let text := fixed (MathFunctions.absQ q) digits
   let whole := (text.splitOn ".").head!
   (if (fixed q digits).startsWith "-" then "-" else "") ++ groupThousands whole ++ (text.drop whole.length).toString
+/-- Round only the display, at the precision of the format. Clock hours wrap
+at midnight, whereas bracketed hours count the full elapsed duration. -/
+def formattedTime (fmt : String) (q : Rat) : String := Id.run do
+  let pad := fun (n : Nat) => (if n < 10 then "0" else "") ++ toString n
+  let tenths := fmt == "mmss.0"
+  let seconds := fmt.contains "ss"
+  let perMinute : Nat := if tenths then 600 else if seconds then 60 else 1
+  let ticks := (MathFunctions.absQ q * Rat.ofInt (1440 * Int.ofNat perMinute) + mkRat 1 2).floor.toNat
+  let sign := if q < 0 && ticks != 0 then "-" else ""
+  let minutes := ticks / perMinute
+  let mm := pad (minutes % 60)
+  if tenths then return sign ++ mm ++ pad (ticks / 10 % 60) ++ "." ++ toString (ticks % 10)
+  let ss := if seconds then ":" ++ pad (ticks % 60) else ""
+  if fmt == "mm:ss" then return sign ++ mm ++ ss
+  let hours := minutes / 60
+  let clock := hours % 24
+  let ampm := fmt.endsWith "am/pm"
+  let hh := if fmt == "[h]:mm:ss" then toString hours
+    else if ampm then toString ((clock + 11) % 12 + 1)
+    else if fmt.startsWith "hh" then pad clock else toString clock
+  let suffix := if !ampm then "" else if clock < 12 then " AM" else " PM"
+  return sign ++ hh ++ ":" ++ mm ++ ss ++ suffix
+
 def formatted (s : NamedSheet) (i : Nat) (value : String) : String := Id.run do
   let fmt := (styleAt s i).numberFormat
   if fmt == "general" || s.cells[i]!.startsWith "'" then return value
@@ -34,6 +57,7 @@ def formatted (s : NamedSheet) (i : Nat) (value : String) : String := Id.run do
       if y == 0 then none else some (x/y)
     | _ => MathFunctions.literal value
   let some q := parsed | return value
+  if isTimeFormat fmt then return formattedTime fmt q
   return match fmt with
     | "date" =>
       -- A time of day is a fraction of a day; the date is the whole part.

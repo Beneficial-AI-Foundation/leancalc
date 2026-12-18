@@ -761,6 +761,15 @@ def validPNG (data : String) : Bool := Id.run do
     if kind == "IEND" then return sawData && pos == bytes.size
   return false
 
+/-- Time-only formats store ordinary numbers of days. Keep their format codes
+in native workbooks so a subsequent XLSX save can restore the original style. -/
+def isTimeFormat (fmt : String) : Bool :=
+  ["h:mm am/pm", "h:mm:ss am/pm", "h:mm", "h:mm:ss", "mm:ss", "[h]:mm:ss",
+   "mmss.0", "hh:mm", "hh:mm:ss"].contains fmt
+
+def validNumberFormat (fmt : String) : Bool :=
+  ["general","number","currency","percent","scientific","fraction","date"].contains fmt || isTimeFormat fmt
+
 def validateBook (b : Book) : Except String Unit := do
   if b.isEmpty || b.size > 32 then throw "A workbook needs 1 to 32 sheets."
   -- Validation rules read calculated values: each formula is calculated once.
@@ -783,7 +792,7 @@ def validateBook (b : Book) : Except String Unit := do
 
     if s.styles.size > s.cells.size || s.columns.size > 26 then throw "Too many style records."
     for style in s.styles do
-      if !["wrap","clip","overflow"].contains style.textLayout || style.fontSize < 6 || style.fontSize > 96 || !validFont style.fontFamily || !validColor style.foreground || !validColor style.background || style.cell >= s.cells.size || !["general","number","currency","percent","scientific","fraction","date"].contains style.numberFormat then throw "Invalid cell style."
+      if !["wrap","clip","overflow"].contains style.textLayout || style.fontSize < 6 || style.fontSize > 96 || !validFont style.fontFamily || !validColor style.foreground || !validColor style.background || style.cell >= s.cells.size || !validNumberFormat style.numberFormat then throw "Invalid cell style."
     for col in s.columns do
       if col.column >= 26 || col.width < 35 || col.width > 1000000 || !["w","center","e"].contains col.alignment then throw "Invalid column style."
     for o in s.objects do
