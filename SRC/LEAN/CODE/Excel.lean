@@ -40,9 +40,17 @@ def color (n : Node) (fallback : String) : String :=
   if validColor value then value else fallback
 
 def xfs (root : Node) : Array Node := ((descendants root "x:cellXfs").headD default).children
+
+-- Only calendar dates need epoch conversion. Use the same mapping in both
+-- directions so times keep their precision and elapsed hours survive a save.
+def builtInTimes : List (Nat × String) :=
+  [(18, "h:mm am/pm"), (19, "h:mm:ss am/pm"), (20, "h:mm"), (21, "h:mm:ss"),
+   (45, "mm:ss"), (46, "[h]:mm:ss"), (47, "mmss.0")]
+
 def numFormat (root : Node) (id : Nat) : String := Id.run do
   if id == 0 then return "general"
-  if [14,15,16,17,18,19,20,21,22,45,46,47].contains id then return "date"
+  if [14,15,16,17,22].contains id then return "date"
+  if let some (_, fmt) := builtInTimes.find? (·.1 == id) then return fmt
   if [9,10].contains id then return "percent"
   if [5,6,7,8,44].contains id then return "currency"
   if [12,13].contains id then return "fraction"
@@ -51,6 +59,7 @@ def numFormat (root : Node) (id : Nat) : String := Id.run do
   let code := (localAttr fmt "formatCode").toLower
   -- LibreOffice and Numbers write General (and plain Text) as a custom format.
   if code == "general" || code == "@" then return "general"
+  if isTimeFormat code then return code
   if code.contains 'y' || code.contains 'd' then return "date"
   if code.contains '%' then return "percent"
   if code.contains '$' then return "currency"
@@ -179,10 +188,12 @@ def styleList (book : Book) : Array CellStyle := Id.run do
 
 def formatId (format : String) : Nat := match format with
   | "number" => 4 | "percent" => 10 | "currency" => 164 | "date" => 165
-  | "fraction" => 12 | "scientific" => 11 | _ => 0
+  | "fraction" => 12 | "scientific" => 11
+  | "hh:mm" => 166 | "hh:mm:ss" => 167
+  | _ => ((builtInTimes.find? (·.2 == format)).map Prod.fst).getD 0
 
 def stylesXML (styles : Array CellStyle) : String := Id.run do
-  let mut out := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"2\"><numFmt numFmtId=\"164\" formatCode=\"$#,##0.00\"/><numFmt numFmtId=\"165\" formatCode=\"yyyy-mm-dd\"/></numFmts><fonts count=\""++toString styles.size++"\">"
+  let mut out := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"4\"><numFmt numFmtId=\"164\" formatCode=\"$#,##0.00\"/><numFmt numFmtId=\"165\" formatCode=\"yyyy-mm-dd\"/><numFmt numFmtId=\"166\" formatCode=\"hh:mm\"/><numFmt numFmtId=\"167\" formatCode=\"hh:mm:ss\"/></numFmts><fonts count=\""++toString styles.size++"\">"
   for st in styles do
     out := out ++ "<font><name val=\""++escape (Presentation.fontName st.fontFamily)++"\"/><sz val=\""++toString st.fontSize++"\"/><color rgb=\"FF"++(st.foreground.drop 1).toString++"\"/>"++(if st.bold then "<b/>" else "")++(if st.italic then "<i/>" else "")++(if st.underline then "<u/>" else "")++(if st.strike then "<strike/>" else "")++"</font>"
   out := out ++ "</fonts><fills count=\""++toString (styles.size+2)++"\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>"

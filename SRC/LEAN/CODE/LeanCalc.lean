@@ -1362,14 +1362,22 @@ def fileFormatTests (numbers : Bool := false) : IO Unit := do
     let m := Presentation.columnStyle m 0 146 "center"
     let st := Presentation.styleAt m.book[0]! 0
     check "Font and character formatting apply across the selected rectangle" (st.bold && st.italic && st.underline && st.strike && st.fontSize == 18 && st.fontFamily == "Courier New" && (Presentation.styleAt m.book[0]! 1).foreground == "#123456")
-    check "Native JSON retains all new style fields" ((Phase2.decodeBook (Phase2.encodeBook m.book 1)).toOption == some (m.book,1))
+    -- #34: the second sheet compares half a day with a duration over 24 hours.
+    let second := m.book[1]!
+    let times := put (put (put (put second.cells 1 "0.5") 2 "=B1*24") 27 "1.25") 28 "=B2*24"
+    let second := {second with cells:=times, styles:=#[{cell:=1,numberFormat:="h:mm"},{cell:=27,numberFormat:="[h]:mm:ss"}]}
+    let timed := {m with book:=m.book.set! 1 second}
+    check "Native JSON retains all new style fields" ((Phase2.decodeBook (Phase2.encodeBook timed.book 1)).toOption == some (timed.book,1))
     let oldJSON := (Phase2.encodeBook m.book 1).replace "\"italic\":true," ""
     check "Native files with missing optional style fields still decode" ((Phase2.decodeBook oldJSON).isOk)
     let xlsx := (dir / "book.xlsx").toString
-    IO.FS.writeBinFile xlsx (← FileFormats.bytes m xlsx ',' true)
+    IO.FS.writeBinFile xlsx (← FileFormats.bytes timed xlsx ',' true)
     let (book,active) ← Excel.read xlsx
     check "XLSX retains multiple sheets and formula source" (book.size == 2 && active == 0 && book[0]!.cells[1]! == "=A1*3" && book[1]!.cells[0]! == "=First!B1+1")
-    check "XLSX formulas recalculate after a round trip" (Phase2.cellDisplay book 1 0 == "7")
+    check "XLSX formulas recalculate after a round trip"
+      (Phase2.cellDisplay book 1 0 == "7" &&
+       Presentation.shown book 1 1 == "12:00" && Phase2.cellDisplay book 1 2 == "12" &&
+       Presentation.shown book 1 27 == "30:00:00" && Phase2.cellDisplay book 1 28 == "30")
     check "XLSX preserves literal formula-looking text and Unicode" (book[0]!.cells[26]! == "'=SUM(A1:A2)" && book[0]!.cells[27]! == "λ & <text>")
     check "XLSX preserves fonts emphasis and RGB colors" (Presentation.styleAt book[0]! 0 == st)
     -- Bug 19 of 14 December 2026: LibreOffice writes General as a custom number format.

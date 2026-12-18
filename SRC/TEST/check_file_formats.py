@@ -26,6 +26,15 @@ def main():
     xfs = style.find('{'+NS+'}cellXfs')
     first = ET.fromstring(base['xl/worksheets/sheet1.xml']).find('.//{'+NS+'}c')
     assert xfs[int(first.attrib['s'])].find('{'+NS+'}alignment').attrib['horizontal'] == 'center'
+    # Inspect the stored values directly. Recalculating on open can hide a bad cache.
+    times = ET.fromstring(base['xl/worksheets/sheet2.xml'])
+    cells = {c.attrib['r']: c for c in times.iter('{'+NS+'}c')}
+    for row, fmt_id, days, hours in [(1,'20',0.5,12), (2,'46',1.25,30)]:
+        value, result = cells[f'B{row}'], cells[f'C{row}']
+        assert xfs[int(value.attrib['s'])].attrib['numFmtId'] == fmt_id
+        assert float(value.findtext('{'+NS+'}v')) == days
+        assert result.findtext('{'+NS+'}f') == f'B{row}*24'
+        assert float(result.findtext('{'+NS+'}v')) == hours
     print('PASS: Independent XML inspection validates XLSX formulas fonts widths and cell alignment')
     # Bug 11 of 12 December 2026: no white fill (it hides other programs' grid lines), and
     # the sheet states its used range.
@@ -103,13 +112,31 @@ def main():
         ]:
             read(changes,rejected=error)
             print(f'PASS: {name} are rejected by the native XLSX reader')
+        # #34: neither date system may shift a time or elapsed duration. A
+        # duration of 60.5 days is valid even though serial date 60 is not.
+        def check_times(workbook):
+            formats = {18:'h:mm am/pm', 19:'h:mm:ss am/pm', 20:'h:mm', 21:'h:mm:ss',
+                       45:'mm:ss', 46:'[h]:mm:ss', 47:'mmss.0'}
+            for fmt_id, code in formats.items():
+                styles = base['xl/styles.xml'].decode().replace('numFmtId="0"', f'numFmtId="{fmt_id}"')
+                cells = sheet('<c r="A1" s="0"><v>0.5</v></c><c r="B1"><f>A1*24</f></c>'
+                              '<c r="C1" s="0"><v>60.5</v></c><c r="D1"><f>C1*24</f></c>')
+                first = read({'xl/styles.xml':styles, 'xl/workbook.xml':workbook,
+                              'xl/worksheets/sheet1.xml':cells})[0]
+                values = dict(first['cells'])
+                assert values['A1'][0] == '0.5' and values['B1'][1] == '12', (fmt_id, values)
+                assert values['C1'][0] == '60.5' and values['D1'][1] == '1452', (fmt_id, values)
+                assert first['styles'][0]['numberFormat'] == code, (fmt_id, first['styles'])
+
         date_styles=base['xl/styles.xml'].decode().replace('numFmtId="0"','numFmtId="14"')
         b=read({'xl/styles.xml':date_styles,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>1</v></c>')})
         assert b[0]['cells'][0][1][0]=='2'
+        check_times(base['xl/workbook.xml'])
         print('PASS: Excel early-1900 date serials map to the native calendar')
         wb=base['xl/workbook.xml'].decode().replace('<bookViews>','<workbookPr date1904="1"/><bookViews>')
         b=read({'xl/styles.xml':date_styles,'xl/workbook.xml':wb,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>0</v></c>')})
         assert b[0]['cells'][0][1][0]=='1462'
+        check_times(wb)
         print('PASS: Excel 1904 date serials map to the native calendar')
         read({'xl/styles.xml':date_styles,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>60</v></c>')},rejected='fictitious')
         print('PASS: Fictitious Excel leap-day cells receive an explicit diagnostic')
