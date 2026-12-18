@@ -704,8 +704,8 @@ def base64Decode (s : String) : Option ByteArray := Id.run do
   let chars := (s.toList.filter (fun c => c != '\n' && c != '\r')).toArray
   if chars.size % 4 != 0 then return none
   let mut out := ByteArray.empty
-  let mut i := 0
-  while i < chars.size do
+  for g in [:chars.size / 4] do
+    let i := g * 4
     let last := i + 4 == chars.size
     let pad := if last && chars[i+3]! == '=' then (if chars[i+2]! == '=' then 2 else 1) else 0
     let mut acc := 0
@@ -721,7 +721,6 @@ def base64Decode (s : String) : Option ByteArray := Id.run do
     out := out.push (acc / 65536 % 256).toUInt8
     if pad < 2 then out := out.push (acc / 256 % 256).toUInt8
     if pad < 1 then out := out.push (acc % 256).toUInt8
-    i := i + 4
   return some out
 
 def crc32 (bytes : ByteArray) (start stop : Nat) : UInt32 := Id.run do
@@ -744,7 +743,9 @@ def validPNG (data : String) : Bool := Id.run do
   let mut pos := 8
   let mut first := true
   let mut sawData := false
-  while pos + 12 ≤ bytes.size do
+  -- Each chunk takes at least 12 bytes, so bytes.size rounds always suffice (bounded loop).
+  for _ in [:bytes.size] do
+    if pos + 12 > bytes.size then break
     let len := be32 pos
     if pos + 12 + len > bytes.size then return false
     let kind := String.ofList ((List.range 4).map (fun k => Char.ofNat bytes[pos+4+k]!.toNat))
