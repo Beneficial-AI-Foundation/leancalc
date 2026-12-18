@@ -1,410 +1,548 @@
 [
   {
-    "name": "no_camera_or_microphone_capture",
-    "group": "Security",
-    "description": "The checked build enables macOS protection without camera or microphone permission. If macOS enforces those signing settings, LeanCalc and libraries running inside its process cannot capture camera images or microphone audio. This does not cover separate apps such as Numbers, modified builds, or attempts that macOS refuses.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Security.Devices",
-    "kind": "primary"
-  },
-  {
-    "name": "calculation_results_no_effects",
-    "group": "Security",
-    "description": "The step that returns a cell’s calculated value or error does nothing else: it does not access files or communicate outside the app. The same holds when returning the exact answer to arithmetic using only numbers, +, -, multiplication and division, with no division by zero and enough calculation allowance.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
-    "kind": "primary"
-  },
-  {
-    "name": "native_read_error_is_effect_free",
-    "group": "Security",
-    "description": "When already-read .lcalc file data cannot be understood, the step that handles it reports the error without accessing files or communicating outside the app.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Security.Effects",
-    "kind": "primary"
-  },
-  {
-    "name": "exact_workbook_noninterference",
-    "group": "Privacy",
-    "description": "For arithmetic using only numbers, +, -, multiplication and division, with no division by zero, changing the workbook, active sheet or previously followed cell references cannot change the result or steps used, provided the calculation limits allow it to finish.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.Calculation",
-    "kind": "primary"
-  },
-  {
-    "name": "detected_conflict_no_write",
-    "group": "Privacy",
-    "description": "If the final save check finds that the file’s contents or existence differ from what was expected, it reports a conflict and writes nothing.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "kind": "primary"
-  },
-  {
-    "name": "native_encoding_failure_no_write",
-    "group": "Privacy",
-    "description": "If preparing a .lcalc file fails its checks, that save step reports the error before checking or writing any file on disk.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "kind": "primary"
-  },
-  {
-    "name": "cancelled_save_no_effects",
-    "group": "Privacy",
-    "description": "If no destination is selected, the save step reports that nothing was saved and takes no further action.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "kind": "primary"
-  },
-  {
-    "name": "unsaved_prompt_no_save",
-    "group": "Privacy",
-    "description": "After the unsaved-changes question, choosing No allows the pending action to continue without saving. Any answer other than Yes or No cancels that action. These response-handling steps perform no further file access or communication.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Privacy.FileSaving",
-    "kind": "primary"
-  },
-  {
-    "name": "navigation_bounded",
-    "group": "Stability",
-    "description": "On a sheet made of complete 26-column rows, moving from a cell inside the sheet always leaves the selection inside the sheet.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "resolved_indices_bounded",
-    "group": "Stability",
-    "description": "Whenever a cell reference is successfully located, both its sheet and its cell exist in the workbook.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "write_outside",
-    "group": "Stability",
-    "description": "An attempt to change a cell beyond the sheet’s last cell leaves the sheet unchanged.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "extraction_bounds",
-    "group": "Stability",
-    "description": "Taking a section of a sheet produces no more cells than either the original sheet or the requested section allows. If the section’s end is at or before its start, the result has no cells.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "valid_cell_contract",
-    "group": "Stability",
-    "description": "The cell-text check accepts text exactly when it has at most 4,096 characters and contains no null character (an invisible character used by some software to mark the end of text).",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "changed_edit_history_bound",
-    "group": "Stability",
-    "description": "After a change to the workbook, Undo stores at most 100 earlier workbook states.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "calculation_limits",
-    "group": "Stability",
-    "description": "Calculating a cell or formula reports #LIMIT! when no further levels of calculation are allowed. Calculating a formula, or requesting another calculation step, also reports #LIMIT! when no steps remain. #LIMIT! means a calculation limit has been reached.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "invalid_references",
-    "group": "Stability",
-    "description": "If calculation limits allow the initial check, trying to calculate a cell on a nonexistent sheet or beyond a sheet’s last cell reports #REF! (invalid cell reference), before reading that cell.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "eval_cycle",
-    "group": "Stability",
-    "description": "If calculation limits allow the check, returning to an existing cell already being calculated reports #CYCLE!: the calculation depends on itself, directly or through other cells.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "division_zero_errors",
-    "group": "Stability",
-    "description": "Dividing by zero reports #DIV/0! when both sides have successfully calculated as numbers. MOD and QUOTIENT also report #DIV/0! for a zero second number, as does raising zero to a negative power, such as 0^-1. #DIV/0! means division by zero.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "function_input_counts",
-    "group": "Stability",
-    "description": "ABS requires one number and MOD requires two. Supplying any other number of numeric inputs reports #VALUE! (invalid input).",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "round_digit_limit",
-    "group": "Stability",
-    "description": "ROUND reports #NUM! (invalid number) if its rounding-position setting is outside -100 to 100 after dropping any fractional part. For example, 100.9 is treated as 100.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "factorial_domain",
-    "group": "Stability",
-    "description": "FACT, which multiplies the whole numbers from 1 up to a chosen number, reports #NUM! (invalid number) for an input below 0 or above 170.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "logarithm_domain",
-    "group": "Stability",
-    "description": "LOG asks what power of one number produces another. It reports #NUM! (invalid number) if either number is zero or negative, or if the number being raised to a power is 1.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "sample_variance_too_small",
-    "group": "Stability",
-    "description": "VAR.S, which measures how spread out a sample’s numbers are, reports #DIV/0! if given fewer than two numbers.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Stability.Bounds",
-    "kind": "primary"
-  },
-  {
-    "name": "exact_evaluation",
+    "name": "plain_arithmetic_is_exact",
     "group": "Correctness",
     "description": "Once a formula has been read as arithmetic using only numbers, +, -, multiplication and division, its calculation gives the exact answer without rounding, counting one step per number or operation. Division must be by a nonzero number, and the calculation limits must allow it to finish.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "if_selected_branch",
+    "name": "if_calculates_only_chosen_part",
     "group": "Correctness",
-    "description": "When IF’s test successfully gives a number, zero selects the “if false” choice and any other number selects “if true”. Only the selected choice is calculated, using the allowance left after the test. Errors in the unused choice do not affect the result.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "description": "For IF with all three parts, when the test works out to a number, zero picks the “if false” part and any other number picks the “if true” part. Only the chosen part is calculated, so an error in the other part does not matter.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "iferror_alternative",
+    "name": "iferror_uses_fallback_only_on_error",
     "group": "Correctness",
-    "description": "IFERROR returns a successful first result without calculating the alternative or using more steps. If the first calculation fails, it tries the alternative with the step allowance available before that attempt, after charging one step for IFERROR itself.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
-    "kind": "primary"
-  },
-  {
-    "name": "eval_error",
-    "group": "Correctness",
-    "description": "If calculation limits allow the initial check, a formula already marked with an error returns that same error.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "description": "IFERROR gives its first entry's result when that calculates without an error. Otherwise it gives whatever its second entry calculates to, and the work spent on the failed first attempt is not counted against the second.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "absolute_value_properties",
     "group": "Correctness",
-    "description": "ABS removes a number’s minus sign, if present, and leaves zero and positive numbers unchanged. Its underlying calculation is never negative and gives the same result for a number and its negative: for example, 3 and -3 both give 3.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "description": "ABS removes a number's minus sign, if present, and leaves zero and positive numbers unchanged. The result is never negative, and a number and its negative give the same result: 3 and -3 both give 3.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "sign_value",
     "group": "Correctness",
     "description": "SIGN returns -1 for a negative number, 0 for zero, and 1 for a positive number.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "not_value",
     "group": "Correctness",
     "description": "For numeric inputs, NOT returns 1 for zero and 0 for every other number.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "int_floor",
+    "name": "int_rounds_down",
     "group": "Correctness",
     "description": "INT rounds down to the nearest whole number: for example, 2.7 becomes 2 and -2.7 becomes -3.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "mod_value",
+    "name": "mod_gives_remainder_with_divisor_sign",
     "group": "Correctness",
     "description": "For a nonzero second number, MOD gives the remainder after division, with the same sign as that second number unless the remainder is zero. For example, MOD(-7, 3) is 2.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "quotient_value",
+    "name": "quotient_drops_fraction",
     "group": "Correctness",
     "description": "For a nonzero second number, QUOTIENT divides the two numbers and drops the fractional part: for example, -7 divided by 3 gives -2.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "saverage_correct",
     "group": "Correctness",
-    "description": "SAVERAGE adds the supplied numbers and divides by how many there are, without rounding. With no numbers, it reports #DIV/0! (division by zero).",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "description": "SAVERAGE, LeanCalc's averaging function for a list of numbers, adds them and divides by how many there are, without rounding. With no numbers it reports #DIV/0! (division by zero). This is about SAVERAGE itself, not the ordinary AVERAGE function.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "product_correct",
     "group": "Correctness",
     "description": "PRODUCT multiplies all supplied numbers together. With no numbers, it returns 0.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "sumsq_correct",
     "group": "Correctness",
     "description": "SUMSQ multiplies each supplied number by itself, then adds the results without rounding.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "population_variance_correct",
     "group": "Correctness",
     "description": "With at least one number, VAR.P measures spread by averaging the numbers, subtracting that average from each number, multiplying each difference by itself, and averaging those results. All calculations are exact, without rounding.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
     "name": "sample_variance_correct",
     "group": "Correctness",
     "description": "With at least two numbers, VAR.S averages them, subtracts that average from each number, multiplies each difference by itself, adds those results, and divides by one less than the number of inputs. All calculations are exact, without rounding.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
     "kind": "primary"
   },
   {
-    "name": "variance_alias",
+    "name": "var_equals_var_s",
     "group": "Correctness",
     "description": "For any list of numbers, VAR gives exactly the same answer or error as VAR.S.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Arithmetic",
+    "kind": "primary"
+  },
+  {
+    "name": "no_camera_or_microphone_capture",
+    "group": "Privacy & Security",
+    "description": "LeanCalc's security settings, as written in its source, turn on macOS's built-in app protection and do not ask for permission to use the camera or microphone. If the copy you run was built with exactly these settings, and macOS blocks camera and microphone use for apps without that permission, LeanCalc cannot record pictures or sound. The proof covers only the settings: not macOS, the build process, modified copies, or other apps such as Numbers.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.CameraAndMicrophone",
+    "kind": "primary"
+  },
+  {
+    "name": "native_read_error_is_effect_free",
+    "group": "Privacy & Security",
+    "description": "If the contents of a .lcalc file have been loaded but turn out to be unreadable, the part of LeanCalc that interprets them only reports the error; it does not touch any file or the network.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "kind": "primary"
+  },
+  {
+    "name": "cancelled_open_does_nothing",
+    "group": "Privacy & Security",
+    "description": "If you close the Open window without choosing a file, LeanCalc does nothing at all: nothing it remembers changes, and it reads no file, writes no file and draws nothing.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "kind": "primary"
+  },
+  {
+    "name": "only_save_and_export_write_files",
+    "group": "Privacy & Security",
+    "description": "LeanCalc's logic asks for a file to be written only during Save, Save As, an Export or Print to PDF, or when New, Open, Import ODS, Close or Quit first offer to save unsaved changes. No other command ever asks for a file to be written, whatever you type and whatever answers it receives. Starting the app is not covered by this promise. The promise is about what LeanCalc's own logic requests; the window toolkit and the file converters it calls are outside it. One thing is stored outside this promise: Close and Quit remember the window's size, through a separate tool that can store a window size and nothing else.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "kind": "primary"
+  },
+  {
+    "name": "only_open_import_and_save_read_files",
+    "group": "Privacy & Security",
+    "description": "LeanCalc's logic asks to read a file's contents only while opening or importing a file, while inserting a PNG image (it reads the picture you choose), while saving (to check whether the file on disk has changed), when New, Close or Quit first offer to save, or when the app is started with a file. No other command ever asks to read a file, whatever you type and whatever answers it receives. The promise is about what LeanCalc's own logic requests; the window toolkit and the file converters it calls are outside it.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "kind": "primary"
+  },
+  {
+    "name": "converters_run_only_when_opening_or_saving",
+    "group": "Privacy & Security",
+    "description": "Your workbook is handed to a file converter, which is how it reaches Excel, OpenDocument and Apple Numbers formats, only while opening a file, saving, or importing or exporting ODS. That includes New, Close and Quit when they first offer to save, and starting the app with a file. No other command ever hands data to a converter, whatever you type and whatever answers it receives. What a converter then does is outside this promise.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "kind": "primary"
+  },
+  {
+    "name": "only_file_commands_change_the_file_record",
+    "group": "Privacy & Security",
+    "description": "Which file your workbook is tied to changes only when you open or import a file, save, or start a new workbook, close or quit. No other command changes the file name that a plain Save will write to, or what LeanCalc remembers about that file on disk, whatever you type and whatever answers it receives. Starting the app is not covered.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.FileAndNetworkAccess",
+    "kind": "primary"
+  },
+  {
+    "name": "detected_conflict_no_write",
+    "group": "Privacy & Security",
+    "description": "If the final save check finds that the file’s contents or existence differ from what was expected, it reports a conflict and writes nothing.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "kind": "primary"
+  },
+  {
+    "name": "failed_lcalc_check_writes_nothing",
+    "group": "Privacy & Security",
+    "description": "If LeanCalc's own check of a .lcalc file fails while saving, the save stops with an error message before any file on disk is looked at or written.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "kind": "primary"
+  },
+  {
+    "name": "cancelled_save_no_effects",
+    "group": "Privacy & Security",
+    "description": "If no destination is selected, the save step reports that nothing was saved and takes no further action.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "kind": "primary"
+  },
+  {
+    "name": "declining_save_prompt_saves_nothing",
+    "group": "Privacy & Security",
+    "description": "When LeanCalc asks whether to save unsaved changes, answering No lets you go on without saving, and any answer other than Yes or No (such as Cancel) stops what you were doing. In both cases, handling your answer touches no file and sends nothing.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "kind": "primary"
+  },
+  {
+    "name": "lcalc_file_holds_only_the_workbook",
+    "group": "Privacy & Security",
+    "description": "The contents of a saved .lcalc file depend only on the workbook and its active sheet. Two saves of the same workbook give identical contents whatever the Undo and Redo history, whatever the file is called and wherever it is saved. So the file cannot contain earlier versions of your work, the clipboard, or the name of a folder on your computer.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.SavingFiles",
+    "kind": "primary"
+  },
+  {
+    "name": "plain_arithmetic_ignores_rest_of_workbook",
+    "group": "Privacy & Security",
+    "description": "Once a formula has been read as arithmetic using only numbers, +, -, multiplication and division, with no division by zero, its result does not depend on anything else in the workbook: changing other cells or sheets cannot change it. The calculation limits must allow it to finish.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Privacy & Security.Calculations",
+    "kind": "primary"
+  },
+  {
+    "name": "exhausted_limits_report_limit_error",
+    "group": "Stability",
+    "description": "LeanCalc limits how deeply nested and how long a calculation may be. When either limit is used up, the calculation stops and reports #LIMIT! instead of continuing.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "circular_reference_reports_cycle",
+    "group": "Stability",
+    "description": "If a calculation comes back to a cell it is already in the middle of calculating, it reports #CYCLE! (the cell depends on itself, directly or through other cells), provided the calculation limits have not already run out.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "nonexistent_cell_reports_ref_error",
+    "group": "Stability",
+    "description": "If LeanCalc is asked to calculate a cell position that does not exist (a sheet number past the last sheet, or a cell past the end of its sheet), the result is #REF! (invalid cell reference), provided the calculation limits have not already run out. This is about cell positions inside the app; it does not cover how a reference typed in a formula is looked up.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "division_zero_errors",
+    "group": "Stability",
+    "description": "Dividing by zero reports #DIV/0! when both sides have successfully calculated as numbers. MOD and QUOTIENT also report #DIV/0! for a zero second number, as does raising zero to a negative power, such as 0^-1. #DIV/0! means division by zero.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "abs_and_mod_reject_wrong_input_count",
+    "group": "Stability",
+    "description": "ABS requires one number and MOD requires two. Supplying any other number of numeric inputs reports #VALUE! (invalid input).",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "round_rejects_over_100_places",
+    "group": "Stability",
+    "description": "ROUND reports #NUM! (invalid number) if the number of decimal places asked for, ignoring any fraction, is more than 100 or less than -100. For example, 100.9 counts as 100 and is allowed.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "fact_rejects_out_of_range_input",
+    "group": "Stability",
+    "description": "FACT, which multiplies the whole numbers from 1 up to a chosen number, reports #NUM! (invalid number) for an input below 0 or above 170.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "log_rejects_invalid_inputs",
+    "group": "Stability",
+    "description": "LOG with two numbers asks what power of the second number (the base) gives the first. It reports #NUM! (invalid number) if either number is zero or negative, or if the base is 1.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "sample_variance_too_small",
+    "group": "Stability",
+    "description": "VAR.S, which measures how spread out a sample’s numbers are, reports #DIV/0! if given fewer than two numbers.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "single_step_moves_stay_inside_sheet",
+    "group": "Stability",
+    "description": "Moving one cell at a time (up, down, left, right, next or previous) from a cell inside the sheet always lands on a cell inside the sheet. This assumes the sheet is made of complete 26-column rows. Jumping with the mouse, Go To or Cmd-arrow is not covered.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "undo_keeps_at_most_100_states",
+    "group": "Stability",
+    "description": "After a change to the workbook, Undo stores at most 100 earlier workbook states.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "refused_command_changes_nothing",
+    "group": "Stability",
+    "description": "If LeanCalc refuses a command, for example a paste that does not fit or a file that cannot be opened, everything it remembers stays exactly as it was: the workbook, the Undo history, the selection, the file location and the unsaved-changes mark. All it does is show the message. This holds for every command, whether it is refused at once or after a question such as a file window. Anything already written to disk earlier in the same command is not undone.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "waiting_command_changes_nothing",
+    "group": "Stability",
+    "description": "While a command is waiting for an answer from outside, such as a name chosen in a file window, nothing LeanCalc remembers changes except its note of the question it is waiting on. A command therefore changes the workbook once, when it finishes, and never halfway.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "overlong_entry_is_refused_not_cut",
+    "group": "Stability",
+    "description": "An entry that is too long is refused whole, never shortened. If the text you typed into a cell is over 4,096 characters, the command that would store it is refused with a message. If anything you paste has a cell over 4,096 characters, the whole paste is refused. (By `refused_command_changes_nothing`, a refused command changes nothing.)",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "checked_changes_leave_a_valid_workbook",
+    "group": "Stability",
+    "description": "Twelve kinds of change always leave a workbook that passes LeanCalc's complete validity check, or else are refused: paste (two forms), cut-and-paste move, CSV import, sort, renaming and deleting a sheet, adding and removing an object, creating and refreshing a pivot table, and importing functions. Not covered: typing into a cell, clearing, formatting, fill, adding a sheet, and inserting or deleting rows and columns.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "failed_or_cancelled_save_is_not_recorded",
+    "group": "Stability",
+    "description": "A save that fails or is cancelled is not recorded as saved. If writing the file fails, the step that would record the save is refused with the failure message before it records anything. If you cancel the Save window, the save step ends having changed nothing. (By `refused_command_changes_nothing`, a refused command changes nothing, so the unsaved-changes mark stays.)",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "checked_commands_keep_the_workbook_valid",
+    "group": "Stability",
+    "description": "The workbook stays valid. If the workbook and every version kept for Undo and Redo pass LeanCalc's complete validity check (1 to 32 sheets with distinct valid names; valid objects, formats, column settings and validation rules), then they still do after any command, whatever you type and whatever answers the command receives. Eleven commands are not covered: New, Open, Import ODS, Close and starting the app, which replace the workbook, and Add Sheet, Fill, Paste and enlarging the sheet, whose last step is not followed by the check.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Stability.LimitsAndErrors",
+    "kind": "primary"
+  },
+  {
+    "name": "saved_lcalc_reopens_identically",
+    "group": "Correctness",
+    "description": "A .lcalc file is only accepted for saving after LeanCalc has checked it. If such a file is later opened unchanged, you get back exactly the same sheet names and sizes, cell contents, cell and column formatting, inserted objects and active sheet. Disk failures, changes made to the file by other programs, the Undo history and screen settings are outside this promise.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
+    "kind": "primary"
+  },
+  {
+    "name": "lossy_lcalc_save_is_refused",
+    "group": "Correctness",
+    "description": "The .lcalc save check reads the proposed file data back before accepting it. It rejects data that cannot be read, reporting the reason, or that changes any sheet name or size, stored cell content, cell or column formatting, inserted object, or the active sheet.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
+    "kind": "primary"
+  },
+  {
+    "name": "native_text_preservation",
+    "group": "Correctness",
+    "description": "Text stored in the standard UTF-8 form (a common way of storing characters from any language) reads back exactly as it was. A .lcalc file that is not valid UTF-8 is rejected with an error rather than opened.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.SavingAndReopening",
     "kind": "primary"
   },
   {
     "name": "cell_write_integrity",
     "group": "Correctness",
-    "description": "Changing an existing cell stores exactly the supplied contents. Changing any cell leaves every other cell’s stored contents and the sheet’s size unchanged. This concerns stored entries, not the displayed results of formulas that depend on them.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "description": "Changing an existing cell stores exactly the supplied contents. Changing any cell leaves every other cell’s stored contents on that sheet and the sheet’s size unchanged. This concerns stored entries, not the displayed results of formulas that depend on them.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
     "name": "undo_redo_restore",
     "group": "Correctness",
     "description": "If an undo is available, Undo followed immediately by Redo restores the workbook and active sheet. Likewise, an available Redo followed immediately by Undo restores them. This concerns the workbook and active sheet, not every editing or screen setting.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
     "name": "changed_edit_clears_redo",
     "group": "Correctness",
     "description": "Changing the workbook clears the previous Redo choices, so previously undone edits cannot be reapplied through Redo.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
     "name": "empty_undo_redo",
     "group": "Correctness",
     "description": "If there is nothing to undo, Undo changes nothing in the stored workbook or editing state. The same applies to Redo when there is nothing to redo.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
-    "name": "blank_read",
+    "name": "new_sheet_cells_are_empty",
     "group": "Correctness",
-    "description": "Every cell read from a newly created blank sheet returns empty text.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "description": "Every cell of a new blank sheet is empty.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
-    "name": "dense_size",
+    "name": "recorded_change_is_one_undo_step",
     "group": "Correctness",
-    "description": "When the app expands its compact sheet storage into a list with an entry for every cell, the number of cells stays unchanged.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Editing",
+    "description": "When a change to the workbook is recorded, exactly one Undo step is added, holding the workbook and active sheet as they were just before, and one Undo then restores them. Only the most recent 100 steps are kept. This concerns the step that records a change.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
-    "name": "native_file_roundtrip",
+    "name": "every_edit_can_be_undone",
     "group": "Correctness",
-    "description": "If .lcalc data passes the save checks and is later read back unchanged, interpreting that data restores the sheet names and sizes, stored cell contents, cell and column formatting, inserted objects and active sheet exactly. The app’s .lcalc reader also restores these items from the accepted data. Disk reliability, file location, Undo history and other screen settings are outside this promise.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "description": "Each editing operation can be taken back with one Undo, which restores the workbook and active sheet exactly as they were before it. The operations are: changing a cell, clearing cells, pasting, filling down or right, moving cells, inserting or deleting a row or column, importing CSV, sorting, formatting cells, changing a column setting, adding, renaming or deleting a sheet, adding or removing an object, creating or refreshing a pivot table, and importing custom functions. The only exception is an operation that alters nothing in the workbook, which also leaves the history untouched. A menu command may combine several of these operations; this promise is about each one.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
-    "name": "native_save_verification",
+    "name": "cell_edit_leaves_rest_of_workbook",
     "group": "Correctness",
-    "description": "The .lcalc save check reads the proposed file data back before accepting it. It rejects data that cannot be read, reporting the reason, or that changes any sheet name or size, stored cell content, cell or column formatting, inserted object, or the active sheet.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "description": "Changing a cell leaves the rest of the workbook alone: the number of sheets and the active sheet stay the same, every other sheet is untouched, and on the changed sheet the name, cell formatting, column settings and inserted objects stay the same.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
-    "name": "native_text_preservation",
+    "name": "formatting_keeps_contents",
     "group": "Correctness",
-    "description": "Converting text to UTF-8 (a standard way of storing text characters as numbers) and back preserves it exactly, including characters from different languages. The .lcalc reader reports an error if supplied data does not follow UTF-8’s rules.",
-    "module": "SPEC.SPECS_FOR_HUMANS.Correctness.Persistence",
+    "description": "Formatting changes only how cells look. Changing a number format, font, colour, bold, italic, text layout, column width or alignment leaves the contents of every cell, the sheet names, the inserted objects and the active sheet exactly as they were. This concerns what is stored, not a proof about what is then calculated from it.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "new_session_starts_empty",
+    "group": "Correctness",
+    "description": "LeanCalc starts with one empty, unformatted sheet: every cell is empty, there is no cell formatting, column setting or inserted object, nothing to undo or redo, nothing on LeanCalc's own clipboard, and no file location.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "reused_results_match_full_recalculation",
+    "group": "Correctness",
+    "description": "Reusing stored results never shows a stale value, as long as the stored results are fresh. When every stored result equals what a full recalculation would give, the result shown for any cell also equals a full recalculation, and the stored results stay fresh afterwards. A store with no results in it, which is what LeanCalc starts from after opening a file or defining a function, is always fresh. Not proved here: that the stored results are still fresh after an edit, which is the step that decides which results to throw away. The full recalculation meant here reads LeanCalc's own copy of the workbook, in which each formula has been calculated once, in dependency order, and its result noted for the formulas that use it. That the noted results are right is tested, not proved.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "find_misses_nothing",
+    "group": "Correctness",
+    "description": "Find misses nothing. A cell matches when its stored contents or what it shows contains the search text, ignoring upper and lower case. Whenever Find reports a cell, that cell is on the sheet and matches. Whenever Find reports nothing, either the search text is empty or no cell on the sheet matches. Find looks at every cell of the sheet, starting just after the current one and wrapping round.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "typed_text_is_stored_exactly",
+    "group": "Correctness",
+    "description": "What you type is what is stored. When the text you typed is at most 4,096 characters, has no NUL character, and the resulting workbook passes the validity check, storing it succeeds and the workbook becomes exactly the result of putting that text, unchanged, into the selected cell. The selection and the file record are not touched. (By `cell_write_integrity`, the selected cell then holds exactly the typed text.) This is about typing into a cell on the sheet in view. A formula that is still open while another sheet is on show, so that cells there can be picked, is stored in the cell it was started in.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
+    "kind": "primary"
+  },
+  {
+    "name": "every_change_is_a_recorded_step",
+    "group": "Correctness",
+    "description": "Every change to the workbook is recorded. Apart from New, Open, Import ODS, Close and starting the app, which replace the whole workbook, no command ever changes the workbook except by a sequence of permitted steps: an editing step that one Undo takes back, an Undo, a Redo, or a switch to another sheet. This holds for all other commands, whatever you type and whatever answers they receive. A command may take more than one step: text you are still typing is stored first, as a step of its own, before the command acts.",
+    "module": "SPECS.SPECS_FOR_HUMANS.Correctness.Editing",
     "kind": "primary"
   },
   {
     "name": "eval_number",
     "group": "Correctness",
     "description": "A numeric literal evaluates to its exact rational value and uses one unit of work.",
-    "module": "SPEC.SECONDARY_SPECS.Correctness",
-    "kind": "secondary",
-    "role": "Base case used to prove correctness of arbitrary exact expressions."
+    "module": "SPECS.SECONDARY_SPECS.Correctness",
+    "kind": "secondary"
   },
   {
     "name": "abs_matches_rational_abs",
     "group": "Correctness",
     "description": "The ABS helper agrees with the rational library's mathematical absolute value.",
-    "module": "SPEC.SECONDARY_SPECS.Correctness",
-    "kind": "secondary",
-    "role": "Connects the implementation helper to library laws used for nonnegativity and sign invariance."
+    "module": "SPECS.SECONDARY_SPECS.Correctness",
+    "kind": "secondary"
+  },
+  {
+    "name": "eval_error",
+    "group": "Correctness",
+    "description": "If calculation limits allow the initial check, a formula already marked with an error returns that same error.",
+    "module": "SPECS.SECONDARY_SPECS.Correctness",
+    "kind": "secondary"
+  },
+  {
+    "name": "dense_size",
+    "group": "Correctness",
+    "description": "When the app expands its compact sheet storage into a list with an entry for every cell, the number of cells stays unchanged.",
+    "module": "SPECS.SECONDARY_SPECS.Correctness",
+    "kind": "secondary"
   },
   {
     "name": "native_accepted_roundtrip",
     "group": "Persistence",
     "description": "Every byte sequence accepted by the native serializer decodes to exactly the original captured persisted fields and active tab.",
-    "module": "SPEC.SECONDARY_SPECS.Persistence",
-    "kind": "secondary",
-    "role": "Internal serializer lemma used to prove recovery through the public read path and unchanged disk bytes."
+    "module": "SPECS.SECONDARY_SPECS.Persistence",
+    "kind": "secondary"
   },
   {
     "name": "native_bytes_use_checked_serializer",
     "group": "Persistence",
     "description": "The actual native byte producer routes through the serializer that checks for information loss.",
-    "module": "SPEC.SECONDARY_SPECS.Persistence",
-    "kind": "secondary",
-    "role": "Routing identity used to prove that rejected native encoding cannot reach a write."
+    "module": "SPECS.SECONDARY_SPECS.Persistence",
+    "kind": "secondary"
   },
   {
     "name": "save_file_decomposition",
     "group": "FilePrivacy",
     "description": "Save commits the editor, chooses the existing or requested path according to writability and Save As, then delegates to saveToPath.",
-    "module": "SPEC.SECONDARY_SPECS.FilePrivacy",
-    "kind": "secondary",
-    "role": "Connects the save continuation to the real handler, supporting interpretation of cancelled-save and conflict guarantees."
+    "module": "SPECS.SECONDARY_SPECS.FilePrivacy",
+    "kind": "secondary"
   },
   {
     "name": "discard_prompt_decomposition",
     "group": "FilePrivacy",
     "description": "The real unsaved-changes handler commits, checks for changes, asks the user when needed, and uses the specified post-prompt decision.",
-    "module": "SPEC.SECONDARY_SPECS.FilePrivacy",
-    "kind": "secondary",
-    "role": "Connects the post-prompt model to the real handler, supporting interpretation of the cancellation guarantees."
+    "module": "SPECS.SECONDARY_SPECS.FilePrivacy",
+    "kind": "secondary"
   },
   {
     "name": "native_read_success_is_pure",
     "group": "Privacy",
     "description": "Given already supplied valid native bytes, the read adapter only returns the decoded workbook; this does not describe the earlier operating-system file read.",
-    "module": "SPEC.SECONDARY_SPECS.Privacy",
-    "kind": "secondary",
-    "role": "Successful-reader identity used to connect accepted serialized bytes to the public read path."
+    "module": "SPECS.SECONDARY_SPECS.Privacy",
+    "kind": "secondary"
+  },
+  {
+    "name": "calculation_results_no_effects",
+    "group": "Privacy",
+    "description": "The step that returns a cell’s calculated value or error does nothing else: it does not access files or communicate outside the app. The same holds when returning the exact answer to arithmetic using only numbers, +, -, multiplication and division, with no division by zero and enough calculation allowance.",
+    "module": "SPECS.SECONDARY_SPECS.Privacy",
+    "kind": "secondary"
   },
   {
     "name": "tick_succ",
     "group": "Stability",
     "description": "A tick with a positive work budget succeeds and subtracts exactly one.",
-    "module": "SPEC.SECONDARY_SPECS.Stability",
-    "kind": "secondary",
-    "role": "Budget-step identity used in compositional evaluator proofs."
+    "module": "SPECS.SECONDARY_SPECS.Stability",
+    "kind": "secondary"
+  },
+  {
+    "name": "resolved_indices_bounded",
+    "group": "Stability",
+    "description": "Whenever a cell reference is successfully located, both its sheet and its cell exist in the workbook.",
+    "module": "SPECS.SECONDARY_SPECS.Stability",
+    "kind": "secondary"
+  },
+  {
+    "name": "write_outside",
+    "group": "Stability",
+    "description": "An attempt to change a cell beyond the sheet’s last cell leaves the sheet unchanged.",
+    "module": "SPECS.SECONDARY_SPECS.Stability",
+    "kind": "secondary"
+  },
+  {
+    "name": "extraction_bounds",
+    "group": "Stability",
+    "description": "Taking a section of a sheet produces no more cells than either the original sheet or the requested section allows. If the section’s end is at or before its start, the result has no cells.",
+    "module": "SPECS.SECONDARY_SPECS.Stability",
+    "kind": "secondary"
+  },
+  {
+    "name": "valid_cell_contract",
+    "group": "Stability",
+    "description": "The cell-text check accepts text exactly when it has at most 4,096 characters and contains no null character (an invisible character used by some software to mark the end of text).",
+    "module": "SPECS.SECONDARY_SPECS.Stability",
+    "kind": "secondary"
   },
   {
     "name": "extract_size",
     "group": "Editing",
     "description": "Extraction reports exactly the requested interval length after clipping its upper endpoint to the sheet size.",
-    "module": "SPEC.SECONDARY_SPECS.Editing",
-    "kind": "secondary",
-    "role": "Size identity used to prove bounded and reversed extraction."
+    "module": "SPECS.SECONDARY_SPECS.Editing",
+    "kind": "secondary"
   }
 ]

@@ -4,7 +4,7 @@ open Lean Phase2
 @[extern "calc_zip_text"] opaque zipText (path entry : @& String) : IO String
 @[extern "calc_xml_tree"] opaque xmlTree (text : @& String) : IO String
 -- Packs the files below `dir` into `dir/archive` (stored entries first, uncompressed).
--- The macOS build packs with /usr/bin/zip; Linux and Windows have no such tool everywhere.
+-- macOS packs with /usr/bin/zip; Linux and Windows do not always have such a tool.
 @[extern "calc_zip_write"] opaque zipWrite (dir archive : @& String) (stored deflated : @& Array String) : IO Unit
 structure Node where
   tag : String
@@ -89,12 +89,23 @@ def repeated (n : Node) (key : String) : Except String Nat := do
   if count == 0 || count > 1048576 then throw "Repeated rows or cells exceed limits."
   return count
 
+/-- Text properties that may be skipped without changing how a cell looks in LeanCalc.
+LibreOffice writes many of these into every style it saves: properties set to "off"
+(`false`, `none`, `normal`), the copies of the font settings for Asian and complex
+scripts, and the finer details of underline and strike-through, which LeanCalc draws
+in one way only. Anything else is still refused. -/
+def ignorableTextProperty (key value : String) : Bool :=
+  ["false","none","normal"].contains value || key.endsWith "-asian" || key.endsWith "-complex" ||
+  ["style:text-underline-type","style:text-underline-width","style:text-underline-color",
+   "style:text-line-through-type","style:text-line-through-width","style:text-line-through-color"].contains key
+
 def readStyle (root : Node) (name : String) (cell : Nat) : Except String CellStyle := do
   if name == "" then return {cell:=cell}
   let some style := (descendants root "style:style").find? (fun n => attr n "style:name" == name) | throw ("Unknown cell style: "++name)
   let props := (descendants style "style:text-properties").headD default
-  for (key,_) in props.attrs do
-    if !["fo:font-weight","fo:font-family","fo:font-size","style:font-name","fo:font-style","fo:color","style:text-underline-style","style:text-line-through-style"].contains key then throw ("Unsupported text style property: "++key)
+  for (key,value) in props.attrs do
+    if !["fo:font-weight","fo:font-family","fo:font-size","style:font-name","fo:font-style","fo:color","style:text-underline-style","style:text-line-through-style"].contains key
+        && !ignorableTextProperty key value then throw ("Unsupported text style property: "++key)
   if !(descendants style "style:paragraph-properties").isEmpty then throw "Per-cell paragraph alignment is outside the supported ODS subset."
   let cellProps := (descendants style "style:table-cell-properties").headD default
   for (key,_) in cellProps.attrs do
@@ -117,10 +128,37 @@ def readStyle (root : Node) (name : String) (cell : Nat) : Except String CellSty
   return {cell:=cell,numberFormat:=numberFormat,bold:=(attr props "fo:font-weight" == "bold"),italic:=(attr props "fo:font-style" == "italic"),underline:=(attr props "style:text-underline-style" "none" != "none"),strike:=(attr props "style:text-line-through-style" "none" != "none"),foreground:=attr props "fo:color" "#202124",background:=attr cellProps "fo:background-color" "#ffffff",fontFamily:=if family == "" then "default" else family,fontSize:=sizeQ.floor.toNat}
 
 
+/-- ODS features outside the supported subset, each with the plain words used to
+name it when a file is refused. -/
+def unsupportedFeatures : List (String × String) := [
+  ("draw:frame","pictures, charts or other drawings"),
+  ("table:covered-table-cell","merged cells"),
+  ("table:named-expressions","named ranges"),
+  ("table:content-validations","data validation rules"),
+  ("office:script","macros"),
+  ("office:annotation","cell comments"),
+  ("table:database-ranges","database ranges"),
+  ("table:tracked-changes","tracked changes"),
+  ("table:shapes","drawn shapes"),
+  ("table:data-pilot-tables","pivot tables"),
+  ("table:table-source","a sheet linked to another file"),
+  ("table:consolidation","data consolidation"),
+  ("table:scenario","scenarios"),
+  ("table:cell-range-source","a cell range linked to another file"),
+  ("table:detective","formula auditing marks"),
+  ("text:a","links inside cells"),
+  ("text:span","text with mixed formatting inside one cell")]
+
+/-- Elements that only hold a list. Programs such as LibreOffice write them into every
+file, empty; an empty one uses no feature, so only one with entries is refused. -/
+def containers : List String :=
+  ["table:named-expressions","table:content-validations","table:database-ranges","table:data-pilot-tables","table:shapes"]
+
 def decode (root : Node) : Except String Book := do
   if root.tag != "office:document-content" then throw "Not an ODS content document."
-  for tag in ["draw:frame","table:covered-table-cell","table:named-expressions","table:content-validations","office:script","office:annotation","table:database-ranges","table:tracked-changes","table:shapes","table:data-pilot-tables","table:table-source","table:consolidation","table:scenario","table:cell-range-source","table:detective","text:a","text:span"] do
-    if !(descendants root tag).isEmpty then throw ("Unsupported ODS feature: "++tag++". The original file is unchanged.")
+  for (tag,name) in unsupportedFeatures do
+    if (descendants root tag).any (fun n => !(containers.contains tag) || !n.children.isEmpty) then
+      throw ("This ODS file uses "++name++", which LeanCalc does not support. The original file is unchanged.")
   for n in descendants root "table:null-date" do
     if attr n "table:date-value" != "1899-12-30" then throw "Unsupported ODS date epoch."
   let tables := descendants root "table:table"
@@ -190,10 +228,23 @@ def decode (root : Node) : Except String Book := do
   validateBook book
   return book
 
+/-- What a sheet object is called in messages, for example "named range Amounts". -/
+def objectLabel (o : SheetObject) : String :=
+  (match o.kind with
+    | "name" => "named range" | "validation" => "validation rule" | "condition" => "conditional format"
+    | "chart" => "chart" | "image" => "image" | "pivot" => "pivot table" | "function" => "custom function"
+    | other => other) ++ " " ++ o.title
+/-- Why a workbook with sheet objects cannot be saved as ODS, naming the objects (the first six). -/
+def objectRefusal (book : Book) : String :=
+  let labels := (book.toList.map fun s => s.objects.toList.map objectLabel).flatten
+  "ODS export cannot keep " ++ String.intercalate ", " (labels.take 6) ++
+    (if labels.length > 6 then " and " ++ toString (labels.length-6) ++ " more" else "") ++
+    ". Save as .lcalc to keep " ++ (if labels.length == 1 then "it." else "them.")
 def content (book : Book) : Except String String := do
+  let values := Incremental.forValues book
   validateBook book
   if book.any (fun s => s.styles.any (fun st => st.numberFormat == "date")) then throw "ODS date formatting is outside the supported style subset; save .lcalc to preserve it."
-  if book.any (fun s => !s.objects.isEmpty) then throw "ODS export does not yet preserve named ranges, rules, charts, images, pivots or custom functions. Save as .lcalc to preserve these objects."
+  if book.any (fun s => !s.objects.isEmpty) then throw (objectRefusal book)
   let mut xml := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" office:version=\"1.3\"><office:automatic-styles>"
   xml := xml ++ "<number:number-style style:name=\"nnumber\"><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:number-style><number:currency-style style:name=\"ncurrency\"><number:currency-symbol>$</number:currency-symbol><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\"/></number:currency-style><number:percentage-style style:name=\"npercent\"><number:number number:decimal-places=\"2\" number:min-integer-digits=\"1\"/><number:text>%</number:text></number:percentage-style><number:number-style style:name=\"nfraction\"><number:fraction number:min-numerator-digits=\"1\" number:min-denominator-digits=\"1\"/></number:number-style>"
   for si in [:book.size] do
@@ -225,14 +276,14 @@ def content (book : Book) : Except String String := do
         let f ← if (trim raw).startsWith "=" then pure (" table:formula=\""++escape (← formulaOut raw)++"\"") else pure ""
         if raw == "" then xml := xml ++ "<table:table-cell"++style++"/>"
         else
-          let value := cellValue book si i
+          let value := cellValue values si i
           let attrs ← match value with
             | .ok (.number q) =>
               let numeric := MathFunctions.floatText (MathFunctions.asFloat q)
               if (MathFunctions.literal numeric).isNone then throw "Numeric value is outside the ODS floating-point range."
               pure (" office:value-type=\"float\" office:value=\""++numeric++"\"")
             | _ => pure " office:value-type=\"string\""
-          let text := cellDisplay book si i
+          let text := cellGeneral values si i
           let paragraphs := String.join ((text.splitOn "\n").map (fun line => "<text:p>"++textXML line++"</text:p>"))
           xml := xml ++ "<table:table-cell"++style++f++attrs++">"++paragraphs++"</table:table-cell>"
       xml := xml ++ "</table:table-row>"
@@ -253,9 +304,6 @@ def bytes (book : Book) : IO ByteArray := IO.FS.withTempDir fun dir => do
   IO.FS.writeFile (dir / "content.xml") xml
   IO.FS.writeFile (dir / "META-INF/manifest.xml") "<?xml version=\"1.0\"?><manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/></manifest:manifest>"
   if System.Platform.isOSX then
-    -- Fixed timestamps make the same workbook always produce the same bytes.
-    let touched ← IO.Process.output {cmd:="/usr/bin/touch",args:=#["-t","202601010000","mimetype","content.xml","META-INF/manifest.xml"],cwd:=some dir}
-    if touched.exitCode != 0 then throw <| IO.userError ("ODS packaging failed: "++touched.stderr)
     for args in [#["-X","-0","book.ods","mimetype"],#["-X","book.ods","content.xml","META-INF/manifest.xml"]] do
       let result ← IO.Process.output {cmd:="/usr/bin/zip",args:=args,cwd:=some dir}
       if result.exitCode != 0 then throw <| IO.userError ("ODS packaging failed: "++result.stderr)

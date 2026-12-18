@@ -14,7 +14,16 @@ def literal (s : String) : Option Rat := do
       some (if e < 0 then n/scale else n*scale)
   | _ => none
 
-def asFloat (q : Rat) : Float := q.num.toFloat / (Int.ofNat q.den).toFloat
+/-- The nearest floating-point number, or close to it. A numerator or denominator with
+more than about 300 digits is too large for a floating-point number by itself, also when
+the fraction is not; both are then shortened first, and the result is scaled back. -/
+def asFloat (q : Rat) : Float :=
+  if q.num.natAbs.log2 < 1000 && q.den.log2 < 1000 then q.num.toFloat / (Int.ofNat q.den).toFloat
+  else
+    let up := q.num.natAbs.log2 - 200
+    let down := q.den.log2 - 200
+    let size := ((q.num.natAbs >>> up).toFloat / (q.den >>> down).toFloat).scaleB (Int.ofNat up - Int.ofNat down)
+    if q < 0 then -size else size
 def approximate (x : Float) : Except String Rat := do
   if x.isNaN || x.isInf then throw "#NUM!"
   let some q := literal (floatText x) | throw "#NUM!"
@@ -23,13 +32,39 @@ def approximate (x : Float) : Except String Rat := do
 def display (q : Rat) : String := Id.run do
   let ordinary := showNumber q
   if !ordinary.contains '/' then return ordinary
-  let mut den := q.den
-  while den%2 == 0 do den := den/2
-  while den%5 == 0 do den := den/5
-  return if den == 1 then floatText (asFloat q) else ordinary
+  -- The decimals end when twos and fives are the denominator's only factors. It has at
+  -- most `log2` of either.
+  return if 10^q.den.log2 % q.den == 0 then floatText (asFloat q) else ordinary
 
 def absQ (q : Rat) := if q < 0 then -q else q
 def truncQ (q : Rat) : Int := if q < 0 then q.ceil else q.floor
+
+/-- A number as the General format shows it. Whole numbers and finite decimals
+are shown as `display` shows them. Any other number, such as one third, is
+rounded to ten significant digits, halves away from zero; outside the range
+from a billionth to a thousand million million it is shown in scientific
+notation. The stored value is not changed. -/
+def general (q : Rat) : String := Id.run do
+  let exact := display q
+  if !exact.contains '/' then return exact
+  let a := absQ q
+  if a >= Rat.ofInt (10^15) || a < mkRat 1 (10^9) then return floatText (asFloat q)
+  let whole := a.floor.toNat
+  let mut decimals := 10 - min 10 (toString whole).length
+  if whole == 0 then
+    -- Count the zeros between the decimal point and the first digit that is not zero.
+    decimals := 10
+    for zeros in [0:9] do
+      if a * Rat.ofInt (Int.ofNat (10^(zeros+1))) >= 1 then
+        decimals := zeros + 10
+        break
+  let scaled := (a * Rat.ofInt (Int.ofNat (10^decimals)) + mkRat 1 2).floor.toNat
+  let text := toString scaled
+  let padded := String.ofList (List.replicate (decimals+1-text.length) '0') ++ text
+  let cs := padded.toList
+  let fraction := (cs.drop (cs.length-decimals)).reverse.dropWhile (· == '0') |>.reverse
+  return (if q < 0 && scaled != 0 then "-" else "") ++ String.ofList (cs.take (cs.length-decimals)) ++
+    (if fraction.isEmpty then "" else "." ++ String.ofList fraction)
 
 def names : List String := ["ABS","SIGN","INT","TRUNC","ROUND","ROUNDUP","ROUNDDOWN",
   "MOD","QUOTIENT","POWER","SQRT","SQRTPI","EXP","LN","LOG","LOG10","LOG2","PI",
@@ -38,6 +73,59 @@ def names : List String := ["ABS","SIGN","INT","TRUNC","ROUND","ROUNDUP","ROUNDD
   "FLOOR","CEILING","EVEN","ODD","PRODUCT","SUMSQ","MEDIAN","VAR","VAR.S","VAR.P",
   "STDEV","STDEV.S","STDEV.P","SAVERAGE","AND","OR","NOT"]
 def aggregateNames : List String := ["SUM","MIN","MAX","AVERAGE","SAVERAGE","COUNT","PRODUCT","SUMSQ","MEDIAN","VAR","VAR.S","VAR.P","STDEV","STDEV.S","STDEV.P","GCD","LCM","AND","OR"]
+/-- Letter pairs whose capital is the even code point and the small letter the next one:
+Latin Extended-A and -B, Cyrillic beyond U+045F, and Latin Extended Additional
+(Vietnamese). -/
+def evenCapital (n : Nat) : Bool :=
+  (0x100 ≤ n && n ≤ 0x137 && n != 0x130 && n != 0x131) || (0x14A ≤ n && n ≤ 0x177) ||
+  (0x200 ≤ n && n ≤ 0x21F) || (0x222 ≤ n && n ≤ 0x233) ||
+  (0x460 ≤ n && n ≤ 0x481) || (0x48A ≤ n && n ≤ 0x4BF) || (0x4D0 ≤ n && n ≤ 0x52F) ||
+  (0x1E00 ≤ n && n ≤ 0x1E95) || (0x1EA0 ≤ n && n ≤ 0x1EFF)
+
+/-- Letter pairs whose capital is the odd code point. -/
+def oddCapital (n : Nat) : Bool :=
+  (0x139 ≤ n && n ≤ 0x148) || (0x179 ≤ n && n ≤ 0x17E) || (0x4C1 ≤ n && n ≤ 0x4CE)
+
+/-- The capital letter for a small letter of the Latin, Greek and Cyrillic alphabets
+listed above and in the cases below; other characters are returned unchanged. Used by
+UPPER. -/
+def upperChar (c : Char) : Char :=
+  let n := c.toNat
+  let within := fun (a b : Nat) => a ≤ n && n ≤ b
+  if n < 128 then c.toUpper
+  else if (within 0xE0 0xFE && n != 0xF7) || within 0x3B1 0x3C1 || within 0x3C3 0x3CB || within 0x430 0x44F then Char.ofNat (n - 32)
+  else if n == 0xFF then 'Ÿ'
+  else if n == 0x3C2 then 'Σ'
+  else if evenCapital n then Char.ofNat (n - n % 2)
+  else if oddCapital n then Char.ofNat (n - (n + 1) % 2)
+  else if n == 0x131 then 'I'
+  else if n == 0x17F then 'S'
+  else if n == 0x4CF then 'Ӏ'
+  else if n == 0x3AC then 'Ά' else if within 0x3AD 0x3AF then Char.ofNat (n - 37)
+  else if n == 0x3CC then 'Ό' else if n == 0x3CD || n == 0x3CE then Char.ofNat (n - 63)
+  else if within 0x450 0x45F then Char.ofNat (n - 80)
+  else c
+
+/-- The small letter for a capital letter of the same alphabets. Used by LOWER. -/
+def lowerChar (c : Char) : Char :=
+  let n := c.toNat
+  let within := fun (a b : Nat) => a ≤ n && n ≤ b
+  if n < 128 then c.toLower
+  else if (within 0xC0 0xDE && n != 0xD7) || (within 0x391 0x3AB && n != 0x3A2) || within 0x410 0x42F then Char.ofNat (n + 32)
+  else if n == 0x178 then 'ÿ'
+  else if evenCapital n then Char.ofNat (n + (n + 1) % 2)
+  else if oddCapital n then Char.ofNat (n + n % 2)
+  else if n == 0x130 then 'i'
+  else if n == 0x4C0 then 'ӏ'
+  else if n == 0x386 then 'ά' else if within 0x388 0x38A then Char.ofNat (n + 37)
+  else if n == 0x38C then 'ό' else if n == 0x38E || n == 0x38F then Char.ofNat (n + 63)
+  else if within 0x400 0x40F then Char.ofNat (n + 80)
+  else c
+
+/-- UPPER: German ß becomes SS, as in other spreadsheets. -/
+def upperText (s : String) : String := (s.replace "ß" "SS").map upperChar
+def lowerText (s : String) : String := s.map lowerChar
+
 def extraNames : List String := ["COUNTIF","SUMIF","AVERAGEIF","SUMPRODUCT","INDEX","MATCH","VLOOKUP","LEN","LEFT","RIGHT","MID","UPPER","LOWER","TRIM","CONCATENATE","SUBSTITUTE","DATE","YEAR","MONTH","DAY"]
 def supported (s : String) := (extraNames ++ names ++ ["SUM","MIN","MAX","AVERAGE","COUNT","IF","IFERROR"]).contains s
 

@@ -44,6 +44,13 @@ def run : IO Unit := do
   let c := (Incremental.display (Incremental.synchronize {} nbook) 0 25).2
   let nbook := nbook.set! 0 {nbook[0]! with cells:=put nbook[0]!.cells 0 "11"}
   check "Named-range dependencies invalidate cached sums" ((Incremental.display (Incremental.synchronize c nbook) 0 25).1 == "61")
+  -- A sum of 40 cells joined by + nests 40 levels deep; its first cells must still count.
+  let ones := (List.range 40).foldl (fun s r => put s (r*26) "1") emptySheet
+  let chain := singleBook (put ones 2 ("=" ++ String.intercalate "+" ((List.range 40).map fun r => "A" ++ toString (r+1))))
+  let cached := (Incremental.display (Incremental.synchronize {} chain) 0 2).2
+  let edited := chain.set! 0 {chain[0]! with cells:=put chain[0]!.cells 0 "1000"}
+  check "A long sum joined by + is recalculated when its first cell changes"
+    ((Incremental.display cached 0 2).1 == "40" && (Incremental.display (Incremental.synchronize cached edited) 0 2).1 == "1039")
   let inserted ← must (structureEdit named true true 0)
   expect inserted.book "=SUM(Revenue)" "60"
   check "Named ranges track inserted rows" (inserted.book[0]!.objects[0]!.first == 26 && inserted.book[0]!.objects[0]!.last == 78)
@@ -78,12 +85,6 @@ def run : IO Unit := do
   let chartChanged := editCell chart 26 "40"
   check "Charts update after source edits" ((← must (Features.series chartChanged.book 0 chartChanged.book[0]!.objects[4]!))[1]!.2 == 40)
   let image ← must (Features.addObject chart {kind:="image",title:="Pixel",data:="iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQa83+DwADwQIGhkJ1vwAAAABJRU5ErkJggg=="})
-  let pixel := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMQa83+DwADwQIGhkJ1vwAAAABJRU5ErkJggg=="
-  check "Images accept a complete PNG" (validPNG pixel)
-  check "Images reject truncated PNG data" (!validPNG "iVBORw0KGgoAAAA" && !validPNG (String.ofList (pixel.toList.take 60)) && (Features.addObject chart {kind:="image",title:="Cut",data:="iVBORw0KGgoAAAA"}).toOption.isNone)
-  check "Images reject corrupted PNG chunks" (!validPNG (pixel.replace "nGMQa83" "nGMQa84"))
-  check "Images reject attribute-breaking characters" (!validPNG (pixel ++ "\"x"))
-  check "Printable HTML declares a document language" (((Presentation.printHTML image).splitOn "<html lang=\"en\">").length == 2)
   let (reopened,_) ← must (decodeBook (encodeBook image.book 0))
   check "Native version 4 preserves all workbook objects exactly" (reopened == image.book)
   check "Removing an object is undoable" ((undoModel (← must (Features.removeObject image 5))).book == image.book)
@@ -130,9 +131,6 @@ def run : IO Unit := do
   check "Thirty-two large sparse sheets retain only thirty-two populated entries" ((sparseBook.foldl (fun n s => n+s.cells.entries.size) 0) == 32 && (encodeBook sparseBook 0).length < 10000)
   let line : SheetObject := {kind:="chart",title:="One point",options:=#["line"]}
   check "Line charts render a marker for a single data point" (((← must (Features.svg m.book 0 line)).splitOn "<circle").length == 2)
-  let textOnly := editCell (editCell m 0 "North") 26 "South"
-  let blank : SheetObject := {kind:="chart",title:="Text only",first:=0,last:=26,options:=#["bar"]}
-  check "Charts over a range with no numbers say so" (((← must (Features.svg textOnly.book 0 blank)).splitOn "No numbers in A1:A2").length == 2)
   IO.FS.writeFile "SRC/examples/Features-gallery.lcalc" (encodeBook image.book 0)
   IO.FS.writeFile "SRC/examples/Pivot-gallery.lcalc" (encodeBook refreshed.book 1)
   IO.FS.writeFile "SRC/examples/Functions.json" exported

@@ -1,0 +1,108 @@
+NOTE, 12 December 2026: the repository was restructured to the VeriApps Guide layout
+(Lake files at the root, recipes under SRC/TOOLS/packaging, 41 primary specs, specs.csv
+column 4 = specification name proved by LeanCalcProofs.<name>). Paths below were updated
+mechanically; counts and wording in the historical record below predate that change.
+
+LeanCalc / VeriApps preparation
+==============================
+
+STATUS: INCOMPLETE. This is not a claim of three-platform release readiness.
+Linux and Windows builds were added on 15 December 2026; see "Linux recipe" and
+"Windows recipe" below. The rest of this status is older.
+The submission endpoint returned HTTP 401 on 2026-12-02. Its actual warning list
+could not be inspected. The GitHub repository is private; veriapps-bot already
+has write access (which includes the required Read access). The existing MIT
+LICENSE was retrieved from the repository, not chosen anew.
+
+Metadata and proof integration
+------------------------------
+veriapps-build.toml declares SRC/LEAN as the Lake project, the three requested
+platforms and the exact leanprover/lean4:v4.35.0-rc3 toolchain. This addresses
+the missing-build-file and non-root-Lake-project checks. Platform sections
+exist, but their presence must not be confused with working native releases.
+
+The Lake default now checks CODE, SPECS and PROOFS. No Lean source file,
+statement or proof was changed. There are no external Lake dependencies and
+no Mathlib dependency; no package override or dependency download is needed.
+The checked-in Lean source has no include_str or other build-time asset read.
+
+specs.csv keeps its hierarchical Folder / Topic / description / Lean name
+layout. Its 48 primary descriptions are unchanged. Each Lean name now names
+the proved LeanCalcProofs theorem, rather than the specification abbreviation.
+SRC/TOOLS/check_proofs.py understands the qualified names and still checks agreement
+with the human comments, category order and the full 57-proof catalogue.
+
+SRC/TOOLS/packaging/check_build.py removes cached Lake artifacts, builds all libraries,
+rejects Lean's sorry/admit warning, then runs SRC/TOOLS/packaging/check_axioms.py.
+The audit checks that every CSV name is a theorem constant (a definition of
+Prop is insufficient), and permits only propext, Classical.choice, Quot.sound.
+The camera/microphone theorem retains its explicit macOS enforcement premise;
+this packaging work does not turn it into an unconditional cross-platform claim.
+
+macOS recipe
+------------
+SRC/TOOLS/packaging/macos/release.sh and build.py build the pinned C dependencies from
+source with Apple's command-line tools and the exact Lean toolchain. They do
+not invoke Homebrew, download anything or use checked-in prebuilt dylibs.
+Additional build tool pkgconf and three existing test data files need VeriLib
+pinning; see SOURCES.txt for all inputs, official URLs and SHA-256 hashes.
+
+The recipe builds the existing native executable and GUI, preserves the signed
+Hardened Runtime/device policy, audits library paths, and runs the existing
+687 automated checks plus the ODS schema/corpus checks before packing.
+GUI interaction and optional Apple Numbers integration require separate tests.
+The release omits the generated icon and PDF manual; their original build
+requires Pillow and TeX, which are not supplied by the declared builders.
+README.md and LICENSE are included. No generated app/PDF is committed here.
+
+C compilation uses -g0 and -ffile-prefix-map. Libraries install via DESTDIR
+with a neutral /build prefix. The executable and both libraries keep the UUID
+that Apple's linker computes: macOS 27 does not start a program without one, and
+macos/check_uuid.py stops the release if it is missing. Archive dates are fixed
+and ad hoc signatures omit timestamps. pack_zip.py uses the submission
+sample's sorted entries, fixed timestamps/modes and symlink handling.
+Two complete fresh recipe runs on macOS 14.6.1 passed all checks and produced
+byte-identical archives. The matching SHA-256 and environment limitations are
+recorded in VALIDATION.txt; this is not a macOS 15/offline-builder result.
+
+Linux recipe
+------------
+SRC/TOOLS/packaging/linux/build-release.sh builds Tcl/Tk 9.0.4 (X11, Xft) and
+static zlib, libxml2 and libarchive from the pinned sources, then runs
+build_desktop.py: fresh Lake build, axiom audit, the program, and the 687 checks
+with the ODS schema and corpus checks. The archive holds LeanCalc/bin/LeanCalc,
+its two Tcl/Tk libraries, scripts, licences, a .desktop file and the icon.
+Only libc, libm, libgcc_s, libX11, libXft, fontconfig and zlib come from the system.
+
+Windows recipe
+--------------
+SRC/TOOLS/packaging/windows/release.ps1 unpacks MSYS2, Lean and Python and installs
+the pinned CLANG64 packages from local files with pacman -U. It builds the same
+libraries from source and runs the same build_desktop.py. zlib and libtommath are
+compiled into tcl90.dll instead of using the prebuilt DLLs in the Tcl archive.
+build_desktop.py stops if a program file needs a DLL that is neither in the folder
+nor part of Windows. No program file carries a link time.
+
+Native code on Linux and Windows
+--------------------------------
+SRC/NATIVE/bridge.c finds its own files and the main thread on each system. On
+Windows it saves by writing a new file beside the old one, flushing it, and
+swapping it in with ReplaceFileW or MoveFileExW. SRC/NATIVE/pdf_portable.c
+replaces pdf_bridge.m; README.md states its limits. SRC/NATIVE/interchange.c
+gained a ZIP writer, used in place of /usr/bin/zip. SRC/NATIVE/desktop_startup.tcl
+changes the Mac keys, menu texts and closing behaviour. None of this is covered
+by a proof. Excel.lean and OpenDocument.lean choose between /usr/bin/zip (macOS)
+and the ZIP writer; no specification mentions either module.
+
+The automated checks install the window's Mac key table and test that. The keys
+Linux and Windows users get are tested by SRC/TEST/check_desktop.py, which needs a
+desktop (or Xvfb) and is therefore not part of the offline recipes.
+
+No signing by VeriLib or published certificate has been requested/obtained.
+Do not tag this as a finished three-platform release until these blockers are
+resolved and two offline builds on each requested builder produce matching
+hashes. See VALIDATION.txt for the checks actually completed in this workspace.
+
+Browser fallback also unavailable: the browser attachment was rejected because
+the installed desktop app lacks the required browser network-policy support.
+No credentials were entered or sent to VeriApps.

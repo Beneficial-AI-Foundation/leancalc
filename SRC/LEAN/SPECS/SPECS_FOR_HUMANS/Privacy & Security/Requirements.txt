@@ -1,0 +1,79 @@
+Privacy & Security: requested scope and current evidence
+========================================================
+
+This folder merges the former Privacy and Security folders (12 December 2026).
+The two parts below are the original notes, unchanged apart from their headings.
+
+PART 1: PRIVACY
+---------------
+
+Requested application-wide policy (not yet proved):
+- No information is saved online or to any file except the intended content of
+  a save explicitly requested by the user.
+- Preferences may be saved only when the user changes preferences and Privacy
+  mode is off. "Privacy mode" is the requested name for the earlier "Local mode".
+- Security/Requirements.txt records the explicit remote-volume exception.
+
+Checked evidence:
+FileSaving.lean groups the save safeguards into four contracts for particular save continuations:
+cancelled paths, detected conflicts, rejected serialization and prompt choices.
+Calculation.lean proves that closed exact expressions do not inspect workbook
+contents. Neither module establishes the complete policy above.
+
+There is no preferences/Privacy-mode implementation in the inspected runtime
+sources. Diagnostics, clipboard behavior, exports, converters, temporary files,
+OS behavior and every write path need an explicit policy and implementation
+model before a whole-app privacy theorem is justified. These requirements are
+not extra axioms or claims that the requested mode already exists.
+
+PART 2: SECURITY
+----------------
+
+Requested application-wide policy (not yet proved):
+- No outside computer can connect to or issue commands to the application.
+- No information is sent to or received from another computer, except through
+  the OS when the user explicitly opens or saves a file on a remote volume.
+- File-read restriction: the supplied sentence ended at "the app won't read";
+  its intended scope still needs clarification. No rule is inferred from it.
+
+Checked evidence in Effects.lean:
+Two named propositions state that particular calculation/decoding adapters
+perform no IO primitives in their specified branches. They therefore provide
+local evidence relevant to both networking and file access. They do not quantify
+over the app's complete execution, event handlers or native libraries.
+
+Camera and microphone (Devices.lean, added 2 December 2026):
+- Requested: the app never accesses either device.
+- Proved: the production policy enables Hardened Runtime and denies camera and
+  microphone capture permission. For every finite list of successful captures,
+  if the OS requires the policy's permission for each event, neither device can
+  occur. This covers any finite prefix of an execution under that premise.
+- The signing policy is executable CODE, emitted by --device-policy and consumed
+  by build.py. verify_device_policy.py checks the real signature, exact
+  entitlements, absence of usage-description requests, and direct framework
+  imports. It rejects deliberately incorrect policies in ten negative controls.
+- The build signs before regression tests, and checks the final signature again
+  after adding the manual. These are packaging checks, not Lean proofs of macOS.
+- The policy applies to the LeanCalc process, including loaded Tcl/Tk libraries.
+  It does not prove that no denied API call is attempted or that devices are
+  never enumerated. Separate apps/processes (for example Numbers), older builds,
+  modified/re-signed binaries, and OS failures are outside the theorem.
+- There is no complete IO-trace correspondence proof for LeanCalc or macOS.
+  The platform-enforcement premise is explicit; it is not a new Lean axiom.
+- Ad-hoc signing needs the library-validation exception for bundled Tcl/Tk, and
+  the Apple-events entitlement preserves user-requested Numbers conversion.
+  Neither exception grants camera or audio-input permission. This is not a
+  claim of full process isolation or absence of all external communication.
+
+Apple's documented platform contract (accessed 2 December 2026):
+https://developer.apple.com/documentation/xcode/configuring-the-hardened-runtime
+https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.camera
+https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.device.audio-input
+https://developer.apple.com/documentation/security/hardened-runtime
+https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.disable-library-validation
+
+A whole-app isolation proof needs an explicit event/effect model tied to all
+production handlers and foreign functions, including Tcl/Tk, converters and OS
+file access. Absence of socket calls in application source is not such a proof.
+Remote-volume IO must be represented as an authorized file capability, rather
+than described as arbitrary permission for application networking.

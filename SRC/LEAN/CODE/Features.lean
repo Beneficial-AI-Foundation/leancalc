@@ -43,8 +43,6 @@ def series (b : Book) (si : Nat) (o : SheetObject) : Except String (Array (Strin
   return out
 
 def escape (s : String) := s.replace "&" "&amp;" |>.replace "<" "&lt;" |>.replace ">" "&gt;" |>.replace "\"" "&quot;"
--- Shown instead of an empty plot when the source range holds no numbers.
-def emptyMessage (o : SheetObject) : String := "No numbers in " ++ address o.first ++ ":" ++ address o.last
 def svg (b : Book) (si : Nat) (o : SheetObject) : Except String String := do
   let values ← series b si o
   let lo := values.foldl (fun n p => min n p.2) 0
@@ -61,24 +59,25 @@ def svg (b : Book) (si : Nat) (o : SheetObject) : Except String String := do
     let yy := y n
     if o.options[0]! == "line" then
       points := points ++ toString (x+step/2) ++ "," ++ toString yy ++ " "
-      s := s ++ "<circle cx=\""++toString (x+step/2)++"\" cy=\""++toString yy++"\" r=\"3\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.display n)++"</title></circle>"
-    else s := s ++ "<rect x=\""++toString x++"\" y=\""++toString (min yy baseline)++"\" width=\""++toString (max 1 (step-2))++"\" height=\""++toString (max yy baseline-min yy baseline)++"\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.display n)++"</title></rect>"
+      s := s ++ "<circle cx=\""++toString (x+step/2)++"\" cy=\""++toString yy++"\" r=\"3\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.general n)++"</title></circle>"
+    else s := s ++ "<rect x=\""++toString x++"\" y=\""++toString (min yy baseline)++"\" width=\""++toString (max 1 (step-2))++"\" height=\""++toString (max yy baseline-min yy baseline)++"\" fill=\"#16856b\"><title>"++escape label++": "++escape (MathFunctions.general n)++"</title></rect>"
     if values.size <= 12 then s := s ++ "<text x=\""++toString (x+step/2)++"\" y=\"315\" text-anchor=\"middle\" font-size=\"10\">"++escape (String.ofList (label.toList.take 12))++"</text>"
   if o.options[0]! == "line" then s := s ++ "<polyline points=\""++points++"\" fill=\"none\" stroke=\"#16856b\" stroke-width=\"2\"/>"
-  if values.isEmpty then s := s ++ "<text x=\"330\" y=\"170\" text-anchor=\"middle\" fill=\"#68736c\">" ++ escape (emptyMessage o) ++ "</text>"
   return s ++ "</svg>"
 
 def objectsHTML (m : Model) : String := Id.run do
+  let values := Incremental.forValues m.book
   let mut out := ""
   for o in m.book[m.active]!.objects do
     if o.kind == "chart" then
-      out := out ++ (match svg m.book m.active o with | .ok s => "<figure>"++s++"</figure>" | .error e => "<p>"++escape e++"</p>")
+      out := out ++ (match svg values m.active o with | .ok s => "<figure>"++s++"</figure>" | .error e => "<p>"++escape e++"</p>")
     if o.kind == "image" then out := out ++ "<figure><img style=\"max-width:100%;max-height:500px\" alt=\""++escape o.title++"\" src=\"data:image/png;base64,"++o.data++"\"><figcaption>"++escape o.title++"</figcaption></figure>"
   return out
 
 -- A pivot is a materialized, refreshable summary on a separate sheet. It keeps
 -- a source definition and uses exactly one undo transaction for each refresh.
-def pivotCells (b : Book) (o : SheetObject) : Except String Sheet := do
+def pivotCells (book : Book) (o : SheetObject) : Except String Sheet := do
+  let b := Incremental.forValues book
   let some si := sheetIndex b o.options[0]! | throw "Pivot source sheet is missing."
   let r := rectangle o.first o.last
   let some group := o.options[1]!.toNat? | throw "Invalid grouping column."

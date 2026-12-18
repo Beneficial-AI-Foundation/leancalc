@@ -1,0 +1,20 @@
+name = "leancalc"
+version = "0.7.0"
+defaultTargets = ["LeanCalcCode", "LeanCalcSpec", "LeanCalcProof"]
+buildDir = ".lake/build"
+srcDir = "SRC/LEAN"
+
+[[lean_lib]]
+name = "LeanCalcCode"
+roots = ["CODE.LeanCalc"]
+globs = ["CODE.+"]
+
+[[lean_lib]]
+name = "LeanCalcSpec"
+roots = ["SPECS.LeanCalcSpec"]
+globs = ["SPECS.+"]
+
+[[lean_lib]]
+name = "LeanCalcProof"
+roots = ["PROOFS.LeanCalcProofs"]
+globs = ["PROOFS.+"]

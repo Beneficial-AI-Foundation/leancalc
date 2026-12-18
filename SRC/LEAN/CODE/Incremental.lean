@@ -1,52 +1,18 @@
 import CODE.Phase2
 open Lean Phase2
 namespace Incremental
-abbrev Key := Nat
--- Formula dependencies include unchosen IF branches, making invalidation safe
--- when the branch condition changes. Evaluation still remains lazy.
-def referencesWithFuel : Nat → Book → Nat → Phase2.Expr → List Key
-  | 0,_,_,_ => []
-  | fuel+1,b,si,e => Id.run do
-    match e with
-    | .named n => return match namedExpr b n with | .ok e => referencesWithFuel fuel b si e | _ => []
-    | .call _ args =>
-      let direct := args.flatMap (referencesWithFuel fuel b si)
-      return direct
-    | .ref r => return match resolve b si r with | .ok (s,i) => [s*26000+i] | _ => []
-    | .range a c =>
-      match resolve b si a, resolve b si c with
-      | .ok (sa,ia),.ok (sc,ic) => return if sa == sc then (rangeCells ia ic).map (sa*26000+·) else []
-      | _,_ => return []
-    | .neg e => return referencesWithFuel fuel b si e
-    | .bin _ a c => return referencesWithFuel fuel b si a ++ referencesWithFuel fuel b si c
-    | _ => return []
-def references (b : Book) (si : Nat) (e : Phase2.Expr) : List Key := referencesWithFuel 32 b si e
-def dependencies (b : Book) (si i : Nat) : List Key :=
-  let raw := trim b[si]!.cells[i]!
-  if raw.startsWith "=" then
-    match parse (String.ofList raw.toList.tail) with | .ok e => references b si e | _ => []
-  else []
-structure Cache where
-  book : Book := #[]
-  values : Std.HashMap Key (Option String) := {}
-  reverse : Std.HashMap Key (List Key) := {}
-  calculations : Nat := 0
-  deriving Inhabited
-
-def graph (b : Book) : Std.HashMap Key (List Key) := Id.run do
-  let mut reverse := {}
-  for si in [:b.size] do
-    for (i,_) in b[si]!.cells.entries.toList do
-      for dep in dependencies b si i do
-        reverse := reverse.insert dep ((si*26000+i)::(reverse[dep]?.getD []))
-  return reverse
-
+/-- Bring the stored results up to date with an edited workbook. The cache keeps a
+copy of the workbook in which every formula's result is known (see `settle`): after an
+edit, the results of changed cells and of everything that depends on them are dropped
+and calculated again, each once. -/
 def synchronize (old : Cache) (b : Book) : Cache := Id.run do
   if old.book == b then return old
-  if b.any (fun s => s.objects.any (·.kind == "function")) then
-    return {book:=b,values:={},reverse:=graph b}
+  let fresh := fun (_ : Unit) =>
+    let reverse := graph b
+    ({book:=settleFrom b reverse,values:={},reverse:=reverse} : Cache)
+  if b.any (fun s => s.objects.any (·.kind == "function")) then return fresh ()
   if old.book.map (fun s => (s.name,s.cells.size,s.objects)) != b.map (fun s => (s.name,s.cells.size,s.objects)) then
-    return {book:=b,values:={},reverse:=graph b}
+    return fresh ()
   let mut dirty := Std.HashSet.emptyWithCapacity
   let mut queue : Array Key := #[]
   for si in [:b.size] do
@@ -56,7 +22,12 @@ def synchronize (old : Cache) (b : Book) : Cache := Id.run do
         dirty := dirty.insert k
         queue := queue.push k
   let mut position := 0
-  while position < queue.size do
+  -- Each turn handles one queued cell. A cell joins the queue at most once, and
+  -- every later arrival comes from one entry of a dependency list, so the queue
+  -- can never grow beyond its present size plus the number of those entries.
+  let limit := queue.size + old.reverse.fold (fun n _ dependents => n + dependents.length) 0
+  for _ in [:limit] do
+    if !(position < queue.size) then break
     let k := queue[position]!
     position := position+1
     for dependent in old.reverse[k]?.getD [] do
@@ -64,8 +35,16 @@ def synchronize (old : Cache) (b : Book) : Cache := Id.run do
         dirty := dirty.insert dependent
         queue := queue.push dependent
   let mut values := old.values
-  for k in queue do values := values.erase k
-  return {old with book:=b,values:=values,reverse:=if queue.isEmpty then old.reverse else graph b,calculations:=0}
+  let mut book := b.mapIdx fun si s => {s with cells := {s.cells with known := old.book[si]!.cells.known}}
+  for k in queue do
+    values := values.erase k
+    book := setKnown book k none
+  let reverse := if queue.isEmpty then old.reverse else graph b
+  return {old with book:=settleFrom book reverse,values:=values,reverse:=reverse,calculations:=0}
+
+/-- The cache's copy of this workbook, with every result known; made afresh if the
+cache is for another workbook. -/
+def valuesFrom (cache : Cache) (b : Book) : Book := if cache.book == b then cache.book else settle b
 
 def display (cache : Cache) (si i : Nat) : String × Cache :=
   let key := si*26000+i

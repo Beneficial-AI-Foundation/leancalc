@@ -2,19 +2,7 @@ import CODE.MathFunctions
 open Lean
 namespace Phase2
 
-structure CellStyle where
-  cell : Nat
-  numberFormat : String := "general"
-  bold : Bool := false
-  italic : Bool := false
-  underline : Bool := false
-  strike : Bool := false
-  foreground : String := "#202124"
-  background : String := "#ffffff"
-  fontFamily : String := "default"
-  fontSize : Nat := 13
-  textLayout : String := "clip"
-  deriving Inhabited, BEq, ToJson
+deriving instance ToJson for CellStyle
 -- New fields are optional when loading earlier native workbooks; malformed
 -- present fields still fail decoding instead of silently reverting to defaults.
 def optionalJSON [FromJson α] (j : Json) (key : String) (fallback : α) : Except String α := do
@@ -25,28 +13,10 @@ def optionalJSON [FromJson α] (j : Json) (key : String) (fallback : α) : Excep
 instance : FromJson CellStyle where
   fromJson? j := do
     return {cell:=← j.getObjValAs? Nat "cell", numberFormat:=← optionalJSON j "numberFormat" "general", bold:=← optionalJSON j "bold" false, italic:=← optionalJSON j "italic" false, underline:=← optionalJSON j "underline" false, strike:=← optionalJSON j "strike" false, foreground:=← optionalJSON j "foreground" "#202124",background:=← optionalJSON j "background" "#ffffff", fontFamily:=← optionalJSON j "fontFamily" "default",fontSize:=← optionalJSON j "fontSize" 13,textLayout:=← optionalJSON j "textLayout" "clip"}
-structure ColumnStyle where
-  column : Nat
-  width : Nat := 105
-  alignment : String := "w"
-  deriving Inhabited, BEq, ToJson, FromJson
+deriving instance ToJson, FromJson for ColumnStyle
 -- Versioned, declarative workbook objects. No object executes external code.
-structure SheetObject where
-  kind : String
-  title : String
-  first : Nat := 0
-  last : Nat := 0
-  options : Array String := #[]
-  data : String := ""
-  deriving Inhabited, BEq, ToJson, FromJson
-structure NamedSheet where
-  name : String := "Sheet1"
-  cells : Sheet := emptySheet
-  styles : Array CellStyle := #[]
-  columns : Array ColumnStyle := #[]
-  objects : Array SheetObject := #[]
-  deriving Inhabited, BEq, ToJson, FromJson
-abbrev Book := Array NamedSheet
+deriving instance ToJson, FromJson for SheetObject
+deriving instance BEq, ToJson, FromJson for NamedSheet
 def singleBook (s : Sheet := emptySheet) : Book := #[{cells:=s}]
 def sheetIndex (b : Book) (name : String) : Option Nat :=
   (List.range b.size).find? (fun i => b[i]!.name.toLower == name.toLower)
@@ -80,7 +50,9 @@ def tokens (s : String) : Except String (List String) := do
   let mut word := ""
   let mut quote : Option Char := none
   let mut cs := s.toList
-  while !cs.isEmpty do
+  -- Every turn takes at least one character, so one turn per character is enough.
+  for _ in [:s.length] do
+    if cs.isEmpty then break
     let c := cs.head!
     cs := cs.tail
     if let some q := quote then
@@ -210,11 +182,6 @@ def parse (s : String) : Except String Expr := do
   let (e,rest) ← parseExpr 128 1 (← tokens s)
   if !rest.isEmpty then throw "#PARSE!"
   return e
-inductive Value where
-  | number : Rat → Value
-  | text : String → Value
-  deriving Inhabited, BEq
-
 def number : Value → Except String Rat
   | .number n => .ok n
   | .text _ => .error "#VALUE!"
@@ -297,6 +264,8 @@ mutual
     tick
     if si >= b.size || i >= b[si]!.cells.size then throw "#REF!"
     if seen.contains (si,i) then throw "#CYCLE!"
+    -- A result already calculated during this recalculation is used again.
+    if let some result := b[si]!.cells.known[i]? then return ← result
     let raw := b[si]!.cells[i]!
     let t := trim raw
     if t == "" then return .number 0
@@ -351,7 +320,7 @@ mutual
         let t := ss[0]!
         if ["LEN","UPPER","LOWER","TRIM"].contains name then
           if args.length != 1 then throw "#VALUE!"
-          return if name == "LEN" then .number (Rat.ofInt t.length) else .text (if name == "UPPER" then t.toUpper else if name == "LOWER" then t.toLower else String.intercalate " " ((t.splitOn " ").filter (· != "")))
+          return if name == "LEN" then .number (Rat.ofInt t.length) else .text (if name == "UPPER" then MathFunctions.upperText t else if name == "LOWER" then MathFunctions.lowerText t else String.intercalate " " ((t.splitOn " ").filter (· != "")))
         if name == "SUBSTITUTE" then
           if args.length != 3 || ss[1]! == "" then throw "#VALUE!"
           return .text (t.replace ss[1]! ss[2]!)
@@ -465,7 +434,7 @@ mutual
       return .number result
 end
 
-def cellValue (b : Book) (si i : Nat) : Except String Value := (eval 128 b [] si i).run' 20000
+def cellValue (b : Book) (si i : Nat) : Except String Value := (eval 4096 b [] si i).run' 20000
 def cellDisplay (b : Book) (si i : Nat) : String :=
   let raw := b[si]!.cells[i]!
   if !(trim raw).startsWith "=" then
@@ -475,13 +444,225 @@ def cellDisplay (b : Book) (si i : Nat) : String :=
     | .ok (.text s) => s
     | .error e => e
 
+end Phase2
+
+namespace Incremental
+open Phase2
+-- Formula dependencies include unchosen IF branches, making invalidation safe
+-- when the branch condition changes. Evaluation still remains lazy.
+-- The whole formula is always walked, however deeply it nests: a+b+c+... nests one
+-- level per term, and a list that stopped early left long sums showing old results.
+-- `fuel` only limits how many named expressions are followed inside one another.
+def referencesWithFuel (fuel : Nat) (b : Book) (si : Nat) (e : Phase2.Expr) : List Key :=
+  match e with
+  | .named n =>
+    match fuel with
+    | 0 => []
+    | fuel+1 => match namedExpr b n with | .ok e => referencesWithFuel fuel b si e | _ => []
+  | .call _ args => args.attach.flatMap fun ⟨a, _⟩ => referencesWithFuel fuel b si a
+  | .ref r => match resolve b si r with | .ok (s,i) => [s*26000+i] | _ => []
+  | .range a c =>
+    match resolve b si a, resolve b si c with
+    | .ok (sa,ia),.ok (sc,ic) => if sa == sc then (rangeCells ia ic).map (sa*26000+·) else []
+    | _,_ => []
+  | .neg e => referencesWithFuel fuel b si e
+  | .bin _ a c => referencesWithFuel fuel b si a ++ referencesWithFuel fuel b si c
+  | _ => []
+termination_by (fuel, e)
+def references (b : Book) (si : Nat) (e : Phase2.Expr) : List Key := referencesWithFuel 32 b si e
+def dependencies (b : Book) (si i : Nat) : List Key :=
+  let raw := trim b[si]!.cells[i]!
+  if raw.startsWith "=" then
+    match parse (String.ofList raw.toList.tail) with | .ok e => references b si e | _ => []
+  else []
+
+def graph (b : Book) : Std.HashMap Key (List Key) := Id.run do
+  let mut reverse := {}
+  for si in [:b.size] do
+    for (i,_) in b[si]!.cells.entries.toList do
+      for dep in dependencies b si i do
+        reverse := reverse.insert dep ((si*26000+i)::(reverse[dep]?.getD []))
+  return reverse
+
+def isFormula (raw : String) : Bool := (trim raw).startsWith "="
+
+/-- The note `settle` leaves on a cell whose result is still to come. No formula can
+produce it, because a colon separates tokens. -/
+def waitingNote (key : Key) : String := "#WAIT:" ++ toString key
+def waitingKey (message : String) : Option Key :=
+  if message.startsWith "#WAIT:" then (message.drop 6).toString.toNat? else none
+
+/-- The first cell still marked as waiting that this formula really needs, if any.
+Like the calculation itself it looks only at the chosen part of IF, and at the
+second entry of IFERROR only when the first one fails. -/
+def neededFirst : Nat → Book → Nat → Phase2.Expr → Eval (Option Key)
+  | 0,_,_,_ => throw "#LIMIT!"
+  | fuel+1,b,si,e => do
+    tick
+    match e with
+    | .named n => neededFirst fuel b si (← namedExpr b n)
+    | .neg a => neededFirst fuel b si a
+    | .bin _ a c =>
+      if let some key ← neededFirst fuel b si a then return some key
+      discard <| evalExpr fuel b [] si a
+      neededFirst fuel b si c
+    | .call "IF" args =>
+      if let some key ← neededFirst fuel b si args[0]! then return some key
+      let n ← number (← evalExpr fuel b [] si args[0]!)
+      neededFirst fuel b si (if n == 0 then args[2]! else args[1]!)
+    | .call "IFERROR" args =>
+      if args.length != 2 then return none
+      if let some key ← neededFirst fuel b si args[0]! then return some key
+      match (evalExpr fuel b [] si args[0]!).run' 20000 with
+      | .ok _ => return none
+      | .error _ => neededFirst fuel b si args[1]!
+    | .call name args =>
+      if !MathFunctions.supported name then
+        return ← neededFirst fuel b si (← functionExpr b name args)
+      for a in args do
+        if let some key ← neededFirst fuel b si a then return some key
+      direct fuel b si e
+    | _ => direct fuel b si e
+where
+  direct (fuel : Nat) (b : Book) (si : Nat) (e : Phase2.Expr) : Eval (Option Key) :=
+    return match (evalExpr fuel b [] si e).run' 20000 with
+      | .ok _ => none
+      | .error message => waitingKey message
+
+/-- Store, or with `none` remove, the known result of one cell. -/
+def setKnown (b : Book) (key : Key) (result : Option (Except String Value)) : Book :=
+  b.modify (key/26000) fun sheet => {sheet with cells := {sheet.cells with
+    known := match result with
+      | some result => sheet.cells.known.insert (key%26000) result
+      | none => sheet.cells.known.erase (key%26000)}}
+
+/-- The given cells in groups, so that cells which depend on each other in a circle are in
+one group and a group comes after the groups it depends on. `before` gives the cells a
+cell depends on and `after` the cells that depend on it. The groups, and the order in a
+group, depend only on these lists. (Kosaraju's method.) -/
+def circles (cells : Array Key) (before after : Std.HashMap Key (List Key)) : Array (Array Key) := Id.run do
+  let edges := cells.foldl (fun n key => n + (before[key]?.getD []).length + (after[key]?.getD []).length) 0
+  -- First the cells in the order in which following `after` is finished with them.
+  let mut unseen := Std.HashSet.ofArray cells
+  let mut finished : List Key := []
+  for start in cells do
+    if !unseen.contains start then continue
+    unseen := unseen.erase start
+    let mut stack := [(start, after[start]?.getD [])]
+    -- Every turn takes one entry from a list or finishes one cell.
+    for _ in [:edges+cells.size] do
+      let (key, next) :: rest := stack | break
+      match next with
+      | [] => finished := key :: finished; stack := rest
+      | cell :: more =>
+        stack := (key, more) :: rest
+        if unseen.contains cell then
+          unseen := unseen.erase cell
+          stack := (cell, after[cell]?.getD []) :: stack
+  -- Then each group is what can be reached through `before`, last finished first.
+  unseen := Std.HashSet.ofArray cells
+  let mut groups := #[]
+  for start in finished do
+    if !unseen.contains start then continue
+    unseen := unseen.erase start
+    let mut group := #[start]
+    for position in [:cells.size] do
+      let some key := group[position]? | break
+      for cell in before[key]?.getD [] do
+        if unseen.contains cell then
+          unseen := unseen.erase cell
+          group := group.push cell
+    groups := groups.push (group.qsort (· < ·))
+  return groups
+
+/-- Calculate every formula cell whose result is not known yet, once each, and store
+the results beside the cells. Formula cells are taken in dependency order, so every
+cell a formula uses is already known when the formula is calculated: the work grows
+with the size of the workbook and not with the number of paths through it, and a long
+chain is never too deep. Cells that may depend on themselves are left for a second
+step, which takes one circle at a time and follows only the cells each formula really
+needs; a cell that needs itself reports #CYCLE!. The results depend only on the
+workbook, not on the edits that led to it. `reverse` must be `graph b`. The cell
+contents are not changed. -/
+def settleFrom (b : Book) (reverse : Std.HashMap Key (List Key)) : Book := Id.run do
+  let mut formulas : Array Key := #[]
+  let mut unknown := Std.HashSet.emptyWithCapacity
+  for si in [:b.size] do
+    for (i,raw) in b[si]!.cells.entries.toList do
+      if isFormula raw && !b[si]!.cells.known.contains i then
+        formulas := formulas.push (si*26000+i)
+        unknown := unknown.insert (si*26000+i)
+  let mut waiting : Std.HashMap Key Nat := {}
+  let mut ready : Array Key := #[]
+  for key in formulas do
+    let pending := ((dependencies b (key/26000) (key%26000)).filter unknown.contains).length
+    if pending == 0 then ready := ready.push key else waiting := waiting.insert key pending
+  let mut work := b
+  let mut position := 0
+  -- Each turn settles one formula cell, and a cell becomes ready at most once.
+  for _ in [:formulas.size] do
+    if !(position < ready.size) then break
+    let key := ready[position]!
+    position := position+1
+    work := setKnown work key (some (cellValue work (key/26000) (key%26000)))
+    for dependent in reverse[key]?.getD [] do
+      if let some n := waiting[dependent]? then
+        if n ≤ 1 then
+          waiting := waiting.erase dependent
+          ready := ready.push dependent
+        else waiting := waiting.insert dependent (n-1)
+  if waiting.isEmpty then return work
+  -- What is left is on a circle of references, or uses a cell that is.
+  let left := formulas.filter waiting.contains
+  let needs := left.foldl (init := ({} : Std.HashMap Key (List Key))) fun needs key =>
+    needs.insert key ((dependencies b (key/26000) (key%26000)).filter waiting.contains)
+  let mut unfinished := Std.HashSet.ofArray left
+  for key in left do work := setKnown work key (some (.error (waitingNote key)))
+  for first in (circles left needs reverse).flatten do
+    if !unfinished.contains first then continue
+    let mut stack := [first]
+    work := setKnown work first (some (.error "#CYCLE!"))
+    -- A cell joins the stack at most once, because its note is replaced when it does,
+    -- and every turn adds a cell to the stack or finishes one.
+    for _ in [:2*left.size+1] do
+      let key :: rest := stack | break
+      let si := key/26000
+      let needed := match parse (String.ofList (trim work[si]!.cells[key%26000]!).toList.tail) with
+        | .error _ => none
+        | .ok e => ((neededFirst 4096 work si e).run' 20000).toOption.join
+      match needed with
+      | some next =>
+        if unfinished.contains next then
+          unfinished := unfinished.erase next
+          work := setKnown work next (some (.error "#CYCLE!"))
+          stack := next :: stack
+          continue
+      | none => pure ()
+      unfinished := unfinished.erase key
+      work := setKnown work key none
+      work := setKnown work key (some (cellValue work si (key%26000)))
+      stack := rest
+  return work
+
+/-- A copy of the workbook in which every formula cell's result is known. -/
+def settle (b : Book) : Book := settleFrom b (graph b)
+
+/-- The workbook to read many values from: for a file, a chart, colours, a search or a
+sort. Its cells hold the same text as the workbook's; each formula is calculated once. -/
+def forValues (b : Book) : Book := settle b
+end Incremental
+
+namespace Phase2
+
 -- Reference rewriting retains malformed formula text for user correction.
 def rewrite (raw : String) (f : Ref → Option Ref) (rangeF : Ref → Ref → Option (Ref × Ref) := fun a b => do return (← f a, ← f b)) : String := Id.run do
   if !(trim raw).startsWith "=" then return raw
   let .ok ts := tokens (String.ofList (trim raw).toList.tail) | return raw
   let mut rest := ts
   let mut out := []
-  while !rest.isEmpty do
+  -- Every turn takes at least one token.
+  for _ in [:ts.length] do
+    if rest.isEmpty then break
     match rest with
     | a::":"::b::tail =>
       match parseRef a, parseRef b with
@@ -513,74 +694,10 @@ structure Document where
   active : Nat := 0
   deriving Inhabited, ToJson, FromJson
 
-/-- Strict base64 decoder (line breaks ignored); `none` on any malformed input. -/
-def base64Decode (s : String) : Option ByteArray := Id.run do
-  let digit (c : Char) : Option Nat :=
-    if 'A' ≤ c && c ≤ 'Z' then some (c.toNat - 'A'.toNat)
-    else if 'a' ≤ c && c ≤ 'z' then some (c.toNat - 'a'.toNat + 26)
-    else if '0' ≤ c && c ≤ '9' then some (c.toNat - '0'.toNat + 52)
-    else if c == '+' then some 62 else if c == '/' then some 63 else none
-  let chars := (s.toList.filter (fun c => c != '\n' && c != '\r')).toArray
-  if chars.size % 4 != 0 then return none
-  let mut out := ByteArray.empty
-  let mut i := 0
-  while i < chars.size do
-    let last := i + 4 == chars.size
-    let pad := if last && chars[i+3]! == '=' then (if chars[i+2]! == '=' then 2 else 1) else 0
-    let mut acc := 0
-    for k in [:4] do
-      let c := chars[i+k]!
-      if k ≥ 4 - pad then
-        if c != '=' then return none
-        acc := acc * 64
-      else
-        match digit c with
-        | some d => acc := acc * 64 + d
-        | none => return none
-    out := out.push (acc / 65536 % 256).toUInt8
-    if pad < 2 then out := out.push (acc / 256 % 256).toUInt8
-    if pad < 1 then out := out.push (acc % 256).toUInt8
-    i := i + 4
-  return some out
-
-def crc32 (bytes : ByteArray) (start stop : Nat) : UInt32 := Id.run do
-  let mut crc : UInt32 := 0xFFFFFFFF
-  for i in [start:stop] do
-    crc := crc ^^^ bytes[i]!.toUInt32
-    for _ in [:8] do
-      crc := if crc &&& 1 == 1 then (crc >>> 1) ^^^ 0xEDB88320 else crc >>> 1
-  return crc ^^^ 0xFFFFFFFF
-
-/-- Structural PNG check matching the GUI's `calcCheckPNG` limits: signature, IHDR first
-with 1..4096 per side and ≤ 4 million pixels, every chunk in bounds with a valid CRC,
-at least one IDAT, and IEND as the final chunk. Catches truncated or corrupted data. -/
-def validPNG (data : String) : Bool := Id.run do
-  let some bytes := base64Decode data | return false
-  if bytes.size < 8 || bytes.size > 1400000 then return false
-  let sig : List UInt8 := [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
-  if (List.range 8).any (fun i => bytes[i]! != sig[i]!) then return false
-  let be32 (p : Nat) : Nat := ((bytes[p]!.toNat * 256 + bytes[p+1]!.toNat) * 256 + bytes[p+2]!.toNat) * 256 + bytes[p+3]!.toNat
-  let mut pos := 8
-  let mut first := true
-  let mut sawData := false
-  while pos + 12 ≤ bytes.size do
-    let len := be32 pos
-    if pos + 12 + len > bytes.size then return false
-    let kind := String.ofList ((List.range 4).map (fun k => Char.ofNat bytes[pos+4+k]!.toNat))
-    if crc32 bytes (pos+4) (pos+8+len) != (be32 (pos+8+len)).toUInt32 then return false
-    if first then
-      if kind != "IHDR" || len != 13 then return false
-      let w := be32 (pos+8)
-      let h := be32 (pos+12)
-      if w < 1 || h < 1 || w > 4096 || h > 4096 || w*h > 4000000 then return false
-      first := false
-    if kind == "IDAT" then sawData := true
-    pos := pos + 12 + len
-    if kind == "IEND" then return sawData && pos == bytes.size
-  return false
-
 def validateBook (b : Book) : Except String Unit := do
   if b.isEmpty || b.size > 32 then throw "A workbook needs 1 to 32 sheets."
+  -- Validation rules read calculated values: each formula is calculated once.
+  let values := if b.any (fun s => s.objects.any (·.kind == "validation")) then Incremental.settle b else b
   let mut names : List String := []
   let mut symbols : List String := []
   for s in b do
@@ -613,8 +730,8 @@ def validateBook (b : Book) : Except String Unit := do
         for i in rangeCells o.first o.last do
           if s.cells[i]! != "" then
             let si := (sheetIndex b s.name).getD 0
-            let value ← cellValue b si i
-            let valid := if o.options[0]! == "list" then (o.options.toList.drop 1).contains (cellDisplay b si i) else
+            let value ← cellValue values si i
+            let valid := if o.options[0]! == "list" then (o.options.toList.drop 1).contains (cellDisplay values si i) else
               match value with
               | .number n => n >= (MathFunctions.literal o.options[1]!).getD 0 && n <= (MathFunctions.literal o.options[2]!).getD 0 && (o.options[0]! != "whole" || n.den == 1)
               | _ => false
@@ -622,7 +739,7 @@ def validateBook (b : Book) : Except String Unit := do
       if o.kind == "condition" then
         if o.options.size != 3 || !["<",">","=","<=",">=","<>"].contains o.options[0]! || (MathFunctions.literal o.options[1]!).isNone || !["#fee2e2","#dcfce7","#fef3c7","#dbeafe"].contains o.options[2]! then throw "Invalid conditional format."
       if o.kind == "chart" && (o.options.size != 1 || !["bar","line"].contains o.options[0]!) then throw "Invalid chart type."
-      if o.kind == "image" && !validPNG o.data then throw "Images must contain bounded PNG data."
+      if o.kind == "image" && (!o.data.startsWith "iVBORw0KGgo" || !o.data.toList.all (fun c => c.isAlphanum || "+/=\n\r".contains c)) then throw "Images must contain bounded PNG data."
       if o.kind == "pivot" && (o.options.size != 4 || !["SUM","COUNT","AVERAGE","MIN","MAX"].contains o.options[3]! || o.options[1]!.toNat?.isNone || o.options[2]!.toNat?.isNone) then throw "Invalid pivot definition."
     if (s.cells.size < 2600 || s.cells.size > 26000 || s.cells.size%26 != 0) || !s.cells.all validCell then throw "Invalid sheet dimensions or cell content."
 structure SparseSheet where
@@ -680,11 +797,18 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
     let mut b := #[]
     for si in [:d.sheets.size] do
       let s := d.sheets[si]!
-      if s.rows < 100 || s.rows > 1000 || s.entries.size > s.rows*26 then throw "Invalid sparse sheet dimensions."
+      if s.rows < 100 || s.rows > 1000 then
+        throw s!"Sheet {s.name} has {s.rows} rows; LeanCalc allows 100 to 1,000."
+      if s.entries.size > s.rows*26 then throw s!"Sheet {s.name} lists more cells than it has."
       let mut cells := Sheet.blank (s.rows*26)
       let mut seen := Std.HashSet.emptyWithCapacity
       for (i,v) in s.entries do
-        if i >= cells.size || seen.contains i || !validCell v then throw "Invalid or duplicate sparse cell."
+        if i >= cells.size then throw s!"Sheet {s.name} lists cell {address i}, which is outside the sheet."
+        if seen.contains i then throw s!"Sheet {s.name} lists cell {address i} twice."
+        if !validCell v then
+          throw (if v.length > 4096 then
+            s!"Cell {address i} on sheet {s.name} has {v.length} characters; LeanCalc allows at most 4,096."
+          else s!"Cell {address i} on sheet {s.name} contains a NUL character, which LeanCalc does not allow.")
         seen := seen.insert i
         cells := cells.set! i v
       b := b.push {name:=s.name,cells:=cells,styles:=s.styles,columns:=s.columns,objects:=(extended.map fun d => d.sheets[si]!.objects).getD #[]}
@@ -697,14 +821,7 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
   if d.active >= book.size then throw "Invalid active sheet."
   return (book,d.active)
 
-structure Snapshot where
-  book : Book := singleBook emptySheet
-  active : Nat := 0
-  deriving Inhabited, BEq
-structure Model extends Snapshot where
-  undo : List Snapshot := []
-  redo : List Snapshot := []
-  deriving Inhabited
+deriving instance BEq for Snapshot
 
 def Model.sheet (m : Model) : Sheet := m.book[m.active]!.cells
 def updateBook (m : Model) (b : Book) (active : Nat) : Model :=
@@ -747,12 +864,6 @@ def deleteSheet (m : Model) : Except String Model := do
   validateBook b
   return updateBook m b (min m.active (b.size-1))
 
-structure Rect where
-  top : Nat
-  left : Nat
-  bottom : Nat
-  right : Nat
-  deriving Inhabited, BEq
 
 def rectangle (a b : Nat) : Rect := {top:=min (a/26) (b/26),left:=min (a%26) (b%26),bottom:=max (a/26) (b/26),right:=max (a%26) (b%26)}
 def Rect.indices (r : Rect) := rangeCells (r.top*26+r.left) (r.bottom*26+r.right)
@@ -763,7 +874,6 @@ def clearRect (m : Model) (r : Rect) : Model := Id.run do
   for i in r.indices do s := put s i ""
   return updateBook m (m.book.set! m.active {m.book[m.active]! with cells:=s}) m.active
 
-abbrev Table := Array (Array String)
 def extract (s : Sheet) (r : Rect) : Table :=
   (List.range (r.bottom-r.top+1)).toArray.map fun row =>
     (List.range (r.right-r.left+1)).toArray.map fun col => s[(row+r.top)*26+col+r.left]!
@@ -842,7 +952,8 @@ def moveRect (m : Model) (sourceSheet : Nat) (rect : Rect) (dest : Nat) : Except
       if (trim raw).startsWith "=" then
         if let .ok ts := tokens (String.ofList (trim raw).toList.tail) then
           let mut rest := ts
-          while !rest.isEmpty do
+          for _ in [:ts.length] do
+            if rest.isEmpty then break
             if let a::":"::c::_ := rest then
               if let some a := parseRef a then
                 if let some c := parseRef c then
@@ -901,7 +1012,9 @@ def moveRect (m : Model) (sourceSheet : Nat) (rect : Rect) (dest : Nat) : Except
   return updateBook m b target
 
 -- All references track structural changes, including absolute references.
-def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String Model := do
+/-- The workbook after inserting or deleting one row or column of the active
+sheet; the result is not yet checked. -/
+def structureCore (m : Model) (rows insert : Bool) (pos : Nat) : Except String Book := do
   let limit := if rows then m.sheet.size/26 else 26
   if pos >= limit then throw "Invalid row or column."
   let coord := fun (i : Nat) => if rows then i/26 else i%26
@@ -967,11 +1080,21 @@ def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String M
         o := {o with first:=a.row*26+a.col,last:=z.row*26+z.col,options:=#[o.options[0]!,toString (shift gc),toString (shift vc),o.options[3]!]}
       objects := objects.push o
     b := b.set! sh {b[sh]! with objects:=objects}
+  return b
+
+/-- Insert or delete a row or column, then check the whole workbook. -/
+def structureBook (m : Model) (rows insert : Bool) (pos : Nat) : Except String Book := do
+  let b ← structureCore m rows insert pos
   validateBook b
+  return b
+
+def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String Model := do
+  let b ← structureBook m rows insert pos
   return updateBook m b m.active
 
 -- Strict CSV/TSV state machine, with quoted delimiters and embedded newlines.
-def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : Except String Table := do
+def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) (strict : Bool := false)
+    (plainQuote : List Char → Bool := fun _ => false) : Except String Table := do
   let mut rows : Table := #[]
   let mut row : Array String := #[]
   let mut field := ""
@@ -980,7 +1103,9 @@ def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : E
   let mut ended := false
   let mut cs := text.toList
   if cs.head? == some '\uFEFF' then cs := cs.tail
-  while !cs.isEmpty do
+  -- Every turn takes at least one character.
+  for _ in [:text.length] do
+    if cs.isEmpty then break
     let c := cs.head!
     cs := cs.tail
     ended := false
@@ -996,9 +1121,12 @@ def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : E
         rows := rows.push row; row := #[]; ended := true
         if c == '\r' && cs.head? == some '\n' then cs := cs.tail
     else if closed then throw "Unexpected character after closing quote."
-    else if c == '"' then
-      if field != "" then throw "Quote must begin a field."
-      quoted := true
+    -- A quotation mark starts a quoted field only at the start of a field; inside a
+    -- field, as in 12" or =IF(A1>0,"yes","no") copied from another program, it is text.
+    -- `plainQuote` sees what follows and may call such a mark text as well (see `parsePasted`).
+    else if c == '"' && field == "" && !plainQuote cs then quoted := true
+    -- Strict reading (delimiter detection only): a quotation mark inside a field is refused.
+    else if c == '"' && strict then throw "Quote must begin a field."
     else field := field.push c
     if field.length > 4096 || rows.size > maxRows || row.size > 26 then throw "Table exceeds sheet limits."
   if quoted then throw "Unclosed quoted field."
@@ -1007,6 +1135,32 @@ def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) : E
     rows := rows.push (row.push field)
   if rows.size > maxRows || rows.any (fun r => r.size > 26) then throw "Table exceeds sheet limits."
   return rows
+
+/-- Given what follows an opening quotation mark: does the quoted field have a closing
+mark, with a tab, a line end or the end of the text right after it? -/
+def wholeQuotedField : List Char → Bool
+  | '"' :: '"' :: rest => wholeQuotedField rest
+  | '"' :: [] => true
+  | '"' :: c :: _ => c == '\t' || c == '\n' || c == '\r'
+  | _ :: rest => wholeQuotedField rest
+  | [] => false
+
+/-- The table in text pasted from another program. As in a tab-separated file, a cell
+that contains tabs or line ends is written between quotation marks. A quotation mark
+that begins a cell but not a whole quoted field, as in `"Best" seller`, is text. So is a
+mark alone in its cell (a ditto mark), which could also be read as the start of a quoted
+field that begins with a tab or a line end; it is read that way only when just that
+reading gives rows of equal length. -/
+def parsePasted (text : String) (maxRows : Nat := 100) : Except String Table :=
+  let read := fun plain => parseDelimited text '\t' maxRows false plain
+  let even := fun (t : Table) => t.all fun row => row.size == (t[0]!).size
+  let alone := fun (cs : List Char) => match cs with
+    | [] => true
+    | c :: _ => c == '\t' || c == '\n' || c == '\r'
+  match read (fun cs => alone cs || !wholeQuotedField cs), read (fun cs => !wholeQuotedField cs) with
+  | .ok marks, .ok fields => .ok (if even fields && !even marks then fields else marks)
+  | .ok marks, .error _ => .ok marks
+  | .error _, fields => fields
 
 def encodeDelimited (table : Table) (delimiter : Char) : String :=
   String.intercalate "\r\n" (table.toList.map fun row =>
@@ -1027,12 +1181,24 @@ def importCSV (m : Model) (text : String) (delimiter : Char) : Except String Mod
   validateBook b
   return updateBook m b m.active
 
-def exportCSV (m : Model) (delimiter : Char) : String := Id.run do
+/-- What a cell shows when it has no number format ("General"). It is the same
+as `cellDisplay`, except that a calculated number which is not a finite decimal
+is shown rounded to ten significant digits and not as an exact fraction. -/
+def cellGeneral (b : Book) (si i : Nat) : String :=
+  let raw := b[si]!.cells[i]!
+  if !(trim raw).startsWith "=" then cellDisplay b si i
+  else match cellValue b si i with
+    | .ok (.number n) => MathFunctions.general n
+    | _ => cellDisplay b si i
+
+/-- `values` is the workbook to read calculated values from, when it differs from the
+model's own (see `Incremental.forValues`). -/
+def exportCSV (m : Model) (delimiter : Char) (values : Option Book := none) : String := Id.run do
   let mut bottom := 0
   let mut right := 0
   for i in [0:m.sheet.size] do
     if m.sheet[i]! != "" then bottom := max bottom (i/26); right := max right (i%26)
   let table := (List.range (bottom+1)).toArray.map fun r =>
-    (List.range (right+1)).toArray.map fun c => cellDisplay m.book m.active (r*26+c)
+    (List.range (right+1)).toArray.map fun c => cellGeneral (values.getD m.book) m.active (r*26+c)
   return encodeDelimited table delimiter
 end Phase2

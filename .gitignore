@@ -12,11 +12,19 @@ credentials*
 /.agents/
 /.aws/
 
+# Not needed to build or verify; kept out of the repository
+/AGENTS.md
+/BUGS/
+/RELEASES/
+/SRC/DOC/*.txt
+/SRC/TEST/ods-corpus-results.json
+
 # Regenerable applications, build products, diagnostics and drafts
 /dist/
 /tmp/
 /output/
 /.lean-calc-build/
+/.lake/
 /SRC/LEAN/.lake/
 /SRC/generated/
 __pycache__/

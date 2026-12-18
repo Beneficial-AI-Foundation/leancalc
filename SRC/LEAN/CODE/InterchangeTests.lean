@@ -20,6 +20,10 @@ def run : IO Unit := do
   let xml ← IO.ofExcept (OpenDocument.content m.book)
   let root ← parseXML xml
   let book ← IO.ofExcept (OpenDocument.decode root)
+  let withObjects : Book := #[{name:="Data",cells:=put emptySheet 0 "1",objects:=#[{kind:="name",title:="Amounts"},{kind:="chart",title:="Sales",options:=#["bar"]}]}]
+  check "ODS refusal names the objects it cannot keep" (match OpenDocument.content withObjects with
+    | .error message => message == "ODS export cannot keep named range Amounts, chart Sales. Save as .lcalc to keep them."
+    | .ok _ => false)
   check "ODS values and formula results round-trip across sheets" (cellDisplay book 0 0 == "2" && cellDisplay book 0 1 == "3" && cellDisplay book 1 0 == "5")
   check "ODS text preserves Unicode XML punctuation and literal leading zeroes" (cellDisplay book 0 26 == "λ  & <text>\tend" && cellDisplay book 0 27 == "001")
   check "ODS basic number formats and bold style round-trip" ((Presentation.styleAt book[0]! 0).numberFormat == "currency" && (Presentation.styleAt book[0]! 0).bold)
@@ -31,6 +35,26 @@ def run : IO Unit := do
   check "ODS rejects malformed XML" (← fails (parseXML "<office:document-content>"))
   let merged := xml.replace "<table:table-cell table:style-name=" "<table:table-cell table:number-columns-spanned=\"2\" table:style-name="
   check "ODS rejects merged cells without modifying a workbook" (← fails (do let root ← parseXML merged; IO.ofExcept (OpenDocument.decode root)))
+  -- Bugs 20 and 22 of 14 December 2026. LibreOffice writes empty list elements into every file.
+  let refusal (extra : String) : IO String := do
+    let root ← parseXML (xml.replace "</office:spreadsheet>" (extra ++ "</office:spreadsheet>"))
+    match OpenDocument.decode root with
+    | .ok book => pure ("opened " ++ cellDisplay book 1 0)
+    | .error message => pure message
+  check "ODS with empty named-range, validation and database-range lists opens"
+    ((← refusal "<table:named-expressions/><table:content-validations/><table:database-ranges/>") == "opened 5")
+  check "ODS with a real named range is refused, in plain words"
+    ((← refusal "<table:named-expressions><table:named-range table:name=\"Rate\"/></table:named-expressions>") ==
+      "This ODS file uses named ranges, which LeanCalc does not support. The original file is unchanged.")
+  check "ODS refusals name the feature in plain words, never an XML tag"
+    ((← refusal "<table:covered-table-cell/>") == "This ODS file uses merged cells, which LeanCalc does not support. The original file is unchanged." &&
+     OpenDocument.unsupportedFeatures.all (fun (tag,name) => tag.contains ':' && !name.contains ':' && !name.contains '<'))
+  let saved ← try pure (some (← OpenDocument.read "SRC/fixtures/libreoffice/saved-by-libreoffice.ods")) catch _ => pure none
+  check "A LeanCalc ODS edited and saved by LibreOffice opens with its four sheets"
+    ((saved.map (fun b => b.size == 4 && b[0]!.name == "Income" && cellDisplay b 3 1 == "4000")) == some true)
+  let converted ← try discard <| OpenDocument.read "SRC/fixtures/libreoffice/converted-from-xlsx.ods"; pure "opened" catch e => pure e.toString
+  check "An ODS that LibreOffice converted from XLSX is refused for its fixed cell alignment, not for switched-off text properties"
+    (converted == "Per-cell paragraph alignment is outside the supported ODS subset.")
   let unsupported := xml.replace "of:=SIN" "of:=BOGUS"
   check "ODS rejects unsupported formulas rather than importing wrong results" (← fails (do let root ← parseXML unsupported; IO.ofExcept (OpenDocument.decode root)))
   IO.FS.withTempDir fun dir => do
@@ -39,7 +63,7 @@ def run : IO Unit := do
     check "ODS package has the spreadsheet MIME type" ((← OpenDocument.zipText file.toString "mimetype") == "application/vnd.oasis.opendocument.spreadsheet")
     let imported ← OpenDocument.read file.toString
     check "Packaged ODS opens through the actual ZIP and XML reader" (cellDisplay imported 1 0 == "5" && imported.size == 2)
-  for (name,diagnostic) in [("sampledata.ods","table:content-validations"),("SubtotalsSampleFile.ods","Unsupported text style property")] do
+  for (name,diagnostic) in [("sampledata.ods","data validation rules"),("SubtotalsSampleFile.ods","Unsupported text style property")] do
     let result ← try discard <| OpenDocument.read ("SRC/fixtures/ods/"++name); pure "accepted" catch e => pure e.toString
     check ("Apache OpenOffice corpus rejects unsupported content explicitly: "++name) ((result.splitOn diagnostic).length > 1)
   IO.FS.writeBinFile "SRC/examples/Interoperability.ods" (← OpenDocument.bytes m.book)

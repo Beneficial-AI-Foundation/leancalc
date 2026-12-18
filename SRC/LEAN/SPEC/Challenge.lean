@@ -1,8 +1,8 @@
-import Challenge.Security.Camera_and_microphone
-import Challenge.Security.File_and_network_access
-import Challenge.Privacy.Calculations
-import Challenge.Privacy.Saving_files
-import Challenge.Stability.Limits_and_errors
+import Challenge.Privacy_and_Security.Calculations
+import Challenge.Privacy_and_Security.CameraAndMicrophone
+import Challenge.Privacy_and_Security.FileAndNetworkAccess
+import Challenge.Privacy_and_Security.SavingFiles
+import Challenge.Stability.LimitsAndErrors
 import Challenge.Correctness.Arithmetic
 import Challenge.Correctness.Editing
-import Challenge.Correctness.Saving_and_reopening
+import Challenge.Correctness.SavingAndReopening

@@ -49,6 +49,8 @@ def numFormat (root : Node) (id : Nat) : String := Id.run do
   if id == 11 then return "scientific"
   let fmt := ((descendants root "x:numFmt").find? (fun n => localAttr n "numFmtId" == toString id)).getD default
   let code := (localAttr fmt "formatCode").toLower
+  -- LibreOffice and Numbers write General (and plain Text) as a custom format.
+  if code == "general" || code == "@" then return "general"
   if code.contains 'y' || code.contains 'd' then return "date"
   if code.contains '%' then return "percent"
   if code.contains '$' then return "currency"
@@ -184,21 +186,24 @@ def stylesXML (styles : Array CellStyle) : String := Id.run do
   for st in styles do
     out := out ++ "<font><name val=\""++escape (Presentation.fontName st.fontFamily)++"\"/><sz val=\""++toString st.fontSize++"\"/><color rgb=\"FF"++(st.foreground.drop 1).toString++"\"/>"++(if st.bold then "<b/>" else "")++(if st.italic then "<i/>" else "")++(if st.underline then "<u/>" else "")++(if st.strike then "<strike/>" else "")++"</font>"
   out := out ++ "</fonts><fills count=\""++toString (styles.size+2)++"\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>"
-  for st in styles do out := out ++ "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF"++(st.background.drop 1).toString++"\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+  -- A white background is written as no fill, so that other programs still draw their grid lines.
+  for st in styles do out := out ++ (if st.background.toLower == "#ffffff" then "<fill><patternFill patternType=\"none\"/></fill>" else "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF"++(st.background.drop 1).toString++"\"/><bgColor indexed=\"64\"/></patternFill></fill>")
   out := out ++ "</fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs><cellXfs count=\""++toString (styles.size*3+3)++"\">"
   for i in [:styles.size] do
     for align in ["left","center","right"] do
-      out := out ++ "<xf numFmtId=\""++toString (formatId styles[i]!.numberFormat)++"\" fontId=\""++toString i++"\" fillId=\""++toString (i+2)++"\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\"1\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment horizontal=\""++align++"\"/></xf>"
+      out := out ++ "<xf numFmtId=\""++toString (formatId styles[i]!.numberFormat)++"\" fontId=\""++toString i++"\" fillId=\""++toString (if styles[i]!.background.toLower == "#ffffff" then 0 else i+2)++"\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" applyFill=\""++(if styles[i]!.background.toLower == "#ffffff" then "0" else "1")++"\" applyNumberFormat=\"1\" applyAlignment=\"1\"><alignment horizontal=\""++align++"\"/></xf>"
   for a in ["left","center","right"] do out := out ++ "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyAlignment=\"1\"><alignment horizontal=\""++a++"\"/></xf>"
   return out ++ "</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>"
 
 def sheetXML (book : Book) (si : Nat) (styles : Array CellStyle) : Except String String := do
   let s := book[si]!
-  let mut out := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><cols>"
+  let values := Incremental.forValues book
+  let rect := s.styles.foldl (fun r st => {r with bottom:=max r.bottom (st.cell/26),right:=max r.right (st.cell%26)}) (Presentation.usedRect s.cells)
+  let mut out := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><dimension ref=\"A1:"++address (rect.bottom*26+rect.right)++"\"/>"
+  if !s.columns.isEmpty then out := out ++ "<cols>"
   for c in s.columns do
     out := out ++ "<col min=\""++toString (c.column+1)++"\" max=\""++toString (c.column+1)++"\" width=\""++MathFunctions.floatText (MathFunctions.asFloat (mkRat (Int.ofNat (c.width-5)) 7))++"\" customWidth=\"1\" style=\""++toString (styles.size*3+(if c.alignment == "center" then 1 else if c.alignment == "e" then 2 else 0))++"\"/>"
-  out := out ++ "</cols><sheetData>"
-  let rect := s.styles.foldl (fun r st => {r with bottom:=max r.bottom (st.cell/26),right:=max r.right (st.cell%26)}) (Presentation.usedRect s.cells)
+  out := out ++ (if s.columns.isEmpty then "" else "</cols>") ++ "<sheetData>"
   for row in [:rect.bottom+1] do
     out := out ++ "<row r=\""++toString (row+1)++"\">"
     for col in [:rect.right+1] do
@@ -212,7 +217,7 @@ def sheetXML (book : Book) (si : Nat) (styles : Array CellStyle) : Except String
         let formula := (trim raw).startsWith "="
         let f := if formula then "<f>"++escape (mapFormula ((trim raw).drop 1 |>.toString) false)++"</f>" else ""
         if raw == "" then out := out ++ head ++ "/>"
-        else match cellValue book si i with
+        else match cellValue values si i with
           | .ok (.number q) =>
             let q := if st.numberFormat == "date" && q < 61 then q-1 else q
             let n := MathFunctions.floatText (MathFunctions.asFloat q)
