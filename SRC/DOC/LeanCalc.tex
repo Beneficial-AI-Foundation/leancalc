@@ -4222,6 +4222,19 @@ list: the widths are the file's own). While a cell is picked on another sheet,
 the cell-name box now keeps naming the formula's home cell; it used to say A1.
 Two checks were added (667 in all); the desktop suite has 65.
 
+\subsection{Release 0.7.1, build 17 (18 December 2026): pull request 9 brought back}
+Pull request 9 of the public repository (Sofia Lanfri, first as pull request 2)
+was on \code{main} but not in 0.7, so it is added here. Printable HTML now
+declares its language (\code{<html lang="en">}). An embedded image must be a
+complete PNG: \code{validPNG} in \code{Phase2.lean} decodes the base64 data
+strictly and checks the signature, an \code{IHDR} of 1 to 4096 pixels a side
+and at most 4 million pixels, every chunk's length and CRC, at least one
+\code{IDAT}, and \code{IEND} as the last chunk, so truncated or corrupted
+images are refused when a workbook is checked. \code{verify\_bundle.py}
+accepts the RLE-compressed ARGB icons (\code{ic04}, \code{ic05}) that
+\code{iconutil} writes on macOS 26. Five checks were added to the features
+suite (87 there, 692 in all). The claims and their proofs are unchanged.
+
 \subsection{Release 0.7, build 16 (17 December 2026): the two lines combined}
 The author's 0.7, build 15, and the public repository's 0.6.2-poc.6, also
 build 15, both continued from GitHub commit \code{a6af8b9}. This release
