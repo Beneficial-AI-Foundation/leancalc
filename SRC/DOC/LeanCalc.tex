@@ -4222,6 +4222,15 @@ list: the widths are the file's own). While a cell is picked on another sheet,
 the cell-name box now keeps naming the formula's home cell; it used to say A1.
 Two checks were added (667 in all); the desktop suite has 65.
 
+\subsection{Release 0.7.2, build 18 (18 December 2026): times and durations in XLSX files}
+Pull request 37 of the public repository (Wojciech Woloszyn, fixes issue 34)
+keeps cells with a time or duration format in an XLSX file out of the date
+conversion: clock times and elapsed times are shown as times, ordinary day
+fractions stay numbers in formulas, and the XLSX number format is written back
+on save. Both Excel date systems (1900 and 1904) are checked, and the cached
+hours are inspected independently of recalculation. The claims and their proofs
+are unchanged.
+
 \subsection{Release 0.7.1, build 17 (18 December 2026): pull request 9 brought back}
 Pull request 9 of the public repository (Sofia Lanfri, first as pull request 2)
 was on \code{main} but not in 0.7, so it is added here. Printable HTML now
