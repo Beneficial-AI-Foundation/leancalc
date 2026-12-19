@@ -239,6 +239,11 @@ def rangeArgument (b : Book) (si : Nat) (e : Expr) : Except String (Nat × List 
   | _ => throw "#VALUE!"
 def leapYear (y : Nat) := y%4 == 0 && (y%100 != 0 || y%400 == 0)
 def monthDays (y m : Nat) := if m == 2 then (if leapYear y then 29 else 28) else if [4,6,9,11].contains m then 30 else 31
+-- A numeric cell can be a date, a time or a duration independently of its
+-- display format. Convert only at the boundary between serials and calendars.
+def uses1904 (b : Book) : Bool := (b[0]?.getD default).date1904
+def calendarOffset (date1904 : Bool) : Int := if date1904 then 1462 else 0
+
 def dateSerial (y m d : Nat) : Nat :=
   let years := (List.range (y-1900)).foldl (fun n i => n+(if leapYear (1900+i) then 366 else 365)) 0
   2+years+(List.range (m-1)).foldl (fun n i => n+monthDays y (i+1)) 0+d-1
@@ -386,13 +391,16 @@ mutual
         let mut ns : List Rat := []
         for a in args do ns := ns ++ [← number (← evalExpr fuel b seen si a)]
         if ns.any (fun n => n.den != 1) then throw "#VALUE!"
+        let offset := calendarOffset (uses1904 b)
         if name == "DATE" then
           if ns.length != 3 then throw "#VALUE!"
           let y := ns[0]!.num; let m := ns[1]!.num; let d := ns[2]!.num
           if y < 1900 || y > 9999 || m < 1 || m > 12 || d < 1 || d > Int.ofNat (monthDays y.toNat m.toNat) then throw "#NUM!"
-          return .number (Rat.ofInt (dateSerial y.toNat m.toNat d.toNat))
-        if ns.length != 1 || ns[0]! < 2 || ns[0]! > Rat.ofInt (dateSerial 9999 12 31) then throw "#NUM!"
-        let (y,m,d) := serialDate ns[0]!.num.toNat
+          return .number (Rat.ofInt (Int.ofNat (dateSerial y.toNat m.toNat d.toNat) - offset))
+        if ns.length != 1 then throw "#NUM!"
+        let serial := ns[0]!.num + offset
+        if serial < 2 || serial > dateSerial 9999 12 31 then throw "#NUM!"
+        let (y,m,d) := serialDate serial.toNat
         return .number (Rat.ofInt (if name == "YEAR" then y else if name == "MONTH" then m else d))
       if !MathFunctions.supported name then
         return ← evalExpr fuel b seen si (← functionExpr b name args)
@@ -777,6 +785,7 @@ def validateBook (b : Book) : Except String Unit := do
   let mut names : List String := []
   let mut symbols : List String := []
   for s in b do
+    if s.date1904 != uses1904 b then throw "All sheets must use the same date system."
     if !validName s.name || names.contains s.name.toLower then throw "Invalid or duplicate sheet name."
     names := s.name.toLower::names
     if s.objects.size > 128 then throw "At most 128 objects per sheet."
@@ -840,10 +849,15 @@ structure ExtendedDocument where
   active : Nat := 0
   deriving Inhabited, ToJson, FromJson
 
+-- Earlier readers must refuse a 1904 workbook rather than silently changing
+-- its dates. The payload is the same as version 4.
+def format1904 := "LeanCalc-4-1904"
+
 def encodeBook (b : Book) (active : Nat) : String :=
-  if b.any (fun s => !s.objects.isEmpty) then
+  if uses1904 b || b.any (fun s => !s.objects.isEmpty) then
+    let format := if uses1904 b then format1904 else "LeanCalc-4"
     let sheets := b.map fun s => ({name:=s.name,rows:=s.cells.size/26,entries:=s.cells.entries.toList.toArray,styles:=s.styles,columns:=s.columns,objects:=s.objects} : ExtendedSheet)
-    (toJson ({sheets:=sheets,active:=active} : ExtendedDocument)).compress
+    (toJson ({format:=format,sheets:=sheets,active:=active} : ExtendedDocument)).compress
   else if b.all (fun s => s.cells.size == 2600 && s.styles.isEmpty && s.columns.isEmpty) then
     (toJson ({sheets:=b,active:=active} : Document)).compress
   else
@@ -864,8 +878,9 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
   let json ← Json.parse text
   let format : String ← (json.getObjValAs? String "format")
   if format == "LeanCalc-1" then return (singleBook (← decode text),0)
-  if format == "LeanCalc-3" || format == "LeanCalc-4" then
-    let extended : Option ExtendedDocument ← if format == "LeanCalc-4" then some <$> fromJson? json else pure none
+  let isExtended := format == "LeanCalc-4" || format == format1904
+  if format == "LeanCalc-3" || isExtended then
+    let extended : Option ExtendedDocument ← if isExtended then some <$> fromJson? json else pure none
     let d : SparseDocument ← match extended with
       | some d => pure {sheets:=d.sheets.map (·.toSparseSheet),active:=d.active}
       | none => fromJson? json
@@ -887,7 +902,9 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
           else s!"Cell {address i} on sheet {s.name} contains a NUL character, which LeanCalc does not allow.")
         seen := seen.insert i
         cells := cells.set! i v
-      b := b.push {name:=s.name,cells:=cells,styles:=s.styles,columns:=s.columns,objects:=(extended.map fun d => d.sheets[si]!.objects).getD #[]}
+      b := b.push {
+        name:=s.name,date1904:=format == format1904,cells:=cells,styles:=s.styles,
+        columns:=s.columns,objects:=(extended.map fun d => d.sheets[si]!.objects).getD #[]}
     validateBook b
     return (b,d.active)
   if format != "LeanCalc-2" then throw "Unsupported LeanCalc file version."
@@ -915,7 +932,7 @@ def redoModel (m : Model) : Model := match m.redo with
 
 def addSheet (m : Model) (name : String) : Except String Model := do
   if !validName name || (sheetIndex m.book name).isSome || m.book.size >= 32 then throw "Choose a unique sheet name (1-31 characters); at most 32 sheets."
-  return updateBook m (m.book.push {name:=name}) m.book.size
+  return updateBook m (m.book.push {name:=name,date1904:=uses1904 m.book}) m.book.size
 
 def renameSheet (m : Model) (name : String) : Except String Model := do
   if !validName name then throw "Invalid sheet name."

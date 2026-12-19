@@ -355,16 +355,18 @@ FALSE/zero; approximate modes return \texttt{\#N/A}. Missing exact matches retur
 \textbf{Text and dates.} Text functions count Unicode code points; LEFT/RIGHT
 without a count return one character. MID uses a one-based start. SUBSTITUTE
 replaces all literal occurrences; its optional occurrence selector is outside
-this subset. TRIM collapses ordinary spaces. Dates use the Gregorian calendar,
-an epoch of 1899-12-30, and the supported interval 1900-01-01 through 9999-12-31.
+this subset. TRIM collapses ordinary spaces. Dates use the Gregorian calendar
+from 1900-01-01 through 9999-12-31. Day zero is 1899-12-30 by default.
+In a workbook imported from an XLSX file with the 1904 date system, day
+zero is 1904-01-01. DATE, YEAR, MONTH and DAY follow that choice.
 DATE requires valid year/month/day integers and rejects rollover dates and the
 fictitious 1900-02-29. YEAR/MONTH/DAY require integral serials. Format $>$ Date
 shows YYYY-MM-DD without changing the stored number. These explicit limits are
-narrower than Excel's coercion and rollover behavior. The epoch follows the
+narrower than Excel's coercion and rollover behavior. The default epoch follows the
 \href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part4-formula.html}{OASIS OpenFormula date model}.
 
-\textbf{Interchange policy.} ODS export refuses workbooks with native objects or
-date formatting until those objects/styles have a tested ODS mapping. It does not
+\textbf{Interchange policy.} ODS export refuses workbooks that use the 1904 date system,
+native objects, date formatting or time formatting. It does not
 silently discard them. CSV remains an explicit values-only export. Page setup,
 view preferences and application metadata are outside the declared ODS subset;
 unsupported workbook content is rejected and the original file is never replaced.
@@ -547,8 +549,10 @@ number formats, fonts/emphasis/colors and column widths/alignment. Import
 recalculates with LeanCalc's function set; unsupported formulas can show an error.
 The writer uses 15 significant digits for numeric interchange. Exact rational
 identity, original numeric spelling and arbitrary Excel number-format patterns
-are not preserved. Early-1900 and 1904 date systems are converted; Excel's
-fictitious 1900-02-29 is explicitly rejected. ISO-date cells require conversion
+are not preserved. LeanCalc keeps the workbook's 1904 date system when
+opening and saving XLSX files. This keeps dates and timestamps on the same
+calendar even if a cell shows only the time of day. In the 1900 system,
+LeanCalc converts early dates and rejects the fictitious 1900-02-29. ISO-date cells require conversion
 in the source app. Data beyond A1:Z1000 and more than 32 sheets are rejected.
 
 The adapter does not retain every Excel feature: merged layouts, charts, images,
@@ -564,8 +568,10 @@ apply to XLSX. Structure follows Microsoft's
 \code{LeanCalc-2} files store all sheet names, raw cell contents, and the active
 sheet as UTF-8 JSON. Existing \code{LeanCalc-1} files open as a workbook containing
 Sheet1. Formatting or expanding a sheet writes version 3. Workbook objects write version 4.
-This build reads versions 1--4; older builds cannot read version 4.
-Use Save As if a separate old-format original is needed. Undo history, pending
+This build reads versions 1--4. Builds that predate version 4 cannot read it.
+Native copies of workbooks using the 1904 date system have a separate
+\code{LeanCalc-4-1904} marker. Older builds will decline to open these files.
+Keep an XLSX copy for use in other spreadsheet programs. Undo history, pending
 clipboard moves, and the cell selection are session state.
 
 Native Save now verifies its own encoded bytes with the actual decoder and

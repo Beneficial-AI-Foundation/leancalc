@@ -70,6 +70,8 @@ structure SheetObject where
 of 26 columns. -/
 structure NamedSheet where
   name : String := "Sheet1"
+  /-- All sheets share the workbook's date system, including newly added sheets. -/
+  date1904 : Bool := false
   cells : Sheet := {size := 2600}
   styles : Array CellStyle := #[]
   columns : Array ColumnStyle := #[]
