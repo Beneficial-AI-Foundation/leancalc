@@ -1418,6 +1418,22 @@ def fileFormatTests (numbers : Bool := false) : IO Unit := do
     let plain : Phase2.Model := {book:=#[{name:="Plain",cells:=put (put (put (Sheet.blank 26000) 0 "alpha") 26 "beta") 52 "gamma"}]}
     IO.FS.writeBinFile "tmp/file-formats/plain.pdf" (← FileFormats.pdf plain)
     IO.FS.writeBinFile "tmp/file-formats/styled.xlsx" (← IO.FS.readBinFile xlsx)
+    -- #40: the timestamp in B1 and the date in A1 must share an epoch
+    -- through native Save As, adding a sheet, and XLSX export.
+    let stamps := put (put (put (put (Sheet.blank 26000) 0 "43538") 1 "43538.75") 2 "=(B1-A1)*24") 3 "0"
+    let dated : Phase2.Model := {book:=#[{
+      date1904:=true,cells:=stamps,styles:=#[{cell:=0,numberFormat:="date"},
+        {cell:=1,numberFormat:="h:mm"},{cell:=3,numberFormat:="date"}]}]}
+    let dated ← unwrap (Phase2.addSheet dated "Next")
+    let native ← unwrap (NativePersistence.encodeChecked dated.book dated.active)
+    let (restored,tab) ← unwrap (NativePersistence.decodeBytes native)
+    let path := "tmp/file-formats/date1904.xlsx"
+    IO.FS.writeBinFile path (← Excel.bytes restored tab)
+    let (reopened,_) ← Excel.read path
+    unless reopened.all (·.date1904) && Presentation.shown reopened 0 0 == "2023-03-15" &&
+        Presentation.shown reopened 0 1 == "18:00" && Presentation.shown reopened 0 3 == "1904-01-01" &&
+        Phase2.cellDisplay reopened 0 2 == "18" do
+      throw (IO.userError "The 1904 workbook lost its dates or elapsed hours.")
     if numbers then
       let path := (dir / "roundtrip.numbers").toString
       IO.FS.writeBinFile path (← FileFormats.bytes m path ',' true)

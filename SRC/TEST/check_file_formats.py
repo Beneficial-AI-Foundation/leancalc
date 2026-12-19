@@ -134,8 +134,27 @@ def main():
         check_times(base['xl/workbook.xml'])
         print('PASS: Excel early-1900 date serials map to the native calendar')
         wb=base['xl/workbook.xml'].decode().replace('<bookViews>','<workbookPr date1904="1"/><bookViews>')
-        b=read({'xl/styles.xml':date_styles,'xl/workbook.xml':wb,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>0</v></c>')})
-        assert b[0]['cells'][0][1][0]=='1462'
+        # #40: a clock format can hide the date of a timestamp. Keep the
+        # date and the timestamp in the same epoch without guessing from size.
+        mixed = ET.fromstring(base['xl/styles.xml'])
+        formats = mixed.find('{'+NS+'}cellXfs')
+        formats[0].set('numFmtId','14')
+        formats[1].set('numFmtId','20')
+        cells = sheet('<c r="A1"><v>43538</v></c><c r="B1" s="1"><v>43538.75</v></c>'
+                      '<c r="C1"><f>B1-A1</f></c><c r="D1"><f>(B1-A1)*24</f></c>'
+                      '<c r="E1"><v>0</v></c><c r="F1"><f>YEAR(E1)</f></c>'
+                      '<c r="G1"><f>DATE(2023,3,15)-A1</f></c>')
+        b=read({'xl/styles.xml':ET.tostring(mixed),'xl/workbook.xml':wb,
+                'xl/worksheets/sheet1.xml':cells})
+        values = dict(b[0]['cells'])
+        assert [values[c][1] for c in ('C1','D1','F1','G1')] == ['0.75','18','1904','0'], values
+        # Check the exported workbook before reopening recalculates the results.
+        with zipfile.ZipFile(ROOT/'tmp/file-formats/date1904.xlsx') as z:
+            props = ET.fromstring(z.read('xl/workbook.xml')).find('{'+NS+'}workbookPr')
+            assert props.attrib['date1904'] == '1'
+            xml = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
+            saved = {c.attrib['r']: c.findtext('{'+NS+'}v') for c in xml.iter('{'+NS+'}c')}
+            assert [float(saved[c]) for c in ('A1','B1','C1','D1')] == [43538,43538.75,18,0], saved
         check_times(wb)
         print('PASS: Excel 1904 date serials map to the native calendar')
         read({'xl/styles.xml':date_styles,'xl/worksheets/sheet1.xml':sheet('<c r="A1" s="0"><v>60</v></c>')},rejected='fictitious')

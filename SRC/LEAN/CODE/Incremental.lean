@@ -11,7 +11,8 @@ def synchronize (old : Cache) (b : Book) : Cache := Id.run do
     let reverse := graph b
     ({book:=settleFrom b reverse,values:={},reverse:=reverse} : Cache)
   if b.any (fun s => s.objects.any (·.kind == "function")) then return fresh ()
-  if old.book.map (fun s => (s.name,s.cells.size,s.objects)) != b.map (fun s => (s.name,s.cells.size,s.objects)) then
+  if uses1904 old.book != uses1904 b ||
+      old.book.map (fun s => (s.name,s.cells.size,s.objects)) != b.map (fun s => (s.name,s.cells.size,s.objects)) then
     return fresh ()
   let mut dirty := Std.HashSet.emptyWithCapacity
   let mut queue : Array Key := #[]

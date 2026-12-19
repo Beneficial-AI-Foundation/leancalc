@@ -243,6 +243,7 @@ def objectRefusal (book : Book) : String :=
 def content (book : Book) : Except String String := do
   let values := Incremental.forValues book
   validateBook book
+  if uses1904 book then throw "ODS export cannot preserve the 1904 date system. Save as .xlsx or .lcalc."
   if book.any (fun s => s.styles.any (fun st => st.numberFormat == "date")) then throw "ODS date formatting is outside the supported style subset; save .lcalc to preserve it."
   if book.any (fun s => s.styles.any (fun st => isTimeFormat st.numberFormat)) then throw "ODS time formatting is outside the supported style subset. Save as .lcalc to preserve it."
   if book.any (fun s => !s.objects.isEmpty) then throw (objectRefusal book)
