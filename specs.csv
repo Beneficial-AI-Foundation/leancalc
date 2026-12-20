@@ -1,9 +1,7 @@
 Folder,Filename,Specification description,Lean name
 Privacy & Security,,,
-,Calculations,,
-,,"Once a formula has been read as arithmetic using only numbers, +, -, multiplication and division, with no division by zero, its result does not depend on anything else in the workbook: changing other cells or sheets cannot change it. The calculation limits must allow it to finish.",plain_arithmetic_ignores_rest_of_workbook
 ,CameraAndMicrophone,,
-,,"LeanCalc's security settings, as written in its source, turn on macOS's built-in app protection and do not ask for permission to use the camera or microphone. If the copy you run was built with exactly these settings, and macOS blocks camera and microphone use for apps without that permission, LeanCalc cannot record pictures or sound. The proof covers only the settings: not macOS, the build process, modified copies, or other apps such as Numbers.",no_camera_or_microphone_capture
+,,"LeanCalc's security settings, as written in its source, turn on macOS's built-in app protection and do not ask for permission to use the camera or microphone. If the copy you run was built with exactly these settings, and macOS blocks camera and microphone use for apps without that permission, LeanCalc cannot record pictures or sound. The proof covers only the settings: not macOS, the build process, modified copies, or other apps such as Numbers. This promise is about macOS only; nothing about the camera or microphone is proved on Windows or Linux. The same settings switch off library validation, so the app may load libraries that its developer did not sign, and let it ask macOS for permission to control other apps such as Numbers.",no_camera_or_microphone_capture
 ,FileAndNetworkAccess,,
 ,,"If the contents of a .lcalc file have been loaded but turn out to be unreadable, the part of LeanCalc that interprets them only reports the error; it does not touch any file or the network.",native_read_error_is_effect_free
 ,,"If you close the Open window without choosing a file, LeanCalc does nothing at all: nothing it remembers changes, and it reads no file, writes no file and draws nothing.",cancelled_open_does_nothing
@@ -17,6 +15,8 @@ Privacy & Security,,,
 ,,"If no destination is selected, the save step reports that nothing was saved and takes no further action.",cancelled_save_no_effects
 ,,"When LeanCalc asks whether to save unsaved changes, answering No lets you go on without saving, and any answer other than Yes or No (such as Cancel) stops what you were doing. In both cases, handling your answer touches no file and sends nothing.",declining_save_prompt_saves_nothing
 ,,"The contents of a saved .lcalc file depend only on the workbook and its active sheet. Two saves of the same workbook give identical contents whatever the Undo and Redo history, whatever the file is called and wherever it is saved. So the file cannot contain earlier versions of your work, the clipboard, or the name of a folder on your computer.",lcalc_file_holds_only_the_workbook
+,Calculations,,
+,,"Once a formula has been read as arithmetic using only numbers, +, -, multiplication and division, with no division by zero, its result does not depend on anything else in the workbook: changing other cells or sheets cannot change it. The calculation limits must allow it to finish.",plain_arithmetic_ignores_rest_of_workbook
 Stability,,,
 ,LimitsAndErrors,,
 ,,"LeanCalc limits how deeply nested and how long a calculation may be. When either limit is used up, the calculation stops and reports #LIMIT! instead of continuing.",exhausted_limits_report_limit_error

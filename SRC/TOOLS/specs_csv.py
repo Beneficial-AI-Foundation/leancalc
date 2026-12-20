@@ -18,9 +18,10 @@ Usage:
   specs_csv.py --root DIR ...  use DIR as the project root instead of the
                                repository this script is in
 
-Adapted from the LeanWrite tool of the same name. The only changes are that
-the specification directory is found instead of fixed, that the project root
-can be given, and that categories beyond the three required ones are allowed.
+Adapted from the LeanWrite tool of the same name. The changes are that the
+specification directory is found instead of fixed, that the project root can be
+given, that categories beyond the three required ones are allowed, and that the
+topic files of a category can be given an order (TOPIC_ORDER below).
 """
 import argparse
 import csv
@@ -33,6 +34,12 @@ DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 SPEC_DIR_NAMES = ('SPECS_FOR_HUMANS', 'SPECS_FOR_HUMAN')
 # Every app has these three, shown in this order. Any others follow, by name.
 REQUIRED = ['Privacy & Security', 'Stability', 'Correctness']
+# The topic files of a category are listed by name, except where TOPIC_ORDER says otherwise:
+# topics under 'first' come first and topics under 'last' come last, each in the order given,
+# and every other topic of the category sits between them, by name.
+TOPIC_ORDER = {
+    'Privacy & Security': {'first': ['CameraAndMicrophone'], 'last': ['Calculations']},
+}
 HEADER = ['Folder', 'Filename', 'Specification description', 'Lean name']
 SPEC = re.compile(r'/--PRIMARY SPEC\s*\n(.*?)\n\s*-/\s*\ndef\s+([A-Za-z_][A-Za-z0-9_\']*)', re.S)
 
@@ -49,6 +56,23 @@ def spec_dir(root):
     return found[0]
 
 
+def topic_files(specs, category):
+    """The .lean files of a category in reading order (see TOPIC_ORDER)."""
+    paths = sorted((specs / category).glob('*.lean'))
+    order = TOPIC_ORDER.get(category, {})
+    first, last = order.get('first', []), order.get('last', [])
+    unknown = [name for name in first + last if name not in {p.stem for p in paths}]
+    if unknown:
+        raise SystemExit(f'TOPIC_ORDER names topics with no file in {category}: ' + ', '.join(unknown))
+    def position(path):
+        if path.stem in first:
+            return (0, first.index(path.stem))
+        if path.stem in last:
+            return (2, last.index(path.stem))
+        return (1, 0)
+    return sorted(paths, key=position)  # stable: other topics stay in name order
+
+
 def rows(root):
     specs = spec_dir(root)
     present = sorted(p.name for p in specs.iterdir() if p.is_dir())
@@ -59,7 +83,7 @@ def rows(root):
     result = [HEADER]
     for category in categories:
         result.append([category, '', '', ''])
-        for path in sorted((specs / category).glob('*.lean')):
+        for path in topic_files(specs, category):
             source = path.read_text(encoding='utf-8')
             found = SPEC.findall(source)
             if len(found) != source.count('/--PRIMARY SPEC'):
