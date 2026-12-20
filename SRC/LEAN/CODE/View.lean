@@ -151,8 +151,10 @@ def refreshValues : Engine Sheet := do
     for c in [0:26] do
       let i := r*26+c
       let (direct,updated) := Incremental.display cache m.active i
-      let text := Presentation.shownFrom cache.book m.active i direct
+      -- Replace the cache before reading from it again, so that no second copy of it
+      -- is alive while `display` adds a result (that would copy every stored result).
       cache := updated
+      let text := Presentation.shownFrom cache.book m.active i direct
       row := row.push text
       next := next.push text
       if values[i]? != some text then changed := true
