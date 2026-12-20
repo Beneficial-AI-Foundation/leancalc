@@ -11,6 +11,9 @@ Using LeanCalc
 - Click a cell and type; Enter or Tab stores the entry, Escape cancels it. A
   formula starts with =, for example =A1+B1 or =SUM(A1:A10).
 - Help > User guide and shortcuts lists the keys and the supported functions.
+- To insert or delete a row or column, right-click a cell or a row or column
+  header (Control-click on a Mac), or use the Edit or Sheet menu. Each command
+  changes one row or column, at the top or left edge of the selection.
 - Ordinary arithmetic (+, -, multiplication and division) is exact: 0.1 + 0.2 is
   0.3. A value with no finite decimal, such as 1/3, is kept exactly; the General
   format shows it rounded to ten significant digits (0.3333333333), and the

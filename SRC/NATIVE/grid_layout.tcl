@@ -118,6 +118,7 @@ proc calcPaintText {} {
             }
             bind $w <Double-Button-1> {calcForwardText %W <Button-1> %x %y %s; if {!$::calcPicking} {calc begin}; break}
             bind $w <MouseWheel> {event generate .grid <MouseWheel> -delta %D -state %s; break}
+            foreach sequence [calcContextButtons] {bind $w $sequence {calcContextFrom %W %x %y; break}}
         }
         dict set used $w 1
         $w configure -background $bg
@@ -197,6 +198,71 @@ proc calcRelease {x y} {
         return 1
     }
     return [calcBodyRelease $x $y]
+}
+
+# The right-click menu (.gridMenu, filled by setupUI with the row and column commands).
+# A right-click on a cell or on a row or column header first selects what was clicked,
+# with the command a left click there sends, so that the menu acts on it. A click inside
+# the selection keeps the selection. On a Mac, Control-click is a right-click too.
+proc calcContextButtons {} {
+    if {[info commands ::tk] ne {} && [tk windowingsystem] eq {aqua}} {return {<Button-3> <Control-Button-1>}}
+    return {<Button-3>}
+}
+# Whether a cell is selected: it is the active cell, or it has the range tag, which marks
+# the selection when it has more than one cell. Columns count from 1.
+proc calcIsSelected {row column} {
+    if {$row eq $::calcRow && [format %c [expr {64+$column}]] eq $::calcColumn} {return 1}
+    return [.grid tag cell has range [list $row #$column]]
+}
+proc calcRowCount {} {
+    set rows [llength [.grid children {}]]
+    # A filter detaches the rows it hides; they are still rows of the sheet.
+    if {![catch {.grid detached} hidden]} {incr rows [llength $hidden]}
+    return $rows
+}
+# The selection command a right-click at x y sends first, as a list of words: {} when
+# what was clicked is already selected, and none where there is no cell or header
+# (the corner, a column divider, below the last row).
+proc calcContextSelection {x y} {
+    set region [.grid identify region $x $y]
+    set column [.grid identify column $x $y]
+    if {$region eq {separator}} {return none}
+    if {$region eq {heading}} {
+        if {$column in {{} #0}} {return none}
+        set c [string range $column 1 end]
+        if {[calcIsSelected 0 $c] && [calcIsSelected [expr {[calcRowCount]-1}] $c]} {return {}}
+        return [list headerselect column [expr {$c-1}] 0]
+    }
+    set row [.grid identify row $x $y]
+    if {$row eq {}} {return none}
+    if {$column eq {#0}} {
+        if {[calcIsSelected $row 1] && [calcIsSelected $row 26]} {return {}}
+        return [list headerselect row $row 0]
+    }
+    if {$region ne {cell} || $column eq {}} {return none}
+    set c [string range $column 1 end]
+    if {[calcIsSelected $row $c]} {return {}}
+    return [list select $row $c]
+}
+proc calcContextMenu {x y} {
+    # While a formula is being built on another sheet, a cell clicked there is added to
+    # the formula; selecting it would store the formula and go back to its own sheet.
+    if {[info exists ::calcAway] && $::calcAway} {return}
+    set selection [calcContextSelection $x $y]
+    if {$selection eq {none}} {return}
+    set ::calcDragMode none
+    if {$selection ne {}} {calc {*}$selection}
+    tk_popup .gridMenu [expr {[winfo rootx .grid]+$x}] [expr {[winfo rooty .grid]+$y}]
+}
+# A right-click on the cell editor or on painted text, which lie over the grid.
+proc calcContextFrom {widget x y} {
+    calcContextMenu [expr {$x+[winfo x $widget]}] [expr {$y+[winfo y $widget]}]
+}
+proc calcSetupContextMenu {} {
+    foreach sequence [calcContextButtons] {
+        bind .grid $sequence {calcContextMenu %x %y; break}
+        bind .grid.editor $sequence {calcContextFrom %W %x %y; break}
+    }
 }
 
 # Size and place the main window at start-up. The size is the one remembered
