@@ -100,7 +100,7 @@ def parseRef (s : String) : Option Ref := do
     let ar := cs.head? == some '$'
     if ar then cs := cs.tail
     let row ← (String.ofList cs).toNat?
-    if row == 0 || row > 1000 then none
+    if row == 0 || row > maxRows then none
     else some {sheet:=name, row:=row-1, col:=col.toNat-65, absCol:=ac, absRow:=ar}
 
 inductive Expr where
@@ -460,10 +460,10 @@ def referencesWithFuel (fuel : Nat) (b : Book) (si : Nat) (e : Phase2.Expr) : Li
     | 0 => []
     | fuel+1 => match namedExpr b n with | .ok e => referencesWithFuel fuel b si e | _ => []
   | .call _ args => args.attach.flatMap fun ⟨a, _⟩ => referencesWithFuel fuel b si a
-  | .ref r => match resolve b si r with | .ok (s,i) => [s*26000+i] | _ => []
+  | .ref r => match resolve b si r with | .ok (s,i) => [s*maxCells+i] | _ => []
   | .range a c =>
     match resolve b si a, resolve b si c with
-    | .ok (sa,ia),.ok (sc,ic) => if sa == sc then (rangeCells ia ic).map (sa*26000+·) else []
+    | .ok (sa,ia),.ok (sc,ic) => if sa == sc then (rangeCells ia ic).map (sa*maxCells+·) else []
     | _,_ => []
   | .neg e => referencesWithFuel fuel b si e
   | .bin _ a c => referencesWithFuel fuel b si a ++ referencesWithFuel fuel b si c
@@ -481,7 +481,7 @@ def graph (b : Book) : Std.HashMap Key (List Key) := Id.run do
   for si in [:b.size] do
     for (i,_) in b[si]!.cells.entries.toList do
       for dep in dependencies b si i do
-        reverse := reverse.insert dep ((si*26000+i)::(reverse[dep]?.getD []))
+        reverse := reverse.insert dep ((si*maxCells+i)::(reverse[dep]?.getD []))
   return reverse
 
 def isFormula (raw : String) : Bool := (trim raw).startsWith "="
@@ -531,10 +531,10 @@ where
 
 /-- Store, or with `none` remove, the known result of one cell. -/
 def setKnown (b : Book) (key : Key) (result : Option (Except String Value)) : Book :=
-  b.modify (key/26000) fun sheet => {sheet with cells := {sheet.cells with
+  b.modify (key/maxCells) fun sheet => {sheet with cells := {sheet.cells with
     known := match result with
-      | some result => sheet.cells.known.insert (key%26000) result
-      | none => sheet.cells.known.erase (key%26000)}}
+      | some result => sheet.cells.known.insert (key%maxCells) result
+      | none => sheet.cells.known.erase (key%maxCells)}}
 
 /-- The given cells in groups, so that cells which depend on each other in a circle are in
 one group and a group comes after the groups it depends on. `before` gives the cells a
@@ -590,12 +590,12 @@ def settleFrom (b : Book) (reverse : Std.HashMap Key (List Key)) : Book := Id.ru
   for si in [:b.size] do
     for (i,raw) in b[si]!.cells.entries.toList do
       if isFormula raw && !b[si]!.cells.known.contains i then
-        formulas := formulas.push (si*26000+i)
-        unknown := unknown.insert (si*26000+i)
+        formulas := formulas.push (si*maxCells+i)
+        unknown := unknown.insert (si*maxCells+i)
   let mut waiting : Std.HashMap Key Nat := {}
   let mut ready : Array Key := #[]
   for key in formulas do
-    let pending := ((dependencies b (key/26000) (key%26000)).filter unknown.contains).length
+    let pending := ((dependencies b (key/maxCells) (key%maxCells)).filter unknown.contains).length
     if pending == 0 then ready := ready.push key else waiting := waiting.insert key pending
   let mut work := b
   let mut position := 0
@@ -604,7 +604,7 @@ def settleFrom (b : Book) (reverse : Std.HashMap Key (List Key)) : Book := Id.ru
     if !(position < ready.size) then break
     let key := ready[position]!
     position := position+1
-    work := setKnown work key (some (cellValue work (key/26000) (key%26000)))
+    work := setKnown work key (some (cellValue work (key/maxCells) (key%maxCells)))
     for dependent in reverse[key]?.getD [] do
       if let some n := waiting[dependent]? then
         if n ≤ 1 then
@@ -615,7 +615,7 @@ def settleFrom (b : Book) (reverse : Std.HashMap Key (List Key)) : Book := Id.ru
   -- What is left is on a circle of references, or uses a cell that is.
   let left := formulas.filter waiting.contains
   let needs := left.foldl (init := ({} : Std.HashMap Key (List Key))) fun needs key =>
-    needs.insert key ((dependencies b (key/26000) (key%26000)).filter waiting.contains)
+    needs.insert key ((dependencies b (key/maxCells) (key%maxCells)).filter waiting.contains)
   let mut unfinished := Std.HashSet.ofArray left
   for key in left do work := setKnown work key (some (.error (waitingNote key)))
   for first in (circles left needs reverse).flatten do
@@ -626,8 +626,8 @@ def settleFrom (b : Book) (reverse : Std.HashMap Key (List Key)) : Book := Id.ru
     -- and every turn adds a cell to the stack or finishes one.
     for _ in [:2*left.size+1] do
       let key :: rest := stack | break
-      let si := key/26000
-      let needed := match parse (String.ofList (trim work[si]!.cells[key%26000]!).toList.tail) with
+      let si := key/maxCells
+      let needed := match parse (String.ofList (trim work[si]!.cells[key%maxCells]!).toList.tail) with
         | .error _ => none
         | .ok e => ((neededFirst 4096 work si e).run' 20000).toOption.join
       match needed with
@@ -640,7 +640,7 @@ def settleFrom (b : Book) (reverse : Std.HashMap Key (List Key)) : Book := Id.ru
       | none => pure ()
       unfinished := unfinished.erase key
       work := setKnown work key none
-      work := setKnown work key (some (cellValue work si (key%26000)))
+      work := setKnown work key (some (cellValue work si (key%maxCells)))
       stack := rest
   return work
 
@@ -684,7 +684,7 @@ def rewrite (raw : String) (f : Ref → Option Ref) (rangeF : Ref → Ref → Op
 def shifted (r : Ref) (dr dc : Int) : Option Ref := do
   let row := Int.ofNat r.row + (if r.absRow then 0 else dr)
   let col := Int.ofNat r.col + (if r.absCol then 0 else dc)
-  if row < 0 || row >= 1000 || col < 0 || col >= 26 then none
+  if row < 0 || row >= maxRows || col < 0 || col >= 26 then none
   else some {r with row:=row.toNat, col:=col.toNat}
 def shiftFormula (raw : String) (dr dc : Int) := rewrite raw (fun r => shifted r dr dc)
 
@@ -817,7 +817,7 @@ def validateBook (b : Book) : Except String Unit := do
       if o.kind == "chart" && (o.options.size != 1 || !["bar","line"].contains o.options[0]!) then throw "Invalid chart type."
       if o.kind == "image" && !validPNG o.data then throw "Images must contain bounded PNG data."
       if o.kind == "pivot" && (o.options.size != 4 || !["SUM","COUNT","AVERAGE","MIN","MAX"].contains o.options[3]! || o.options[1]!.toNat?.isNone || o.options[2]!.toNat?.isNone) then throw "Invalid pivot definition."
-    if (s.cells.size < 2600 || s.cells.size > 26000 || s.cells.size%26 != 0) || !s.cells.all validCell then throw "Invalid sheet dimensions or cell content."
+    if (s.cells.size < 2600 || s.cells.size > maxCells || s.cells.size%26 != 0) || !s.cells.all validCell then throw "Invalid sheet dimensions or cell content."
 structure SparseSheet where
   name : String
   rows : Nat
@@ -873,8 +873,8 @@ def decodeBook (text : String) : Except String (Book × Nat) := do
     let mut b := #[]
     for si in [:d.sheets.size] do
       let s := d.sheets[si]!
-      if s.rows < 100 || s.rows > 1000 then
-        throw s!"Sheet {s.name} has {s.rows} rows; LeanCalc allows 100 to 1,000."
+      if s.rows < 100 || s.rows > maxRows then
+        throw s!"Sheet {s.name} has {s.rows} rows; LeanCalc allows 100 to {countText maxRows}."
       if s.entries.size > s.rows*26 then throw s!"Sheet {s.name} lists more cells than it has."
       let mut cells := Sheet.blank (s.rows*26)
       let mut seen := Std.HashSet.emptyWithCapacity
@@ -903,6 +903,14 @@ def Model.sheet (m : Model) : Sheet := m.book[m.active]!.cells
 def updateBook (m : Model) (b : Book) (active : Nat) : Model :=
   if b == m.book then {m with active:=active}
   else {book:=b,active:=active,undo:=(m.toSnapshot::m.undo).take 100,redo:=[]}
+/-- Sheet > Add 1,000 more rows: the active sheet gets `addedRows` more empty rows, or
+the rows left before `maxRows`, as one Undo step. Refused when the sheet already has
+`maxRows` rows. -/
+def addRows (m : Model) : Except String Model := do
+  if m.sheet.size >= maxCells then
+    throw s!"This sheet already has {countText maxRows} rows, the most LeanCalc allows."
+  let cells := {m.sheet with size := min (m.sheet.size + addedRows*26) maxCells}
+  return updateBook m (m.book.set! m.active {m.book[m.active]! with cells := cells}) m.active
 def editCell (m : Model) (i : Nat) (v : String) : Model :=
   if m.sheet[i]? == some v then m else
   updateBook m (m.book.setIfInBounds m.active {m.book[m.active]! with cells:=put m.sheet i v}) m.active
@@ -1169,7 +1177,7 @@ def structureEdit (m : Model) (rows insert : Bool) (pos : Nat) : Except String M
   return updateBook m b m.active
 
 -- Strict CSV/TSV state machine, with quoted delimiters and embedded newlines.
-def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) (strict : Bool := false)
+def parseDelimited (text : String) (delimiter : Char) (rowLimit : Nat := 100) (strict : Bool := false)
     (plainQuote : List Char → Bool := fun _ => false) : Except String Table := do
   let mut rows : Table := #[]
   let mut row : Array String := #[]
@@ -1204,12 +1212,12 @@ def parseDelimited (text : String) (delimiter : Char) (maxRows : Nat := 100) (st
     -- Strict reading (delimiter detection only): a quotation mark inside a field is refused.
     else if c == '"' && strict then throw "Quote must begin a field."
     else field := field.push c
-    if field.length > 4096 || rows.size > maxRows || row.size > 26 then throw "Table exceeds sheet limits."
+    if field.length > 4096 || rows.size > rowLimit || row.size > 26 then throw "Table exceeds sheet limits."
   if quoted then throw "Unclosed quoted field."
   if !ended then
     if !validCell field then throw "Cell exceeds limits."
     rows := rows.push (row.push field)
-  if rows.size > maxRows || rows.any (fun r => r.size > 26) then throw "Table exceeds sheet limits."
+  if rows.size > rowLimit || rows.any (fun r => r.size > 26) then throw "Table exceeds sheet limits."
   return rows
 
 /-- Given what follows an opening quotation mark: does the quoted field have a closing
@@ -1227,8 +1235,8 @@ that begins a cell but not a whole quoted field, as in `"Best" seller`, is text.
 mark alone in its cell (a ditto mark), which could also be read as the start of a quoted
 field that begins with a tab or a line end; it is read that way only when just that
 reading gives rows of equal length. -/
-def parsePasted (text : String) (maxRows : Nat := 100) : Except String Table :=
-  let read := fun plain => parseDelimited text '\t' maxRows false plain
+def parsePasted (text : String) (rowLimit : Nat := 100) : Except String Table :=
+  let read := fun plain => parseDelimited text '\t' rowLimit false plain
   let even := fun (t : Table) => t.all fun row => row.size == (t[0]!).size
   let alone := fun (cs : List Char) => match cs with
     | [] => true
@@ -1244,9 +1252,11 @@ def encodeDelimited (table : Table) (delimiter : Char) : String :=
       if s.contains delimiter || s.contains '"' || s.contains '\r' || s.contains '\n' then
         "\"" ++ s.replace "\"" "\"\"" ++ "\"" else s)) ++ "\r\n"
 
+/-- Replace the active sheet's cells with a table of text. The sheet gets more rows if
+the table needs them, up to `maxRows`; it never gets fewer. -/
 def importCSV (m : Model) (text : String) (delimiter : Char) : Except String Model := do
-  let table ← parseDelimited text delimiter (m.sheet.size/26)
-  let mut s := Sheet.blank m.sheet.size
+  let table ← parseDelimited text delimiter maxRows
+  let mut s := Sheet.blank (max m.sheet.size (table.size*26))
   for row in [0:table.size] do
     for col in [0:table[row]!.size] do
       let raw := table[row]![col]!

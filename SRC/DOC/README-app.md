@@ -17,8 +17,13 @@ Using LeanCalc
   Fraction number format shows 1/3.
   Roots, logarithms, exponentials, trigonometry and non-integer powers are
   calculated in binary floating point and rounded to 15 significant digits.
-- A workbook has up to 32 sheets. A sheet has 100 rows, which Sheet > Expand to
-  1,000 rows extends to 1,000, and columns A to Z. A cell holds at most 4,096
+- A workbook has up to 32 sheets. A new sheet has 1,000 rows and columns A to Z.
+  Sheet > Add 1,000 more rows adds rows to the active sheet, up to 20,000; each
+  use is one Undo step. A sheet saved as .lcalc opens again with the rows it had;
+  .lcalc files from LeanCalc 0.7.2 and earlier often have 100 until you add more.
+  A sheet saved by LeanCalc as .xlsx or .ods opens again with its rows too, and with
+  at least 1,000. A .csv file, or a file from another program, opens with at least
+  1,000 rows, and more when the file has more. A cell holds at most 4,096
   characters.
 - LeanCalc's own files (.lcalc) keep exact values and everything in the workbook.
   LeanCalc also opens and saves .xlsx, .csv, .tsv and .txt files and a declared
@@ -55,6 +60,33 @@ Known limits
   not supported.
 - A custom function that calls itself inside IFERROR can make one recalculation
   take a very long time. Save your work before you define one.
+- Sheet size. The limit of 20,000 rows was measured: on a sheet of 20,000 rows with
+  every column filled, opening the .lcalc file, recalculating a column of formulas,
+  saving and storing an edit each took under 2 seconds of calculation on a Linux PC. The
+  time the window takes to draw the rows was not measured and comes on top.
+- A file with more than 1,000 rows on a sheet cannot be opened by LeanCalc 0.7.2
+  or earlier.
+- The file reader for .xlsx and .ods files has a size limit. A sheet saved by
+  LeanCalc with every column filled with short numbers opens at 1,880 rows and is
+  refused at 1,890; long text reaches the limit sooner (1,000 rows of 400-character
+  text is refused). A file over the limit is refused with a message and nothing is
+  opened; open it as CSV instead.
+- Saving .xlsx or .ods has a size limit of its own on Linux and Windows: it is
+  refused when one part of the file passes 16 MB. In .xlsx each sheet is a part; in
+  .ods the whole workbook is one. With every column filled with short numbers, that
+  is between 16,000 and 18,000 rows for .xlsx and between 5,500 and 6,000 rows for
+  .ods. The Mac app has no such limit when saving.
+- So LeanCalc can save an .xlsx or .ods file that it cannot open again, as
+  LeanCalc 0.7.2 already could with long text. When it does, it says so after saving:
+  "Saved, but this file is larger than LeanCalc can open again. Keep a .lcalc copy of
+  this workbook." It works this out from the reader's limits, not by opening the file;
+  it does not check .numbers files, which Numbers writes. Keep a .lcalc copy of a
+  large sheet.
+- SUM, or another function over a range, shows #LIMIT! when the range holds 19,999
+  or more numbers or formulas. Empty cells and text in the range do not count: SUM
+  over an empty column of 20,000 rows is 0.
+- Export PDF is refused ("Invalid PDF rows.") when the sheet has data below
+  row 1,000. For a longer sheet use Export HTML and print it from a browser.
 
 Licence: MIT (the file LICENSE in the Mac app; LeanCalc-LICENSE in the licenses folder
 on Linux and Windows). Problems can be reported in the repository's issues.

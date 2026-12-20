@@ -131,7 +131,7 @@ def run : IO Unit := do
   let c1 := filled (filled (Incremental.synchronize {} cross)) 1
   let cross2 := cross.set! 0 {cross[0]! with cells:=put cross[0]!.cells 0 "7"}
   let c2 := filled (Incremental.synchronize c1 cross2) 1
-  check "Cross-sheet edits invalidate cached dependents on another sheet" (c2.values[26000]! == some "15")
+  check "Cross-sheet edits invalidate cached dependents on another sheet" (c2.values[maxCells]! == some "15")
   let conditional := singleBook (put (put (put emptySheet 0 "0") 1 "10") 2 "=IF(A1,B1,3)")
   let c1 := filled (Incremental.synchronize {} conditional)
   let c2book := conditional.set! 0 {conditional[0]! with cells:=put (put conditional[0]!.cells 0 "1") 1 "12"}
@@ -225,5 +225,11 @@ def run : IO Unit := do
   check "Dependency-order calculation leaves cycles and errors as they were" (
     (List.range 6).all (fun k => cellDisplay (Incremental.settle awkward) 0 k == cellDisplay awkward 0 k) && cellDisplay awkward 0 0 == "#CYCLE!")
   calculatedOnce
+  -- A cell's stored result is filed under sheet * maxCells + cell: a cell below row 1,000
+  -- must not share its place with a cell on the next sheet.
+  let tall : Book := #[{name:="Tall",cells:=put (Sheet.blank (2000*26)) 26000 "=3+4"},{name:="Next",cells:=put emptySheet 0 "=2+3"}]
+  let (below, stored) := Incremental.display (Incremental.synchronize {} tall) 0 26000
+  let (next, _) := Incremental.display stored 1 0
+  check "A cell below row 1,000 and the first cell of the next sheet keep separate results" (below == "7" && next == "5")
   IO.println s!"{← AdvancedTests.count.get} Phase 3 checks passed."
 end Stage3Tests

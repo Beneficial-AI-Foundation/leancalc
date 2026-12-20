@@ -4,9 +4,14 @@ open Lean
 
 /- Phase 1: all spreadsheet semantics, persistence and UI commands live in Lean.
    The C bridge supplies Tcl/Tk widgets and atomic file replacement only. -/
-def rowCount : Nat := 100
+-- `rowCount`, `addedRows` and `maxRows` (sheet rows) are in State.lean.
 def colCount : Nat := 26
 def emptySheet : Sheet := Sheet.blank (rowCount * colCount)
+/-- A count with a comma between each group of three digits, as in 50,000. -/
+def countText (n : Nat) : String :=
+  let cs := (toString n).toList
+  String.ofList ((List.range cs.length).foldr (fun k acc =>
+    (if k != 0 && (cs.length-k)%3 == 0 then [',', cs[k]!] else [cs[k]!]) ++ acc) [])
 def trim (s : String) := s.trimAscii.toString
 def address (i : Nat) : String := String.singleton (Char.ofNat (65 + i % 26)) ++ toString (i / 26 + 1)
 def parseAddress (s : String) : Option Nat := do

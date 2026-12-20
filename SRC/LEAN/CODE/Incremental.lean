@@ -17,8 +17,8 @@ def synchronize (old : Cache) (b : Book) : Cache := Id.run do
   let mut queue : Array Key := #[]
   for si in [:b.size] do
     for (i,_) in old.book[si]!.cells.entries.toList ++ b[si]!.cells.entries.toList do
-      if old.book[si]!.cells[i]! != b[si]!.cells[i]! && !dirty.contains (si*26000+i) then
-        let k := si*26000+i
+      if old.book[si]!.cells[i]! != b[si]!.cells[i]! && !dirty.contains (si*maxCells+i) then
+        let k := si*maxCells+i
         dirty := dirty.insert k
         queue := queue.push k
   let mut position := 0
@@ -47,7 +47,7 @@ cache is for another workbook. -/
 def valuesFrom (cache : Cache) (b : Book) : Book := if cache.book == b then cache.book else settle b
 
 def display (cache : Cache) (si i : Nat) : String × Cache :=
-  let key := si*26000+i
+  let key := si*maxCells+i
   if cache.book[si]!.cells[i]! == "" then ("",cache) else
   match (cache.values[key]?.getD none) with
   | some value => (value,cache)

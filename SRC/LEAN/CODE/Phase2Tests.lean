@@ -1,7 +1,8 @@
 import CODE.Phase2
 open Lean Phase2
 namespace Phase2Tests
-private def sample : Sheet := put (put (put (put emptySheet 0 "1") 1 "2") 26 "3") 27 "4"
+-- A Phase 1 (LeanCalc-1) file always holds 100 rows.
+private def sample : Sheet := put (put (put (put (Sheet.blank 2600) 0 "1") 1 "2") 26 "3") 27 "4"
 initialize count : IO.Ref Nat ← IO.mkRef 0
 private def check (name : String) (ok : Bool) : IO Unit := do
   if !ok then throw <| IO.userError ("FAIL: " ++ name)
@@ -108,20 +109,22 @@ def run : IO Unit := do
   check "Insert column shifts formulas and their references" (columns.sheet[1]! == "10" && columns.sheet[2]! == "=SUM(B1:B3)" && cellDisplay columns.book 1 0 == "20")
   let columns ← must (structureEdit columns false false 0)
   check "Delete column reverses a prior empty insertion" (columns.sheet == structural.sheet && cellDisplay columns.book 1 0 == "20")
-  let edge : Model := {book:=singleBook (put emptySheet 2599 "keep")}
+  let edge : Model := {book:=singleBook (put emptySheet (rowCount*26-1) "keep")}
   check "Insertion cannot discard nonempty edge cells" (error (structureEdit edge true true 0) && error (structureEdit edge false true 0))
   check "Structural operation is one undo step" ((undoModel inserted).book == structural.book)
   let (migrated,active) ← must (decodeBook (encode sample))
   check "Phase 1 files migrate without losing cells" (migrated == singleBook sample && active == 0)
   let (roundtrip,active) ← must (decodeBook (encodeBook b 1))
   check "Phase 2 round-trip preserves sheets and active sheet" (roundtrip == b && active == 1)
-  check "Version and active-sheet validation" (error (decodeBook ((encodeBook b 0).replace "LeanCalc-2" "LeanCalc-99")) && error (decodeBook (encodeBook b 3)))
+  check "Version and active-sheet validation" (error (decodeBook ((encodeBook b 0).replace "\"LeanCalc-" "\"LeanCalc-9")) && error (decodeBook (encodeBook b 3)))
   check "Workbook format rejects duplicate names and invalid shapes" (error (decodeBook (encodeBook #[{},{}] 0)) && error (decodeBook (encodeBook #[{cells:=#["x"]}] 0)))
   let long := "{\"format\":\"LeanCalc-3\",\"active\":0,\"sheets\":[{\"name\":\"Data\",\"rows\":100,\"entries\":[[27,\"" ++ String.ofList (List.replicate 4097 'x') ++ "\"]],\"styles\":[],\"columns\":[]}]}"
   check "A file with an over-long cell is refused with the cell, the sheet and the limit"
     (decodeBook long matches .error "Cell B2 on sheet Data has 4097 characters; LeanCalc allows at most 4,096." &&
      decodeBook (long.replace (String.ofList (List.replicate 4097 'x')) "a\\u0000b") matches .error "Cell B2 on sheet Data contains a NUL character, which LeanCalc does not allow." &&
-     decodeBook (long.replace "\"rows\":100" "\"rows\":2000") matches .error "Sheet Data has 2000 rows; LeanCalc allows 100 to 1,000.")
+     (match decodeBook (long.replace "\"rows\":100" ("\"rows\":" ++ toString (maxRows+1))) with
+      | .error message => message == s!"Sheet Data has {maxRows+1} rows; LeanCalc allows 100 to {countText maxRows}."
+      | .ok _ => false))
   let csv ← must (parseDelimited "\uFEFFa,\"b,c\",\"d\"\"e\"\r\n1,\"two\nlines\",3\r\n" ',')
   check "CSV handles BOM quoted delimiters doubled quotes and newlines" (csv == #[#["a","b,c","d\"e"],#["1","two\nlines","3"]])
   check "CSV round-trip preserves embedded CR LF quotes and Unicode" ((parseDelimited (encodeDelimited #[#["λ","a\r\nb","\"",""],#["x,y","z","","tail"]] ',') ',').toOption == some #[#["λ","a\r\nb","\"",""],#["x,y","z","","tail"]])
@@ -178,5 +181,41 @@ def run : IO Unit := do
       let sheet := put emptySheet 0 formula
       cellDisplay (singleBook sheet) 0 0 == display sheet 0
   check "Phase 2 agrees with the Phase 1 arithmetic oracle across 308 cases" compatible
+  -- Sheet > Add 1,000 more rows, and files saved by LeanCalc 0.7.2.
+  let fresh : Model := {book:=singleBook emptySheet}
+  let grown ← must (addRows fresh)
+  let twice ← must (addRows grown)
+  check "Add rows gives the sheet 1,000 more rows each time, each one Undo step"
+    (fresh.sheet.size == rowCount*26 && grown.sheet.size == (rowCount+addedRows)*26 &&
+     twice.sheet.size == (rowCount+2*addedRows)*26 && (undoModel twice).book == grown.book && (undoModel grown).book == fresh.book)
+  let nearly ← must (addRows {book:=singleBook (put (Sheet.blank ((maxRows-1)*26)) 0 "kept")})
+  check "Add rows stops at the most rows a sheet can have" (nearly.sheet.size == maxCells && nearly.sheet[0]! == "kept")
+  check "Add rows is refused, with a message, once the sheet has the most rows"
+    (match addRows nearly with
+      | .error message => message == s!"This sheet already has {countText maxRows} rows, the most LeanCalc allows."
+      | .ok _ => false)
+  let mut opened := #[]
+  for name in ["SRC/examples/Getting-started.lcalc", "SRC/examples/Phase2-workbook.lcalc",
+      "SRC/fixtures/lcalc-0.7.2/version3-100-rows.lcalc", "SRC/fixtures/lcalc-0.7.2/version4-100-rows.lcalc"] do
+    opened := opened.push (← must (decodeBook (← IO.FS.readFile name)))
+  let formatOf := fun (text : String) => (Json.parse text).toOption.bind fun j => (j.getObjValAs? String "format").toOption
+  let (old, oldActive) := opened[1]!
+  check "Files from LeanCalc 0.7.2 (versions 1 to 4) open with their 100 rows and save back the same"
+    (opened.all (·.1.all (·.cells.size == 2600)) &&
+     (opened.toList.drop 1).all (fun (b,a) => (decodeBook (encodeBook b a)).toOption.map (·.1) == some b) &&
+     formatOf (encodeBook old oldActive) == some "LeanCalc-2")
+  let oldModel : Model := {book:=old, active:=oldActive}
+  let oldGrown ← must (addRows oldModel)
+  check "Add rows gives a 100-row sheet from LeanCalc 0.7.2 1,000 more rows and keeps its cells"
+    (oldGrown.sheet.size == (100+addedRows)*26 && oldGrown.sheet.entries.toList == oldModel.sheet.entries.toList)
+  let long : Book := #[{name:="Long",cells:=put (put (Sheet.blank (5000*26)) 0 "1") (4999*26) "=A1+1"}]
+  check "A file with more than 1,000 rows opens with all its rows"
+    (match decodeBook (encodeBook long 0) with
+      | .ok (b,_) => b[0]!.cells.size == 5000*26 && cellDisplay b 0 (4999*26) == "2"
+      | .error _ => false)
+  let csvRows := String.intercalate "\n" ((List.range 1500).map fun k => toString (k+1))
+  let csvGrown ← must (importCSV fresh csvRows ',')
+  check "CSV import gives the sheet the rows the file needs"
+    (csvGrown.sheet.size == 1500*26 && csvGrown.sheet[1499*26]! == "1500" && (undoModel csvGrown).book == fresh.book)
   IO.println s!"{← count.get} Phase 2 checks passed."
 end Phase2Tests

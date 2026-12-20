@@ -165,8 +165,6 @@ def decode (root : Node) : Except String Book := do
   if tables.isEmpty || tables.length > 32 then throw "ODS needs 1 to 32 sheets."
   let mut book := #[]
   for table in tables do
-    let mut cells := Sheet.blank 26000
-    let mut styles := #[]
     let mut columns := #[]
     let mut columnIndex := 0
     for c in descendants table "table:table-column" do
@@ -187,8 +185,11 @@ def decode (root : Node) : Except String Book := do
         for col in [columnIndex:min 26 (columnIndex+count)] do
           columns := columns.push {column:=col,width:=width,alignment:=if align == "center" then "center" else if align == "end" || align == "right" then "e" else "w"}
       columnIndex := columnIndex+count
+    -- The cells are read first and placed once the sheet's rows are known, so that where
+    -- a cell comes in the file never decides whether it is kept. A block is a cell
+    -- repeated over rows and columns: top row, rows, left column, columns, text, style.
+    let mut blocks : Array (Nat × Nat × Nat × Nat × String × String) := #[]
     let mut row := 0
-    let mut bottom := 0
     for r in descendants table "table:table-row" do
       let repeatRows ← repeated r "table:number-rows-repeated"
       let mut column := 0
@@ -211,19 +212,29 @@ def decode (root : Node) : Except String Book := do
             let value := attr c "office:string-value" text
             pure (if (trim value).startsWith "=" || value.startsWith "'" || (MathFunctions.literal value).isSome then "'"++value else value)
           | _ => throw ("Unsupported ODS cell type: "++kind)
-        if raw != "" && (row+repeatRows > 1000 || column+repeatCols > 26) then throw "ODS data exceeds 1,000 rows or 26 columns."
+        if raw != "" && (row+repeatRows > maxRows || column+repeatCols > 26) then throw s!"ODS data exceeds {countText maxRows} rows or 26 columns."
         if !validCell raw then throw "ODS cell exceeds text limit."
-        for rr in [row:min 1000 (row+repeatRows)] do
-          for cc in [column:min 26 (column+repeatCols)] do
-            let i := rr*26+cc
-            if raw != "" then cells := cells.set! i raw; bottom := max bottom (rr+1)
-            if attr c "table:style-name" != "" then
-              styles := styles.push (← readStyle root (attr c "table:style-name") i)
-              bottom := max bottom (rr+1)
+        let style := attr c "table:style-name"
+        if (raw != "" || style != "") && column < 26 then
+          blocks := blocks.push (row,repeatRows,column,repeatCols,raw,style)
         column := column+repeatCols
       row := row+repeatRows
-    let rows := max 100 bottom
-    cells := cells.extract 0 (rows*26)
+    -- The sheet has at least `rowCount` rows, and every row that holds text. It also has
+    -- every row of formatting that ends by row `maxRows`, as a formatted cell in an .xlsx
+    -- file gives its row, and every row the file has, empty ones included, when they are
+    -- at most `maxRows` (LeanCalc ends a longer sheet with its empty rows, `content`).
+    -- Formatting that a program repeats to the end of a longer sheet of its own does not
+    -- make the sheet longer; it is kept down to the sheet's last row.
+    let rows := blocks.foldl (fun n (top,count,_,_,raw,_) =>
+      if raw != "" || top+count ≤ maxRows then max n (top+count) else n) (max rowCount (if row ≤ maxRows then row else 0))
+    let mut cells := Sheet.blank (rows*26)
+    let mut styles := #[]
+    for (top,count,left,width,raw,style) in blocks do
+      for rr in [top:min rows (top+count)] do
+        for cc in [left:min 26 (left+width)] do
+          let i := rr*26+cc
+          if raw != "" then cells := cells.set! i raw
+          if style != "" then styles := styles.push (← readStyle root style i)
     book := book.push {name:=attr table "table:name",cells:=cells,styles:=styles,columns:=columns}
   validateBook book
   return book
@@ -288,6 +299,13 @@ def content (book : Book) : Except String String := do
           let paragraphs := String.join ((text.splitOn "\n").map (fun line => "<text:p>"++textXML line++"</text:p>"))
           xml := xml ++ "<table:table-cell"++style++f++attrs++">"++paragraphs++"</table:table-cell>"
       xml := xml ++ "</table:table-row>"
+    -- A sheet of more than `rowCount` rows ends with its empty rows, so that LeanCalc
+    -- opens the file again with all of them (`decode`).
+    let rows := sheet.cells.size/26
+    if rows > rowCount && rows > rect.bottom+1 then
+      let more := rows-(rect.bottom+1)
+      xml := xml ++ "<table:table-row" ++ (if more > 1 then " table:number-rows-repeated=\""++toString more++"\"" else "") ++
+        "><table:table-cell" ++ (if rect.right > 0 then " table:number-columns-repeated=\""++toString (rect.right+1)++"\"" else "") ++ "/></table:table-row>"
     xml := xml ++ "</table:table>"
   return xml ++ "</office:spreadsheet></office:body></office:document-content>"
 

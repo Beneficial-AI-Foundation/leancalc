@@ -184,8 +184,8 @@ def new_session_starts_empty : Prop :=
 /-- Vocabulary for the next promise: every result LeanCalc has stored for later reuse
 equals what a full recalculation of the stored workbook would give. -/
 def FreshResults (cache : Incremental.Cache) : Prop :=
-  ∀ (sheet cell : Nat) (shown : String), cell < 26000 →
-    cache.values[sheet*26000+cell]? = some (some shown) →
+  ∀ (sheet cell : Nat) (shown : String), cell < maxCells →
+    cache.values[sheet*maxCells+cell]? = some (some shown) →
     shown = Phase2.cellDisplay cache.book sheet cell
 
 /-- Vocabulary: what a full recalculation shows for one cell. -/
@@ -205,7 +205,7 @@ for the formulas that use it. That the noted results are right is tested, not pr
 -/
 def reused_results_match_full_recalculation : Prop :=
   (∀ (cache : Incremental.Cache) (sheet cell : Nat)
-      (inSheet : cell < 26000) (fresh : FreshResults cache),
+      (inSheet : cell < maxCells) (fresh : FreshResults cache),
       (Incremental.display cache sheet cell).1 = fullRecalculation cache.book sheet cell ∧
       (Incremental.display cache sheet cell).2.book = cache.book ∧
       FreshResults (Incremental.display cache sheet cell).2) ∧
