@@ -118,9 +118,9 @@ def main():
     tree = ast.parse((SOURCE/'TOOLS/build.py').read_text())
     info_node = next(n.value for n in ast.walk(tree) if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='info' for t in n.targets))
     info = ast.literal_eval(info_node)
-    # No generated icon/manual is an input: those would require additional tools.
-    info.pop('CFBundleIconFile',None)
-    for entry in info.get('CFBundleDocumentTypes',[]): entry.pop('CFBundleTypeIconFile',None)
+    # The icon is the committed SRC/assets/LeanCalc.icns (python3 SRC/TOOLS/build_icon.py makes it
+    # from SRC/assets/LeanCalc.png, the Linux icon), so no icon tool runs here.
+    shutil.copyfile(SOURCE/'assets/LeanCalc.icns', resources/'LeanCalc.icns')
     (contents/'Info.plist').write_bytes(plistlib.dumps(info,sort_keys=True))
     shutil.copyfile(ROOT/'LICENSE', resources/'LICENSE')
     shutil.copyfile(SOURCE/'DOC/README-app.md', resources/'README.md')
