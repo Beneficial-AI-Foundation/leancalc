@@ -4226,6 +4226,17 @@ list: the widths are the file's own). While a cell is picked on another sheet,
 the cell-name box now keeps naming the formula's home cell; it used to say A1.
 Two checks were added (667 in all); the desktop suite has 65.
 
+\subsection{Release 0.7.3, build 19 (20 December 2026): Mac icon, row and column menus, plainer claims}
+Changes from Max Tegmark's review of 0.7.2. The Mac app has its own icon in
+Finder, the Dock and its windows: \code{SRC/assets/LeanCalc.icns} is committed
+and the Mac packaging copies it into the bundle (pull request 44). Insert row,
+Delete row, Insert column and Delete column are on a right-click (Control-click
+on a Mac) on a cell, a row header or a column header, and at the end of the Edit
+menu (pull request 45). The certificate lists the camera and microphone claim
+first and says that it is about macOS only (pull request 46), and the English
+descriptions of all 62 claims were rewritten so that they claim no more than
+their Lean statements (pull request 48). No Lean statement or proof changed.
+
 \subsection{Release 0.7.2, build 18 (18 December 2026): times and durations in XLSX files}
 Pull request 37 of the public repository (Wojciech Woloszyn, fixes issue 34)
 keeps cells with a time or duration format in an XLSX file out of the date
