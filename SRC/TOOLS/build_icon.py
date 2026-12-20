@@ -14,14 +14,19 @@ def build_icon(destination):
         for scale in (1, 2):
             pixels = points * scale
             name = f'icon_{points}x{points}' + ('@2x' if scale == 2 else '') + '.png'
-            result = subprocess.run(['/usr/bin/sips', '-z', str(pixels), str(pixels), str(source),
-                                     '--out', str(iconset / name)], capture_output=True)
-            if result.returncode:
+            try:
+                result = subprocess.run(['/usr/bin/sips', '-z', str(pixels), str(pixels), str(source),
+                                         '--out', str(iconset / name)], capture_output=True)
+                failed = result.returncode != 0
+            except FileNotFoundError:
+                # No sips (not macOS): resize with Pillow instead.
+                failed = True
+            if failed:
                 # sips uses a system temporary directory even when TMPDIR is
                 # supplied; that directory may be outside a managed workspace.
                 from PIL import Image
                 with Image.open(source) as artwork:
-                    artwork.resize((pixels, pixels), Image.Resampling.LANCZOS).save(iconset / name)
+                    artwork.resize((pixels, pixels), getattr(Image, 'Resampling', Image).LANCZOS).save(iconset / name)
     # Always write the standard PNG-based ICNS container ourselves. iconutil is
     # not used: where it works it stores the two smallest sizes in an older
     # non-PNG form, so the result would depend on the machine and would not
@@ -41,3 +46,8 @@ def build_icon(destination):
         chunks.append(kind + struct.pack('>I', len(data) + 8) + data)
     payload = b''.join(chunks)
     Path(destination).write_bytes(b'icns' + struct.pack('>I', len(payload) + 8) + payload)
+
+if __name__ == '__main__':
+    # Writes SRC/assets/LeanCalc.icns, which the release packaging copies into the app.
+    import sys
+    build_icon(sys.argv[1] if len(sys.argv) > 1 else ROOT / 'SRC/assets/LeanCalc.icns')
