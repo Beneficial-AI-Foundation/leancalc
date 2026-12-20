@@ -15,10 +15,10 @@ set_option linter.unusedVariables false
 namespace LeanCalcSpec
 
 /--PRIMARY SPEC
-Once a formula has been read as arithmetic using only numbers, +, -, multiplication and
-division, with no division by zero, its result does not depend on anything else in the
-workbook: changing other cells or sheets cannot change it. The calculation limits must
-allow it to finish.
+Once LeanCalc has read it, a formula of numbers using only +, -, multiplication and
+division, with no division by zero, gives the same result whatever else is in your
+workbook, within the calculation limits. Changing other cells or sheets cannot change it.
+The promise covers the calculation, not how LeanCalc reads what you typed.
 -/
 def plain_arithmetic_ignores_rest_of_workbook : Prop :=
   ∀ {e q depth cost} (h : Exact e q depth cost)
