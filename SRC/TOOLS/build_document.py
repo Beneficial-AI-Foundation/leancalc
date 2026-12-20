@@ -89,8 +89,8 @@ def main():
     layout = subprocess.run(['/usr/bin/tclsh', str(ROOT/'SRC/TEST/check_grid_layout.tcl')], cwd=ROOT, check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/text-rendering-test-results.log').write_text(layout.stdout)
     layout_names = [line.removeprefix('PASS: ') for line in layout.stdout.splitlines() if line.startswith('PASS: ')]
-    if len(layout_names) != 9:
-        raise RuntimeError(f'Expected 9 text-rendering adapter checks, got {len(layout_names)}')
+    if len(layout_names) != 17:
+        raise RuntimeError(f'Expected 17 text-rendering and right-click adapter checks, got {len(layout_names)}')
     extra_names.extend(layout_names)
     formats = subprocess.run([sys.executable, str(ROOT/'SRC/TEST/check_file_formats.py')], cwd=ROOT, check=True, capture_output=True, text=True)
     (ROOT/'SRC/TEST/file-format-test-results.log').write_text(formats.stdout)

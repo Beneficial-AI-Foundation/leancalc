@@ -453,7 +453,10 @@ block; a cross-sheet move adds the original sheet qualifier when needed. The
 range-splitting restriction above prevents an ambiguous partial range move.
 
 The Sheet menu inserts or deletes one row/column at the selection's top/left
-edge. Every sheet's references follow the structural change, regardless of dollar
+edge. The Edit menu ends with the same four commands, and so does the menu that
+a right-click (Control-click on a Mac) on a cell or a row or column header shows.
+The right-click first selects that cell, row or column, as a left click does,
+unless it is already inside the selection. Every sheet's references follow the structural change, regardless of dollar
 anchors. Deleted single-cell targets become \texttt{\#REF!}. Ranges shrink on deletion,
 expand when insertion is inside the range, and become \texttt{\#REF!} if no cells
 remain. Insertion before the first range cell shifts the whole range. The grid
@@ -594,7 +597,8 @@ Edit: Cut / Copy / Paste cells & Rectangular clipboard. Cmd+X / Cmd+C / Cmd+V.\\
 Edit: Clear cells & Clear the selection. Delete or Backspace when navigating.\\
 Edit: Fill Down / Right & Repeat first row/column with adjusted references. Cmd+D / Cmd+R.\\
 Sheet: Add / Rename / Delete & Manage named sheets; all undoable. The + button adds a sheet.\\
-Sheet: Insert/Delete row/column & One structural change at the selection's top/left edge.\\
+Sheet or Edit: Insert/Delete row/column & One structural change at the selection's top/left edge.\\
+Right-click a cell or header & Insert/Delete row/column. Selects the clicked cell, row or column first, unless it is already selected. Control-click on a Mac.\\
 Insert & Names, charts, PNG images, pivot tables, custom functions and object management.\\
 Data & Validation, conditional formats, pivot refresh, function packs, find, sort and filter.\\
 Format & Numeric/date display, fonts, column widths and alignment.\\
@@ -2037,11 +2041,11 @@ done.
 \end{itemize}
 
 \section{Unit tests}\label{sec:unit-tests}
-There are \textbf{687 named automated checks}: the original 61 baseline
+There are \textbf{700 named automated checks}: the original 61 baseline
 checks, 17 editing-interaction checks, 12 display-cache checks, 92 Phase 2 engine
 checks, 23 Phase 2 command-handler checks, 31 formula-picking checks, 23 saving/tab
-checks, 83 math checks, 52 Phase 3 checks, 21 ODS checks, 21 Phase 3 interaction checks, 82 Phase 5 checks, and 14 Phase 5
-interaction checks, 18 document-open checks, 34 file/formatting checks, 18 independent XLSX and PDF checks, 15 checked-persistence checks, 34 range/shortcut checks, 5 screenshot-reconstruction round-trip checks, 22 grid-layout checks, and 9 text-rendering adapter checks. A named check can contain several
+checks, 83 math checks, 52 Phase 3 checks, 21 ODS checks, 21 Phase 3 interaction checks, 87 Phase 5 checks, and 14 Phase 5
+interaction checks, 18 document-open checks, 34 file/formatting checks, 18 independent XLSX and PDF checks, 15 checked-persistence checks, 34 range/shortcut checks, 5 screenshot-reconstruction round-trip checks, 22 grid-layout checks, and 17 text-rendering and right-click adapter checks. A named check can contain several
 assertions. One differential check compares the new engine with the original
 arithmetic engine across 308 inputs. These are finite tests, not formal proofs.
 
@@ -3433,11 +3437,11 @@ Low & -- & \textbf{(Won't fix: widths come from the file.)} \textbf{Values are c
 \begin{longtable}{@{}P{0.11\linewidth}P{0.62\linewidth}P{0.21\linewidth}@{}}
 \reqhead\endfirsthead
 \reqhead\endhead
-Easy & \textbf{Right-click menus} on cells, row and column headers and sheet tabs (cut, copy, paste, insert or delete rows, Format Cells, sort). Right-clicking a LeanCalc cell does nothing. & LO, Nu, GS, XL\\
+Easy & \specproved{(Started 20 December 2026: a right-click on a cell or a row or column header offers Insert/Delete row/column.)} \textbf{Right-click menus} on cells, row and column headers and sheet tabs (cut, copy, paste, insert or delete rows, Format Cells, sort). Still missing: cut, copy, paste, Format Cells, sort, and a menu on sheet tabs. & LO, Nu, GS, XL\\
 Easy & \textbf{Selection summary in the status bar}: Sum, Average, Count, Min and Max of the selected cells. LeanCalc's status bar shows only the active cell's value. & LO (Average, Sum), Nu (Sum, Average, Min, Max, CountA), GS (Sum; click for Average, Min, Max, Count), XL\\
 Easy & \textbf{Right-align numbers by default} in General format and left-align text, so numbers and text can be told apart at a glance. LeanCalc left-aligns typed numbers. & LO, Nu, GS, XL\\
 Easy & \textbf{Cycle reference types} (\code{A1}, \code{$A$1}, \code{A$1}, \code{$A1}) with one key while editing a formula: F4 in LibreOffice and Sheets, Cmd+T in Excel for Mac. & LO (F4), GS (Fn+F4), XL\\
-Easy & \textbf{Shortcuts for inserting and deleting rows and columns}, and the same commands in the right-click menu. LeanCalc's Sheet menu items have no shortcuts. & LO (Cmd+Plus, Cmd+Minus), Nu (Option+Cmd+Delete), GS (Option+Cmd+=, Option+Cmd+Minus), XL\\
+Easy & \textbf{Shortcuts for inserting and deleting rows and columns}, and the same commands in the right-click menu. \specproved{(The right-click menu has them since 20 December 2026.)} LeanCalc's menu items for them have no shortcuts. & LO (Cmd+Plus, Cmd+Minus), Nu (Option+Cmd+Delete), GS (Option+Cmd+=, Option+Cmd+Minus), XL\\
 Easy & \textbf{Standard Mac close prompt} with \emph{Save}, \emph{Don't Save} and \emph{Cancel} buttons. LeanCalc asks ``Save changes to this workbook?'' with Yes/No/Cancel. & LO, Nu, XL (GS saves every change automatically)\\
 Easy & \textbf{Window menu} (Minimize, Zoom, list of open workbooks), as every Mac app has. LeanCalc's menu bar has no Window menu. & LO, Nu, XL\\
 Easy & \textbf{Find and Replace in the Edit menu}, with Cmd+F. LeanCalc puts Find in the Data menu and has no Replace. Replace on the active sheet is the easy part; workbook-wide search is moderate. & LO (Option+Cmd+F), Nu, GS (Shift+Cmd+H), XL\\
@@ -3522,8 +3526,8 @@ writes, a command in a terminal, or the app's desktop suite
 (\code{--gui-self-test}), which opens the real window and sends it clicks and
 keys. These checks show that a feature works. They do not show that it looks
 right, so each still deserves a look by hand before release. The table has
-42 entries, in the priority order of the full list; nothing
-in it is started.
+42 entries, in the priority order of the full list; only the
+right-click menu is started.
 
 \begingroup\small
 \begin{longtable}{@{}P{0.08\linewidth}P{0.09\linewidth}P{0.36\linewidth}P{0.38\linewidth}@{}}
@@ -3533,7 +3537,7 @@ High & Easy & \textbf{Right-align numbers by default} & Headless layout test rea
 High & Easy & \textbf{Selection summary in the status bar (Sum, Average, Count, Min, Max)} & Unit test of the summary; desktop suite reads the status bar.\\
 High & Easy & \textbf{Cycle reference types with one key (A1, \$A\$1, A\$1, \$A1)} & Unit test of the text change; desktop suite presses the key.\\
 High & Easy & \textbf{Shortcuts for inserting and deleting rows and columns} & Desktop suite sends the shortcuts and reads the workbook.\\
-High & Easy & \textbf{Right-click menus on cells, headers and sheet tabs} & Desktop suite opens each menu and runs its commands. How the menu looks is not checked.\\
+High & Easy & \specproved{(Started 20 December 2026: cells and headers, Insert/Delete row/column.)} \textbf{Right-click menus on cells, headers and sheet tabs} & Desktop suite opens each menu and runs its commands. How the menu looks is not checked. So far only a headless adapter test (\code{SRC/TEST/check_grid_layout.tcl}) checks what a right-click selects and where the menu opens.\\
 High & Easy & \textbf{Find and Replace in the Edit menu, with Cmd+F} & Unit tests of Replace; desktop suite for the menu and shortcut.\\
 High & Easy & \textbf{Open Recent submenu} & Headless test with a temporary settings folder. Writes a second settings file, like the window size.\\
 High & Moderate & \textbf{Everyday functions still missing (COUNTIFS, SUMIFS, TODAY, NOW, TEXT, XLOOKUP and others)} & Unit tests against worked examples. TODAY and NOW need a new clock tool.\\
@@ -3760,7 +3764,7 @@ Google Sheets (doc.) & File, Edit, View, Insert, Format, Data, Tools, Extensions
 \begingroup\small
 \begin{longtable}{@{}P{0.14\linewidth}P{0.16\linewidth}P{0.19\linewidth}P{0.19\linewidth}P{0.19\linewidth}@{}}
 \toprule\textbf{Behavior} & \textbf{LeanCalc} & \textbf{LibreOffice Calc} & \textbf{Numbers} & \textbf{Google Sheets (doc.)}\\\midrule\endhead
-Right-click on a cell & Nothing happens & Menu: cut/copy/paste, Paste Special, insert/delete, merge, comment, Format Cells, AutoFill & Menu: freeze headers, add/delete rows and columns, sort, filter, merge, cut/copy/paste & Menu: insert, delete (shift left or up), clear, hide; also Shift+Cmd+\textbackslash\\
+Right-click on a cell & Menu: insert/delete row and column & Menu: cut/copy/paste, Paste Special, insert/delete, merge, comment, Format Cells, AutoFill & Menu: freeze headers, add/delete rows and columns, sort, filter, merge, cut/copy/paste & Menu: insert, delete (shift left or up), clear, hide; also Shift+Cmd+\textbackslash\\
 Status bar with a range selected & Active cell and its value only & Average and Sum; selected rows and columns & Sum, Average, Min, Max, CountA (chosen from a menu) & ``Sum'' at bottom right; click for Average, Minimum, Maximum, Count, Count numbers\\
 Typing a number & Left-aligned & Right-aligned & Right-aligned & Right-aligned\\
 Typing a word already in the column & No suggestion & AutoInput completes it & Completes it & Autocomplete (can be turned off)\\

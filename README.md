@@ -101,7 +101,7 @@ Generated apps and build files are intentionally excluded from Git.
 
 Tests and documentation
 -----------------------
-The current local build passes 692 named automated checks, including 18
+The current local build passes 700 named automated checks, including 18
 file-opening checks and 51 file-format/formatting checks and 15 checked-persistence checks. For a standalone recheck and PDF build:
 
 ```
@@ -245,7 +245,7 @@ primary catalogue does not import them. All 78 combined or supporting statements
 VeriApps release preparation
 ----------------------------
 See veriapps-build.toml and SRC/TOOLS/packaging/READINESS.txt for the offline recipes,
-and validation results. The same 692 automated checks run in all three recipes.
+and validation results. The same 700 automated checks run in all three recipes.
 A further check drives the real window of an unpacked Linux or Windows build:
 
 ```
