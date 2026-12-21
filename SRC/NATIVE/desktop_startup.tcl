@@ -4,6 +4,8 @@
 # Mac habit of hiding the window on Close. When the window is ready, calcDesktopAdapt gives
 # it the keys, texts and closing behaviour of Linux and Windows.
 rename calcDocumentsReady calcDocumentsReadyMac
+# The folder of native-startup.tcl (lib\ on Windows), which also holds icon.png on Windows.
+set ::calcDesktopFolder [file dirname [file normalize [info script]]]
 proc calcDocumentsReady {} {
     # Without Tk there is no window: the headless checks use the Mac key table as it is.
     if {[info commands ::tk] ne {}} {calcDesktopAdapt}
@@ -41,6 +43,9 @@ proc calcDesktopClose {} {
 }
 proc calcDesktopAdapt {} {
     set windows [expr {[tk windowingsystem] eq {win32}}]
+    # Windows: the LeanCalc icon in the title bar and the taskbar, for every window.
+    set icon [file join $::calcDesktopFolder icon.png]
+    if {$windows && [file exists $icon]} {catch {wm iconphoto . -default [image create photo -file $icon]}}
     # Command is Alt/Meta on X11, where Alt belongs to the window manager and the menus, and
     # is Control itself on Windows. Remove the Mac copies and set the Control keys last.
     if {!$windows} {

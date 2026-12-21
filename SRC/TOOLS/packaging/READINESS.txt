@@ -82,6 +82,10 @@ libraries from source and runs the same build_desktop.py. zlib and libtommath ar
 compiled into tcl90.dll instead of using the prebuilt DLLs in the Tcl archive.
 build_desktop.py stops if a program file needs a DLL that is neither in the folder
 nor part of Windows. No program file carries a link time.
+LeanCalc.exe carries the icon SRC/assets/LeanCalc.ico (resource 1, compiled from
+SRC/NATIVE/windows_icon.rc with windres), and the window sets lib\icon.png
+(SRC/assets/LeanCalc-256.png) with wm iconphoto. Both files are made from
+SRC/assets/LeanCalc.png by SRC/TOOLS/build_windows_icon.py and committed.
 
 Native code on Linux and Windows
 --------------------------------

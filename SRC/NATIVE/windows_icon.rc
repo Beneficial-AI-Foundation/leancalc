@@ -1,0 +1,4 @@
+/* The icon of LeanCalc.exe on Windows (Explorer, Start menu, taskbar). Compiled by
+   SRC/TOOLS/packaging/build_desktop.py with windres, run in this folder.
+   The .ico is made by SRC/TOOLS/build_windows_icon.py. */
+1 ICON "../assets/LeanCalc.ico"

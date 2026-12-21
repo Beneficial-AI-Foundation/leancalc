@@ -160,6 +160,8 @@ def build_windows(lean, work, generated, sysroot):
     for name in dlls:
         shutil.copyfile(tcltk/'bin'/name, tree/name)
     copy_scripts(tcltk, resources)
+    # desktop_startup.tcl sets it as the icon of every window
+    shutil.copyfile(SOURCE/'assets/LeanCalc-256.png', resources/'icon.png')
     # Lean's Windows toolchain has no C library headers. The C files are compiled with Lean's
     # clang and the MinGW-w64 headers of the toolchain that built Tcl/Tk; leanc then compiles
     # the generated C and links everything.
@@ -173,6 +175,10 @@ def build_windows(lean, work, generated, sysroot):
             '-DLIBXML_STATIC', '-DLIBARCHIVE_STATIC', '-I', lean/'include', '-I', tcltk/'include',
             '-I', c/'include', '-I', c/'include/libxml2', '-c', SOURCE/'NATIVE'/name, '-o', target)
         objects.append(target)
+    # The program's icon (resource 1), which Explorer, the Start menu and Tk's windows use.
+    icon = work/'windows_icon.o'
+    run(sysroot/'bin/windres.exe', '-i', 'windows_icon.rc', '-O', 'coff', '-o', icon, cwd=SOURCE/'NATIVE')
+    objects.append(icon)
     binary = tree/'LeanCalc.exe'
     run(lean/'bin/leanc.exe', '-O2', '-g0', *maps, '-o', binary, *generated, *objects,
         c/'lib/libxml2.a', c/'lib/libarchive.a', c/'lib/libz.a',
