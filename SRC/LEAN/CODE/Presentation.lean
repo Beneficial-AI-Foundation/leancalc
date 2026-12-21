@@ -61,7 +61,7 @@ def formatted (s : NamedSheet) (i : Nat) (value : String) : String := Id.run do
   return match fmt with
     | "date" =>
       -- A time of day is a fraction of a day; the date is the whole part.
-      let day := q.floor
+      let day := q.floor + calendarOffset s.date1904
       if day < 2 || day > dateSerial 9999 12 31 then "#NUM!" else
       let (y,m,d) := serialDate day.toNat
       let pad := fun n => (if n < 10 then "0" else "") ++ toString n

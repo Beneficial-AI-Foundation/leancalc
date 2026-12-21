@@ -117,7 +117,7 @@ def createPivot (m : Model) (name : String) (r : Rect) (group value : Nat) (aggr
   let o : SheetObject := {kind:="pivot",title:=name,first:=r.top*26+r.left,last:=r.bottom*26+r.right,options:=#[m.book[m.active]!.name,toString group,toString value,aggregate.toUpper]}
   if !["SUM","COUNT","AVERAGE","MIN","MAX"].contains aggregate.toUpper then throw "Choose SUM, COUNT, AVERAGE, MIN or MAX."
   let cells ← pivotCells m.book o
-  let b := m.book.push {name:=name,cells:=cells,objects:=#[o]}
+  let b := m.book.push {name:=name,date1904:=uses1904 m.book,cells:=cells,objects:=#[o]}
   validateBook b
   return updateBook m b m.book.size
 

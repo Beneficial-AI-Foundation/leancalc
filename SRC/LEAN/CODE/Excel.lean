@@ -41,8 +41,8 @@ def color (n : Node) (fallback : String) : String :=
 
 def xfs (root : Node) : Array Node := ((descendants root "x:cellXfs").headD default).children
 
--- Only calendar dates need epoch conversion. Use the same mapping in both
--- directions so times keep their precision and elapsed hours survive a save.
+-- Clock formats can hide a whole date. Keep the original serial and the
+-- workbook's date system together, even when the cell looks like a time.
 def builtInTimes : List (Nat × String) :=
   [(18, "h:mm am/pm"), (19, "h:mm:ss am/pm"), (20, "h:mm"), (21, "h:mm:ss"),
    (45, "mm:ss"), (46, "[h]:mm:ss"), (47, "mmss.0")]
@@ -137,7 +137,7 @@ def decodeSheet (root styles : Node) (strings : Array String) (name : String) (d
           if st.numberFormat == "date" && v != "" then
             let some q := MathFunctions.literal v | throw "Invalid Excel date."
             if !date1904 && q >= 60 && q < 61 then throw "Excel's fictitious 1900-02-29 cannot be represented."
-            pure (MathFunctions.display (if date1904 then q+1462 else if q < 60 then q+1 else q))
+            pure (if !date1904 && q < 60 then MathFunctions.display (q+1) else v)
           else pure v
       if !validCell raw then throw "An Excel cell exceeds LeanCalc's text limit."
       cells := put cells i raw
@@ -151,7 +151,7 @@ def decodeSheet (root styles : Node) (strings : Array String) (name : String) (d
     let alignment := localAttr ((descendants xf "x:alignment").headD default) "horizontal"
     for col in [first-1:min last 26] do
       columns := columns.push {column:=col,width:=max 35 (min 600 width),alignment:=if alignment == "center" then "center" else if alignment == "right" then "e" else "w"}
-  return {name:=name,cells:=cells,styles:=formats,columns:=columns}
+  return {name:=name,date1904:=date1904,cells:=cells,styles:=formats,columns:=columns}
 
 def read (path : String) : IO (Book × Nat) := do
   let package ← xml path "_rels/.rels"
@@ -230,7 +230,7 @@ def sheetXML (book : Book) (si : Nat) (styles : Array CellStyle) : Except String
         if raw == "" then out := out ++ head ++ "/>"
         else match cellValue values si i with
           | .ok (.number q) =>
-            let q := if st.numberFormat == "date" && q < 61 then q-1 else q
+            let q := if !s.date1904 && st.numberFormat == "date" && q < 61 then q-1 else q
             let n := MathFunctions.floatText (MathFunctions.asFloat q)
             if (MathFunctions.literal n).isNone then throw "A value is outside Excel's numeric range."
             out := out ++ head++">"++f++"<v>"++n++"</v></c>"
@@ -251,7 +251,8 @@ def bytes (book : Book) (active : Nat) (created : Bool := true) : IO ByteArray :
   discard <| IO.ofExcept (validateBook book)
   for folder in ["_rels","xl/_rels","xl/worksheets","docProps","LeanCalc"] do IO.FS.createDirAll (dir / folder)
   let mut types := "<?xml version=\"1.0\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"txt\" ContentType=\"text/plain\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/></Types>"
-  let mut wb := "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><bookViews><workbookView activeTab=\""++toString active++"\"/></bookViews><sheets>"
+  let properties := if uses1904 book then "<workbookPr date1904=\"1\"/>" else ""
+  let mut wb := "<?xml version=\"1.0\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">"++properties++"<bookViews><workbookView activeTab=\""++toString active++"\"/></bookViews><sheets>"
   let mut rels := "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"styles\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>"
   let styles := styleList book
   for i in [:book.size] do

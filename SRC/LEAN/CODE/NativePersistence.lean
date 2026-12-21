@@ -11,6 +11,7 @@ deriving instance DecidableEq for SheetObject
 
 structure StoredSheet where
   name : String
+  date1904 : Bool
   size : Nat
   entries : List (Nat × String)
   styles : Array CellStyle
@@ -24,7 +25,7 @@ structure StoredWorkbook where
   deriving DecidableEq
 
 def capture (book : Book) (active : Nat) : StoredWorkbook :=
-  {sheets:=book.map (fun s => {name:=s.name,size:=s.cells.size,entries:=s.cells.entries.toList,styles:=s.styles,columns:=s.columns,objects:=s.objects}),active:=active}
+  {sheets:=book.map (fun s => {name:=s.name,date1904:=s.date1904,size:=s.cells.size,entries:=s.cells.entries.toList,styles:=s.styles,columns:=s.columns,objects:=s.objects}),active:=active}
 
 def decodeBytes (bytes : ByteArray) : Except String (Book × Nat) :=
   match String.fromUTF8? bytes with
