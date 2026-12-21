@@ -13,6 +13,7 @@ proc calcDocumentsReady {} {
 proc calcDesktopText {text} {
     return [string map [list \
         "F2 or Ctrl+U edits" "F2 edits" \
+        " (Ctrl+click on a Mac)" "" \
         "Shift+Cmd+" "Ctrl+Shift+" "Cmd+" "Ctrl+" \
         "Shift-Command-" "Ctrl+Shift+" "Command-" "Ctrl+" "Control-" "Ctrl+" \
         "\u21e7\u2318" "Ctrl+Shift+" "\u2318" "Ctrl+" \

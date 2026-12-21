@@ -38,10 +38,11 @@ def productSpec : List Rat → Rat
   | q::qs => q * productSpec qs
 
 /--PRIMARY SPEC
-Once a formula has been read as arithmetic using only numbers, +, -, multiplication and
-division, its calculation gives the exact answer without rounding, counting one step per
-number or operation. Division must be by a nonzero number, and the calculation limits must
-allow it to finish.
+Once a formula has been read, LeanCalc gets the exact answer if the formula only adds,
+subtracts, multiplies and divides numbers written into it, never divides by zero and stays
+within the calculation limits. There is no rounding, and formulas that use other cells are
+not covered. Each number and operation is one step of work. This is about the calculated
+value, not the digits shown.
 -/
 def plain_arithmetic_is_exact : Prop :=
   ∀ {e q depth cost} (h : Exact e q depth cost)
@@ -50,9 +51,10 @@ def plain_arithmetic_is_exact : Prop :=
     (Phase2.evalExpr fuel b seen si e).run budget = .ok (.number q,budget-cost)
 
 /--PRIMARY SPEC
-For IF with all three parts, when the test works out to a number, zero picks the “if
-false” part and any other number picks the “if true” part. Only the chosen part is
-calculated, so an error in the other part does not matter.
+Once the formula has been read, IF(test, if true, if false) calculates only the part the
+test picks and gives exactly its result, as long as the test works out to a number. Zero
+picks the “if false” part and any other number picks the “if true” part, so an error in
+the part not picked does not matter.
 -/
 def if_calculates_only_chosen_part : Prop :=
   (∀ (fuel n k : Nat) (b : Phase2.Book)
@@ -68,9 +70,11 @@ def if_calculates_only_chosen_part : Prop :=
         (Phase2.evalExpr fuel b seen si yes).run k)
 
 /--PRIMARY SPEC
-IFERROR gives its first entry's result when that calculates without an error. Otherwise it
-gives whatever its second entry calculates to, and the work spent on the failed first
-attempt is not counted against the second.
+Once the formula has been read, IFERROR(value, fallback) gives the result of its first
+part whenever that part works out without an error, and the fallback is then not used. If
+the first part gives any error, even #LIMIT!, IFERROR gives whatever the fallback works
+out to, and the work spent on the failed first part does not count toward the calculation
+limits.
 -/
 def iferror_uses_fallback_only_on_error : Prop :=
   (∀ (fuel n k : Nat) (b : Phase2.Book)
@@ -84,9 +88,9 @@ def iferror_uses_fallback_only_on_error : Prop :=
         (Phase2.evalExpr fuel b seen si fallback).run n)
 
 /--PRIMARY SPEC
-ABS removes a number's minus sign, if present, and leaves zero and positive numbers
-unchanged. The result is never negative, and a number and its negative give the same
-result: 3 and -3 both give 3.
+Given a number, ABS removes its minus sign if it has one and leaves zero and positive
+numbers unchanged. So the result is never negative, and a number and its negative give the
+same result, such as 3 for both ABS(3) and ABS(-3).
 -/
 def absolute_value_properties : Prop :=
   (∀ (q : Rat),
@@ -98,7 +102,7 @@ def absolute_value_properties : Prop :=
       MathFunctions.absQ (-q) = MathFunctions.absQ q)
 
 /--PRIMARY SPEC
-SIGN returns -1 for a negative number, 0 for zero, and 1 for a positive number.
+Given a number, SIGN gives -1 if it is negative, 0 if it is zero and 1 if it is positive.
 -/
 def sign_value : Prop :=
   ∀ (q : Rat),
@@ -106,7 +110,7 @@ def sign_value : Prop :=
     .ok (if q < 0 then -1 else if q = 0 then 0 else 1)
 
 /--PRIMARY SPEC
-For numeric inputs, NOT returns 1 for zero and 0 for every other number.
+Given a number, NOT gives 1 if it is zero and 0 if it is any other number.
 -/
 def not_value : Prop :=
   ∀ (q : Rat),
@@ -114,16 +118,17 @@ def not_value : Prop :=
     .ok (if q = 0 then 1 else 0)
 
 /--PRIMARY SPEC
-INT rounds down to the nearest whole number: for example, 2.7 becomes 2 and -2.7 becomes
--3.
+Given a number, INT rounds it down to the nearest whole number, so 2.7 becomes 2 and -2.7
+becomes -3.
 -/
 def int_rounds_down : Prop :=
   ∀ (q : Rat),
     MathFunctions.apply "INT" [q] = .ok (Rat.ofInt q.floor)
 
 /--PRIMARY SPEC
-For a nonzero second number, MOD gives the remainder after division, with the same sign as
-that second number unless the remainder is zero. For example, MOD(-7, 3) is 2.
+MOD(number, divisor) gives the remainder left after dividing the number by the divisor, as
+long as the divisor is not zero. A remainder that is not zero has the same sign as the
+divisor, so MOD(-7, 3) is 2 and MOD(7, -3) is -2.
 -/
 def mod_gives_remainder_with_divisor_sign : Prop :=
   ∀ (x y : Rat) (hy : y ≠ 0),
@@ -131,8 +136,9 @@ def mod_gives_remainder_with_divisor_sign : Prop :=
     .ok (x-y*Rat.ofInt (x/y).floor)
 
 /--PRIMARY SPEC
-For a nonzero second number, QUOTIENT divides the two numbers and drops the fractional
-part: for example, -7 divided by 3 gives -2.
+QUOTIENT(number, divisor) divides the number by the divisor and drops any fraction,
+keeping only the whole-number part, as long as the divisor is not zero. So QUOTIENT(7, 2)
+is 3 and QUOTIENT(-7, 3) is -2.
 -/
 def quotient_drops_fraction : Prop :=
   ∀ (x y : Rat) (hy : y ≠ 0),
@@ -140,9 +146,9 @@ def quotient_drops_fraction : Prop :=
     .ok (Rat.ofInt (MathFunctions.truncQ (x/y)))
 
 /--PRIMARY SPEC
-SAVERAGE, LeanCalc's averaging function for a list of numbers, adds them and divides by
-how many there are, without rounding. With no numbers it reports #DIV/0! (division by
-zero). This is about SAVERAGE itself, not the ordinary AVERAGE function.
+SAVERAGE, LeanCalc's own averaging function, adds up the numbers it is given and divides
+by how many there are, with no rounding. Given no numbers, it gives #DIV/0!. This covers
+SAVERAGE only, not the usual AVERAGE function.
 -/
 def saverage_correct : Prop :=
   ∀ (xs : List Rat),
@@ -151,7 +157,8 @@ def saverage_correct : Prop :=
     else .ok (sumSpec xs / Rat.ofInt (Int.ofNat xs.length))
 
 /--PRIMARY SPEC
-PRODUCT multiplies all supplied numbers together. With no numbers, it returns 0.
+PRODUCT multiplies together all the numbers it is given, with no rounding. Given no
+numbers, it gives 0.
 -/
 def product_correct : Prop :=
   ∀ (xs : List Rat),
@@ -159,7 +166,8 @@ def product_correct : Prop :=
     .ok (if xs = [] then 0 else productSpec xs)
 
 /--PRIMARY SPEC
-SUMSQ multiplies each supplied number by itself, then adds the results without rounding.
+SUMSQ multiplies each number it is given by itself and adds up the results, with no
+rounding. Given no numbers, it gives 0.
 -/
 def sumsq_correct : Prop :=
   ∀ (xs : List Rat),
@@ -167,9 +175,9 @@ def sumsq_correct : Prop :=
     .ok (sumSpec (xs.map fun q => q*q))
 
 /--PRIMARY SPEC
-With at least one number, VAR.P measures spread by averaging the numbers, subtracting that
-average from each number, multiplying each difference by itself, and averaging those
-results. All calculations are exact, without rounding.
+VAR.P gives the population variance of one or more numbers, a measure of how spread out
+they are, with no rounding. It averages the numbers, subtracts that average from each one,
+multiplies each difference by itself and averages the results.
 -/
 def population_variance_correct : Prop :=
   ∀ (xs : List Rat) (h : xs ≠ []),
@@ -178,9 +186,10 @@ def population_variance_correct : Prop :=
       sumSpec (xs.map fun q => (q-avg)*(q-avg)) / Rat.ofInt (Int.ofNat xs.length))
 
 /--PRIMARY SPEC
-With at least two numbers, VAR.S averages them, subtracts that average from each number,
-multiplies each difference by itself, adds those results, and divides by one less than the
-number of inputs. All calculations are exact, without rounding.
+VAR.S gives the sample variance of two or more numbers, a measure of how spread out they
+are, with no rounding. It averages the numbers, subtracts that average from each one,
+multiplies each difference by itself, adds up the results and divides by one less than how
+many numbers there are.
 -/
 def sample_variance_correct : Prop :=
   ∀ (xs : List Rat) (h : 2 ≤ xs.length),
@@ -189,7 +198,7 @@ def sample_variance_correct : Prop :=
       sumSpec (xs.map fun q => (q-avg)*(q-avg)) / Rat.ofInt (Int.ofNat (xs.length-1)))
 
 /--PRIMARY SPEC
-For any list of numbers, VAR gives exactly the same answer or error as VAR.S.
+Given the same numbers, VAR always gives the same answer as VAR.S, or the same error.
 -/
 def var_equals_var_s : Prop :=
   ∀ (xs : List Rat),

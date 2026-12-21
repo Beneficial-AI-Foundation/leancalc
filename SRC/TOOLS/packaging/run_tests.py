@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the existing 710 automated app checks before packaging, plus the ODS corpus."""
+"""Run the existing 718 automated app checks before packaging, plus the ODS corpus."""
 from pathlib import Path
 import subprocess
 import sys
@@ -26,7 +26,7 @@ def main():
         return count
     for flag, expected in SUITES: total += check([binary,flag],expected)
     tclsh = next(tools.glob('tclsh*'))
-    total += check([tclsh,root/'SRC/TEST/check_grid_layout.tcl'],9)
+    total += check([tclsh,root/'SRC/TEST/check_grid_layout.tcl'],17)
     total += check([*PYTHON,root/'SRC/TEST/check_file_formats.py',binary],52)
     with zipfile.ZipFile(root/'SRC/examples/Interoperability.ods') as z:
         first = z.infolist()[0]
@@ -35,7 +35,7 @@ def main():
         xml = root/'tmp/content.xml'; xml.write_bytes(z.read('content.xml'))
     subprocess.run([str(tools/'xmllint'),'--noout','--relaxng',str(root/'SRC/vendor/odf1.3/schema.rng'),str(xml)],check=True)
     subprocess.run([*PYTHON,str(root/'SRC/TEST/check_ods_corpus.py'),str(binary)],cwd=root,check=True)
-    if total != 710: sys.exit(f'expected 710 checks, got {total}')
+    if total != 718: sys.exit(f'expected 718 checks, got {total}')
     print(f'{total} app checks passed; ODS schema and corpus passed')
 
 if __name__ == '__main__': main()

@@ -123,4 +123,106 @@ foreach mode {clip overflow} {
     lappend ::grown $tall [.grid item 0 -height]
 }
 check {A row grows to fit one line of large text and shrinks back} {$::grown eq {2 1 2 1}}
-puts "$::passed text-rendering adapter checks passed."
+# The right-click menu: a right-click selects what was clicked, with the command a left
+# click there sends, unless it is inside the selection; then the menu is shown at the pointer.
+destroy .grid.text0
+set ::bound {}
+proc bind {args} {lappend ::bound $args}
+calcPaintText
+check {Painted cell text passes a right-click on to the grid's menu} {[list .grid.text0 <Button-3> {calcContextFrom %W %x %y; break}] in $::bound}
+proc tk {args} {return aqua}
+set ::bound {}
+calcSetupContextMenu
+set macButtons [calcContextButtons]
+proc tk {args} {return x11}
+set otherButtons [calcContextButtons]
+rename tk {}
+check {A right-click on the grid or the cell editor shows the menu, and so does Control-click on a Mac only} {
+    $macButtons eq {<Button-3> <Control-Button-1>} && $otherButtons eq {<Button-3>} && [calcContextButtons] eq {<Button-3>} &&
+    [list .grid <Control-Button-1> {calcContextMenu %x %y; break}] in $::bound &&
+    [list .grid.editor <Button-3> {calcContextFrom %W %x %y; break}] in $::bound && [llength $::bound] == 4
+}
+proc upto {n} {set out {}; for {set i 0} {$i < $n} {incr i} {lappend out $i}; return $out}
+proc cells {rows columns} {
+    set out {}
+    foreach r $rows {foreach c $columns {lappend out [list $r #$c]}}
+    return $out
+}
+set ::shown [upto 100]
+set ::hidden {}
+set ::range {}
+proc .grid {action args} {
+    switch $action {
+        identify {return [dict get $::hit [lindex $args 0]]}
+        tag {return [expr {[lindex $args 3] in $::range}]}
+        children {return $::shown}
+        detached {return $::hidden}
+    }
+}
+proc winfo {op w} {
+    switch $op {rootx {return 300} rooty {return 200} x {return 55} y {return 58}}
+}
+proc calc {args} {lappend ::sent $args}
+proc tk_popup {menu x y} {lappend ::posted [list $menu $x $y]}
+proc rightClick {region column row} {
+    set ::hit [dict create region $region column $column row $row]
+    set ::sent {}
+    set ::posted {}
+    calcContextMenu 120 100
+}
+set ::calcRow 0
+set ::calcColumn A
+rightClick cell #3 4
+check {A right-click on a cell outside the selection selects it as a left click does, and shows the menu at the pointer} {$::sent eq {{select 4 3}} && $::posted eq {{.gridMenu 420 300}}}
+set ::calcRow 4
+set ::calcColumn C
+set ::range [cells {4 5} {3 4}]
+rightClick cell #4 5
+set kept [list $::sent $::posted]
+set ::range {}
+rightClick cell #3 4
+lappend kept $::sent $::posted
+check {A right-click inside the selection, or on the active cell, keeps the selection} {$kept eq {{} {{.gridMenu 420 300}} {} {{.gridMenu 420 300}}}}
+set ::calcRow 0
+set ::calcColumn B
+set ::range [cells [upto 50] 2]
+rightClick heading #2 {}
+set got [list $::sent]
+set ::shown [upto 50]
+set ::hidden [lrange [upto 100] 50 end]
+rightClick heading #2 {}
+lappend got $::sent
+set ::shown [upto 100]
+set ::hidden {}
+set ::range [cells [upto 100] {2 3}]
+rightClick heading #3 {}
+lappend got $::sent
+check {A right-click on a column header selects that column unless all of it is selected, counting rows a filter hides} {$got eq {{{headerselect column 1 0}} {{headerselect column 1 0}} {}}}
+set ::range {}
+rightClick tree #0 7
+set got [list $::sent]
+set ::calcRow 7
+set ::calcColumn A
+set ::range [cells 7 [lrange [upto 27] 1 end]]
+rightClick tree #0 7
+lappend got $::sent
+check {A right-click on a row header selects that row unless all of it is selected} {$got eq {{{headerselect row 7 0}} {}}}
+set results {}
+foreach {region column row} {heading #0 {} separator #2 3 nothing #2 {}} {
+    rightClick $region $column $row
+    lappend results $::sent $::posted
+}
+set ::calcAway 1
+rightClick cell #3 4
+lappend results $::sent $::posted
+unset ::calcAway
+check {No menu on the corner, a column divider or below the last row, nor while a formula is built on another sheet} {$results eq {{} {} {} {} {} {} {} {}}}
+set ::calcRow 0
+set ::calcColumn A
+set ::range {}
+set ::hit [dict create region cell column #1 row 0]
+set ::sent {}
+set ::posted {}
+calcContextFrom .grid.editor 10 5
+check {A right-click on the cell editor shows the menu where it was clicked} {$::sent eq {} && $::posted eq {{.gridMenu 365 263}}}
+puts "$::passed text-rendering and right-click adapter checks passed."

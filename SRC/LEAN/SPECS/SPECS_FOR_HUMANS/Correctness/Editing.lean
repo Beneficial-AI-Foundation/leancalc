@@ -17,9 +17,10 @@ set_option linter.unusedVariables false
 namespace LeanCalcSpec
 
 /--PRIMARY SPEC
-Changing an existing cell stores exactly the supplied contents. Changing any cell leaves
-every other cell’s stored contents on that sheet and the sheet’s size unchanged. This
-concerns stored entries, not the displayed results of formulas that depend on them.
+LeanCalc's basic step for writing text into one cell of a sheet puts exactly that text
+there and changes no other cell. Every other cell on the sheet keeps its contents, and the
+sheet keeps its size. This is about what cells contain, not the results of formulas that
+refer to them.
 -/
 def cell_write_integrity : Prop :=
   (∀ (s : Sheet) (i : Nat) (v : String) (h : i < s.size),
@@ -30,9 +31,12 @@ def cell_write_integrity : Prop :=
       (s.setIfInBounds i v).size = s.size)
 
 /--PRIMARY SPEC
-If an undo is available, Undo followed immediately by Redo restores the workbook and
-active sheet. Likewise, an available Redo followed immediately by Undo restores them. This
-concerns the workbook and active sheet, not every editing or screen setting.
+If there is something to undo, LeanCalc's undo step followed straight away by its redo
+step gives back the workbook and the active sheet exactly as they were. Likewise, if there
+is something to redo, a redo step followed straight away by an undo step gives them back.
+This is about the undo and redo steps themselves, not the rest of the Undo and Redo
+commands, such as first storing text you are still typing. The selection and other screen
+settings are not covered.
 -/
 def undo_redo_restore : Prop :=
   (∀ (m : Phase2.Model) (s : Phase2.Snapshot)
@@ -43,8 +47,9 @@ def undo_redo_restore : Prop :=
       (Phase2.undoModel (Phase2.redoModel m)).toSnapshot = m.toSnapshot)
 
 /--PRIMARY SPEC
-Changing the workbook clears the previous Redo choices, so previously undone edits cannot
-be reapplied through Redo.
+When LeanCalc records an edit that changes the workbook, it empties the Redo list, so
+edits you undid earlier can no longer be redone. This is about the step that records an
+edit, not about Undo or Redo themselves.
 -/
 def changed_edit_clears_redo : Prop :=
   ∀ (m : Phase2.Model) (b : Phase2.Book) (active : Nat)
@@ -52,8 +57,11 @@ def changed_edit_clears_redo : Prop :=
     (Phase2.updateBook m b active).redo = []
 
 /--PRIMARY SPEC
-If there is nothing to undo, Undo changes nothing in the stored workbook or editing state.
-The same applies to Redo when there is nothing to redo.
+When there is nothing to undo, LeanCalc's undo step leaves the workbook, the active sheet
+and the Undo and Redo lists exactly as they were. The same holds for the redo step when
+there is nothing to redo. This is about those steps themselves, not the rest of the Undo
+and Redo commands, such as first storing text you are still typing. The selection is not
+covered.
 -/
 def empty_undo_redo : Prop :=
   (∀ (m : Phase2.Model) (h : m.undo = []),
@@ -62,16 +70,19 @@ def empty_undo_redo : Prop :=
       Phase2.redoModel m = m)
 
 /--PRIMARY SPEC
-Every cell of a new blank sheet is empty.
+LeanCalc's step for making a blank grid of cells gives a grid in which every cell is
+empty, whatever its size. Add Sheet and New make their sheets another way and are not
+covered here.
 -/
 def new_sheet_cells_are_empty : Prop :=
   ∀ (size i : Nat),
     (Sheet.blank size).get i = ""
 
 /--PRIMARY SPEC
-When a change to the workbook is recorded, exactly one Undo step is added, holding the
-workbook and active sheet as they were just before, and one Undo then restores them.
-Only the most recent 100 steps are kept. This concerns the step that records a change.
+When LeanCalc records an edit that changes the workbook, it adds exactly one Undo step,
+and one Undo straight after gives back the workbook and active sheet as they were just
+before the edit. Only the most recent 100 Undo steps are kept. This is about the step that
+records an edit.
 -/
 def recorded_change_is_one_undo_step : Prop :=
   ∀ (m : Phase2.Model) (b : Phase2.Book) (active : Nat)
@@ -87,14 +98,14 @@ def UndoReverses (before after : Phase2.Model) : Prop :=
   (Phase2.undoModel after).toSnapshot = before.toSnapshot
 
 /--PRIMARY SPEC
-Each editing operation can be taken back with one Undo, which restores the workbook and
-active sheet exactly as they were before it. The operations are: changing a cell,
-clearing cells, pasting, filling down or right, moving cells, inserting or deleting a
-row or column, importing CSV, sorting, formatting cells, changing a column setting,
-adding, renaming or deleting a sheet, adding or removing an object, creating or
-refreshing a pivot table, and importing custom functions. The only exception is an
-operation that alters nothing in the workbook, which also leaves the history untouched.
-A menu command may combine several of these operations; this promise is about each one.
+Each of LeanCalc's main editing steps that succeeds and changes the workbook can be taken
+back with one Undo straight after that step, which gives back the workbook and active
+sheet exactly as they were. The steps change, clear, paste, fill, move or sort cells,
+insert or delete rows or columns, import a CSV file, or format cells or columns. They also
+add, rename or delete a sheet, add or remove a chart, image or other object, create or
+refresh a pivot table, and import custom functions. The only other case is a step that
+leaves the workbook and the Undo and Redo lists exactly as they were. A command can run
+several of these steps, and the promise is about each one.
 -/
 def every_edit_can_be_undone : Prop :=
   (∀ (m : Phase2.Model) (i : Nat) (v : String), UndoReverses m (Phase2.editCell m i v)) ∧
@@ -135,9 +146,11 @@ def every_edit_can_be_undone : Prop :=
     (done : Features.importFunctions m text = .ok after), UndoReverses m after)
 
 /--PRIMARY SPEC
-Changing a cell leaves the rest of the workbook alone: the number of sheets and the
-active sheet stay the same, every other sheet is untouched, and on the changed sheet the
-name, cell formatting, column settings and inserted objects stay the same.
+The step that stores a cell's new contents changes nothing in the workbook except cells on
+the same sheet. The number of sheets and the active sheet stay the same, every other sheet
+is untouched, and every sheet keeps its name, cell formatting, column settings and
+inserted objects. Paste, Fill, Sort and other commands use other steps and are not
+covered.
 -/
 def cell_edit_leaves_rest_of_workbook : Prop :=
   ∀ (m : Phase2.Model) (i : Nat) (v : String),
@@ -150,10 +163,12 @@ def cell_edit_leaves_rest_of_workbook : Prop :=
       (m.book[j]?).map (fun s => (s.name, s.styles, s.columns, s.objects)))
 
 /--PRIMARY SPEC
-Formatting changes only how cells look. Changing a number format, font, colour, bold,
-italic, text layout, column width or alignment leaves the contents of every cell, the
-sheet names, the inserted objects and the active sheet exactly as they were. This
-concerns what is stored, not a proof about what is then calculated from it.
+The formatting step never changes what your cells contain. Changing cell formatting, such
+as number format, font, colour or bold, or a column's width or alignment, leaves every
+cell's contents, the sheet names, the inserted objects and the active sheet exactly as
+they were. This is about what is stored, not results calculated from it. It covers the
+formatting step itself, not the rest of the command, such as first storing text you are
+still typing. Conditional colours are not covered.
 -/
 def formatting_keeps_contents : Prop :=
   (∀ (m : Phase2.Model) (r : Phase2.Rect) (format : String) (j : Nat),
@@ -168,9 +183,10 @@ def formatting_keeps_contents : Prop :=
       (m.book[j]?).map (fun s => (s.name, s.cells, s.styles, s.objects)))
 
 /--PRIMARY SPEC
-LeanCalc starts with one empty, unformatted sheet: every cell is empty, there is no cell
-formatting, column setting or inserted object, nothing to undo or redo, nothing on
-LeanCalc's own clipboard, and no file location.
+LeanCalc's starting state, before any command has run, has one sheet, with every cell
+empty and no cell formatting, column settings or inserted objects. There is nothing to
+undo or redo, nothing on LeanCalc's own clipboard, and the workbook is not yet linked to
+any file.
 -/
 def new_session_starts_empty : Prop :=
   let start : State := {}
@@ -193,15 +209,11 @@ def fullRecalculation (book : Phase2.Book) (sheet cell : Nat) : String :=
   if book[sheet]!.cells[cell]! == "" then "" else Phase2.cellDisplay book sheet cell
 
 /--PRIMARY SPEC
-Reusing stored results never shows a stale value, as long as the stored results are
-fresh. When every stored result equals what a full recalculation would give, the result
-shown for any cell also equals a full recalculation, and the stored results stay fresh
-afterwards. A store with no results in it, which is what LeanCalc starts from after
-opening a file or defining a function, is always fresh. Not proved here: that the stored
-results are still fresh after an edit, which is the step that decides which results to
-throw away. The full recalculation meant here reads LeanCalc's own copy of the workbook,
-in which each formula has been calculated once, in dependency order, and its result noted
-for the formulas that use it. That the noted results are right is tested, not proved.
+While every result stored for reuse matches a calculation from LeanCalc's working copy of
+the workbook, the value given for any cell within the sheet size limit matches one, and
+the stored results keep matching. Having no stored results always counts as matching. This
+does not prove that the stored results still match after an edit. In that working copy
+each formula has been worked out once. That those values are right is tested, not proved.
 -/
 def reused_results_match_full_recalculation : Prop :=
   (∀ (cache : Incremental.Cache) (sheet cell : Nat)
@@ -213,11 +225,10 @@ def reused_results_match_full_recalculation : Prop :=
       FreshResults {book := book, values := {}, reverse := reverse})
 
 /--PRIMARY SPEC
-Find misses nothing. A cell matches when its stored contents or what it shows contains
-the search text, ignoring upper and lower case. Whenever Find reports a cell, that cell
-is on the sheet and matches. Whenever Find reports nothing, either the search text is
-empty or no cell on the sheet matches. Find looks at every cell of the sheet, starting
-just after the current one and wrapping round.
+When you search for some text on the sheet in view, Find reports a cell whenever some
+cell's typed contents or calculated value contains that text. Every cell it reports does
+match. The calculated value is taken before number formatting, and upper and lower case
+are ignored for the letters A to Z only.
 -/
 def find_misses_nothing : Prop :=
   ∀ (model : Phase2.Model) (query : String) (afterCell : Nat),
@@ -228,14 +239,12 @@ def find_misses_nothing : Prop :=
     (∀ cell, cell < model.sheet.size → cell ∈ Presentation.findOrder model.sheet.size afterCell)
 
 /--PRIMARY SPEC
-What you type is what is stored. When the text you typed is at most 4,096 characters,
-has no NUL character, and the resulting workbook passes the validity check, storing it
-succeeds and the workbook becomes exactly the result of putting that text, unchanged,
-into the selected cell. The selection and the file record are not touched. (By
-`cell_write_integrity`, the selected cell then holds exactly the typed text.) This is
-about typing into a cell on the sheet in view. A formula that is still open while
-another sheet is on show, so that cells there can be picked, is stored in the cell it
-was started in.
+When you finish typing text of at most 4,096 characters into a cell, LeanCalc stores
+exactly that text there, provided the text has no invisible zero character and the result
+passes its validity check. The workbook then is exactly what you get by putting the text,
+unchanged, into that cell. The validity check includes any validation rule on the cell.
+The storing step itself leaves the selection and the file details as they were. A formula
+you are building while another sheet is on show is not covered.
 -/
 def typed_text_is_stored_exactly : Prop :=
   ∀ (turn : Turn) (typed : String)
@@ -267,12 +276,12 @@ def MayReplaceWorkbook : _root_.Command → Prop
   | _ => False
 
 /--PRIMARY SPEC
-Every change to the workbook is recorded. Apart from New, Open, Import ODS, Close and
-starting the app, which replace the whole workbook, no command ever changes the workbook
-except by a sequence of permitted steps: an editing step that one Undo takes back, an
-Undo, a Redo, or a switch to another sheet. This holds for all other commands, whatever
-you type and whatever answers they receive. A command may take more than one step: text
-you are still typing is stored first, as a step of its own, before the command acts.
+Apart from New, Open, Import ODS, Close and starting the app, a command changes the
+workbook only by edits that one Undo takes back, by Undo or Redo, or by switching sheets.
+Those five can replace the whole workbook and are not covered. This holds whatever you
+type, choose or load. A command can take several of these steps. For example, storing text
+you are still typing can be a step of its own. Undoing a whole multi-step command is not
+covered.
 -/
 def every_change_is_a_recorded_step : Prop :=
   ∀ (state : State) (command : _root_.Command) (answers : Array Answer)
