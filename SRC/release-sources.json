@@ -1,6 +1,6 @@
 {
-  "release": "0.7.2",
-  "build": 18,
+  "release": "0.7.3",
+  "build": 19,
   "lean_modules": [
     "CODE.DevicePolicy",
     "CODE.State",
@@ -48,8 +48,8 @@
     "SRC/LEAN/CODE/Converters.lean": "8163bca62d03d61f82881a88c6e51f57c18f7966906a1d9a7c26aa95ad6a8c99",
     "SRC/LEAN/CODE/InterchangeTests.lean": "279d94581d632846d665062b360b08a10cec20e86eceb11cf4ef29436108f9c4",
     "SRC/LEAN/CODE/FeatureTests.lean": "afd4196790f2bfc08e812998c94f354e4df7928f0053b0c1fb3e3bd4dcf364cc",
-    "SRC/LEAN/CODE/View.lean": "59e452284f7bc726e902bff9c047c7126af9b258765bf52cb9c85d1d99daccf9",
-    "SRC/LEAN/CODE/Command.lean": "5a3d1538f7691dbeb1d85d0def5e11a14ea302547a9a9c19fbfc916b7266c9b9",
+    "SRC/LEAN/CODE/View.lean": "3fda6a9ef84ad0c3a619840c18e01c898af51579a99c458338b46237f5a58159",
+    "SRC/LEAN/CODE/Command.lean": "45c0b2ff61edbd36f054e4f7f44bb824f612ac9cc7a27bce13b73d5d15d7736d",
     "SRC/LEAN/CODE/Loop.lean": "52c7e00ce4be21783184ca9d63ca091d12728a7014675a38bf031ce0e34f14f0",
     "SRC/LEAN/CODE/LeanCalc.lean": "b8be6a5854e621f8ed3d7b628cc83b9cfd9090a34475709f682714176a850fdf",
     "SRC/NATIVE/bridge.c": "dcb3420648bb5cb77e45bf349ce6534d894357972602f9f70f8ebbd691427eab",

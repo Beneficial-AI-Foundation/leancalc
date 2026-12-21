@@ -96,7 +96,7 @@ def main():
     runtime_sources = [LEAN_SOURCE / module_path(module) for module in CODE_MODULES]
     runtime_sources += [SOURCE / 'NATIVE' / name for name in ('bridge.c', 'interchange.c', 'pdf_bridge.m',
         'objects.tcl', 'shortcuts.tcl', 'formatting.tcl', 'mac_documents.tcl', 'convert_numbers.applescript')]
-    manifest = {'release': '0.7.2', 'build': 18, 'lean_modules': list(CODE_MODULES),
+    manifest = {'release': '0.7.3', 'build': 19, 'lean_modules': list(CODE_MODULES),
                 'sources': {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                             for p in runtime_sources}}
     (SOURCE / 'release-sources.json').write_text(json.dumps(manifest, indent=2) + '\n')
@@ -105,7 +105,7 @@ def main():
         'CFBundleExecutable': 'LeanCalc', 'CFBundleName': 'LeanCalc',
         'CFBundleDisplayName': 'LeanCalc', 'CFBundleIdentifier': 'org.baif.leancalc',
         'CFBundleInfoDictionaryVersion': '6.0',
-        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.7.2', 'CFBundleVersion': '18',
+        'CFBundlePackageType': 'APPL', 'CFBundleShortVersionString': '0.7.3', 'CFBundleVersion': '19',
         'CFBundleIconFile': 'LeanCalc.icns', 'LSMinimumSystemVersion': '14.0',
         'NSHighResolutionCapable': True,
         'NSAppleEventsUsageDescription': 'LeanCalc uses Numbers to open Numbers and legacy Excel files and to save Numbers files.',
