@@ -50,7 +50,7 @@ theorem checked_changes_leave_a_valid_workbook : LeanCalcSpec.checked_changes_le
 /-- LeanCalc's save step records nothing if writing the file fails or no file name is chosen. A failed write stops it with the failure message. No file name, as when you cancel the Save window, ends it without changes. Answering No to one of the save's later warnings is not covered. (See the promise on refused commands.) -/
 theorem failed_or_cancelled_save_is_not_recorded : LeanCalcSpec.failed_or_cancelled_save_is_not_recorded := sorry
 
-/-- When the workbook and all its Undo and Redo versions are valid, most commands keep them all valid. Valid means passing LeanCalc's full validity check, which includes having 1 to 32 sheets with distinct names. This holds however the command's questions are answered. It does not cover New, Open, Import ODS, Close or starting the app, which replace the workbook, nor Add Sheet (including Shift-F11), Fill Down, Fill Right, Paste or Expand to 1,000 rows. -/
+/-- When the workbook and all its Undo and Redo versions are valid, most commands keep them all valid. Valid means passing LeanCalc's full validity check, which includes having 1 to 32 sheets with distinct names. This holds however the command's questions are answered. It does not cover New, Open, Import ODS, Close or starting the app, which replace the workbook, nor Add Sheet (including Shift-F11), Fill Down, Fill Right, Paste or Add 1,000 more rows. -/
 theorem checked_commands_keep_the_workbook_valid : LeanCalcSpec.checked_commands_keep_the_workbook_valid := sorry
 
 end LeanCalcProofs

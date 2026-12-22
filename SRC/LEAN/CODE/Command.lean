@@ -102,7 +102,10 @@ def saveToPath (old path : String) : Engine Bool := do
     let message := if FileFormats.textFormat path then "This text format saves only the active sheet's displayed values. Formulas, other sheets and formatting will not be kept. Save anyway? Use .lcalc to retain everything." else "This format may not preserve text-layout settings or workbook objects (charts, images, pivots, named ranges and custom functions). Save anyway? Use .lcalc to retain everything."
     let answer ← tk #["tk_messageBox","-type","yesno","-default","no","-icon","warning","-message",message]
     if answer != "yes" then return false
-  encodeThenSave m path expected (← csvDelimiter.get) ours
+  let saved ← encodeThenSave m path expected (← csvDelimiter.get) ours
+  if !FileFormats.opensAgain m.book path then
+    cmd #["tk_messageBox","-icon","warning","-title","LeanCalc","-message",FileFormats.tooLargeToReopen]
+  return saved
 
 def saveFile (saveAs : Bool) : Engine Bool := do
   commit
@@ -474,13 +477,11 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
     commit
     let path ← match supplied with | some p => pure p | none => tk #["tk_getSaveFile","-defaultextension",".json","-filetypes","{{Function packs} {.json}}"]
     if path != "" then atomicWrite path (Features.exportFunctions (← model.get)).toUTF8
+  -- Sheet > Add 1,000 more rows. Refused, changing nothing, once the sheet has `maxRows` rows.
   | .expand =>
     commit
-    let m ← model.get
-    if m.sheet.size < 26000 then
-      let cells := {m.sheet with size:=26000}
-      model.set (Phase2.updateBook m (m.book.set! m.active {m.book[m.active]! with cells:=cells}) m.active)
-      refresh
+    model.set (← unwrap (Phase2.addRows (← model.get)))
+    refresh
   | .format name =>
     commit
     let next := Presentation.formatCells (← model.get) (← currentRect) name
@@ -625,8 +626,11 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
     commit
     let path ← tk #["tk_getSaveFile","-defaultextension",".ods","-filetypes","{{OpenDocument spreadsheet} {.ods}}"]
     if path != "" then
-      atomicWrite path (← FileFormats.bytes (← model.get) "export.ods" ',' true)
+      let m ← model.get
+      atomicWrite path (← FileFormats.bytes m "export.ods" ',' true)
       cmd #[".status","configure","-text","ODS exported: values, formulas and supported styles; numeric values use 15 significant digits."]
+      if !FileFormats.opensAgain m.book "export.ods" then
+        cmd #["tk_messageBox","-icon","warning","-title","LeanCalc","-message",FileFormats.tooLargeToReopen]
   | .importCSV delimiter =>
     commit
     let path ← tk #["tk_getOpenFile","-filetypes","{{CSV text} {.csv .txt}} {{All files} {*}}"]
@@ -642,7 +646,7 @@ def applyCommand (command : _root_.Command) : Engine Unit := do
     if path != "" then
       atomicWrite path ((Phase2.exportCSV (← model.get) delimiter (some (Incremental.forValues (← model.get).book))).toUTF8)
     refresh
-  | .help => cmd #["tk_messageBox","-title","LeanCalc help","-message","Click and type; F2 or Ctrl+U edits. Enter/Tab commit; Escape cancels.\nCmd+O opens; Cmd+W closes with a save prompt; Cmd+S saves; Cmd+N creates a new workbook. Cmd+Y redoes. Ctrl+G/F5 goes to a cell or range; Cmd+1 opens Format Cells.\nCmd+arrows jump to data edges; add Shift to extend. Cmd+A selects all; Shift+Space selects rows; Ctrl+Space selects columns. Ctrl+Page Up/Down switches sheets; Shift+F11 adds one. Cmd+Return fills the selection with the current entry.\nShift-click, Shift-arrows or drag select a rectangle. Cmd+C/X/V copy, cut and paste cells; Cmd+D/R fill down/right.\nChoose sheets below the grid. Sheet menu adds, renames, deletes sheets. Insert or delete a row or column from the Sheet or Edit menu, or right-click (Ctrl+click on a Mac) a cell or a row or column header.\nReferences: A1, $A$1, A$1, $A1, Sheet2!A1, 'Annual total'!B2.\nFunctions: SUM, AVERAGE, MIN/MAX, COUNT, IF/IFERROR; SIN/COS/TAN, ABS, SQRT, POWER, LOG, ROUND, MEDIAN, STDEV and more.\nInsert menu: names, charts, images, pivots, pure custom functions. Data menu: validation, conditional formats, function packs, find, sort and filter. Toolbar: font, size, bold, italic, underline, colors and number formats. Cmd+B/I/U toggles emphasis. Format menu: additional formatting and columns. Sheet menu: expand to 1,000 rows.\nFile menu: Open and Save native, CSV, TSV, ODS, XLSX or Numbers files. Export PDF saves the active sheet. Save .lcalc for native precision. Comparisons: = <> < <= > >=.\nCSV Open detects comma or semicolon and remembers it for Save. XLS/Numbers conversion requires Apple Numbers.\nNative files save all sheets. Cmd+Z / Shift+Cmd+Z undo/redo across sheets.\nREADME.md inside the app (LeanCalc.app/Contents/Resources) says what is proved and lists known limits."]
+  | .help => cmd #["tk_messageBox","-title","LeanCalc help","-message","Click and type; F2 or Ctrl+U edits. Enter/Tab commit; Escape cancels.\nCmd+O opens; Cmd+W closes with a save prompt; Cmd+S saves; Cmd+N creates a new workbook. Cmd+Y redoes. Ctrl+G/F5 goes to a cell or range; Cmd+1 opens Format Cells.\nCmd+arrows jump to data edges; add Shift to extend. Cmd+A selects all; Shift+Space selects rows; Ctrl+Space selects columns. Ctrl+Page Up/Down switches sheets; Shift+F11 adds one. Cmd+Return fills the selection with the current entry.\nShift-click, Shift-arrows or drag select a rectangle. Cmd+C/X/V copy, cut and paste cells; Cmd+D/R fill down/right.\nChoose sheets below the grid. Sheet menu adds, renames, deletes sheets. Insert or delete a row or column from the Sheet or Edit menu, or right-click (Ctrl+click on a Mac) a cell or a row or column header.\nReferences: A1, $A$1, A$1, $A1, Sheet2!A1, 'Annual total'!B2.\nFunctions: SUM, AVERAGE, MIN/MAX, COUNT, IF/IFERROR; SIN/COS/TAN, ABS, SQRT, POWER, LOG, ROUND, MEDIAN, STDEV and more.\nInsert menu: names, charts, images, pivots, pure custom functions. Data menu: validation, conditional formats, function packs, find, sort and filter. Toolbar: font, size, bold, italic, underline, colors and number formats. Cmd+B/I/U toggles emphasis. Format menu: additional formatting and columns. A new sheet has " ++ countText rowCount ++ " rows; Sheet > Add " ++ countText addedRows ++ " more rows adds more, up to " ++ countText maxRows ++ ".\nFile menu: Open and Save native, CSV, TSV, ODS, XLSX or Numbers files. Export PDF saves the active sheet. Save .lcalc for native precision. Comparisons: = <> < <= > >=.\nCSV Open detects comma or semicolon and remembers it for Save. XLS/Numbers conversion requires Apple Numbers.\nNative files save all sheets. Cmd+Z / Shift+Cmd+Z undo/redo across sheets.\nREADME.md inside the app (LeanCalc.app/Contents/Resources) says what is proved and lists known limits."]
 
 /-- The decoder: turn the words sent by the window into a command. It is not
 given the state, so it cannot depend on it. Unknown words are no command. -/

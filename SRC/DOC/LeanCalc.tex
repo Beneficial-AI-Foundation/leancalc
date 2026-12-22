@@ -165,8 +165,14 @@ control characters, or \code{[]:*?/} or a backslash. Spaces and apostrophes are 
 The active sheet at the last explicit save is retained on reopening.
 \end{enumerate}
 
-A workbook contains 1--32 sheets, initially 100 rows and columns A through Z.
-Sheet $>$ Expand to 1,000 rows grows the active sheet. Native version 3 saves
+A workbook contains 1--32 sheets. A new sheet has 1,000 rows and columns A through Z.
+Sheet $>$ Add 1,000 more rows adds 1,000 rows to the active sheet, or the rows left
+before the limit of 20,000; it is one Undo step, and with 20,000 rows it is refused
+with a message. A sheet saved as \code{.lcalc} opens again with the rows it had;
+\code{.lcalc} files from 0.7.2 and earlier often have 100 until rows are added. A sheet
+saved by LeanCalc as \code{.xlsx} or \code{.ods} opens again with its rows too, and
+with at least 1,000. A \code{.csv} file, or a file from another program, opens with at
+least 1,000 rows, and more when the file has more. Native version 3 saves
 nonempty cells compactly; version 4 also stores workbook objects. Working sheets and display caches now store only populated entries. Thin gray grid lines and the
 green active-cell outline remain. \devonly{The long image strips introduced in 0.1.4
 avoid expensive one-pixel tiling on repaint.}
@@ -277,6 +283,11 @@ expressions, annotations, and unsupported style properties are rejected.
 Complex layout and styles defined only in a separate \code{styles.xml} are
 outside this initial subset. The reader limits XML size and repeated cells and
 rejects DTD/entity declarations. The app does not support arbitrary ODS files.
+An opened sheet has every row that holds text or formatting, and every row the file
+lists, empty ones included, when it lists at most 20,000; LeanCalc ends a sheet of more
+than 1,000 rows with its empty rows, so that it opens again with all of them. Formatting
+that a program repeats to the end of a longer sheet of its own does not make the sheet
+longer.
 The package and formula conversion follow the
 \href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part2-packages.html}{OASIS package specification} and
 \href{https://docs.oasis-open.org/office/OpenDocument/v1.3/OpenDocument-v1.3-part3-schema.html}{ODF schema}.
@@ -443,7 +454,7 @@ the rectangle. Each operation is undoable as a whole.
 \bottomrule
 \end{tabular}\end{center}
 Unqualified references use the formula's destination sheet after Copy. Explicit
-sheet qualifiers stay explicit. References shifted outside A1:Z100 become
+sheet qualifiers stay explicit. References shifted outside A1:Z20000 become
 \texttt{\#REF!}. Rewriting may normalize capitalization, remove formula whitespace,
 and quote sheet names; quoted string contents are preserved.
 
@@ -531,7 +542,8 @@ New CSV files use comma unless the current document was opened with semicolons.
 TSV and tab-delimited TXT always use tabs. All text formats use UTF-8 and CRLF on save.
 
 Quoted delimiters, escaped double-quotes and embedded line breaks are preserved.
-Opening creates a single-sheet workbook with up to 1,000 rows and 26 columns;
+Opening creates a single-sheet workbook with 26 columns and as many rows as the file
+has, at least 1,000 and at most 20,000;
 shorter rows are padded. Malformed quotes, NUL, oversized fields and out-of-bounds
 data are rejected. Formula-looking fields are literal text, never executed.
 Saving writes the active sheet's evaluated values, using the existing numeric
@@ -552,7 +564,16 @@ The writer uses 15 significant digits for numeric interchange. Exact rational
 identity, original numeric spelling and arbitrary Excel number-format patterns
 are not preserved. Early-1900 and 1904 date systems are converted; Excel's
 fictitious 1900-02-29 is explicitly rejected. ISO-date cells require conversion
-in the source app. Data beyond A1:Z1000 and more than 32 sheets are rejected.
+in the source app. Data beyond A1:Z20000 and more than 32 sheets are rejected. An
+opened sheet has as many rows as its data needs, and at least 1,000; a file LeanCalc
+saved also records the sheet's rows in its \code{dimension}, and only such a file's
+dimension is read. The file reader
+has a size limit: a sheet saved by LeanCalc with every column filled with short numbers
+opens at 1,880 rows and is refused at 1,890, and long text reaches the limit sooner
+(1,000 rows of 400-character text is refused). A file over the limit is refused with a
+message; nothing is opened. When LeanCalc saves an \code{.xlsx} or \code{.ods} file
+over the limit, it says so after saving; it works this out from the reader's limits
+(100,000 XML elements, 16 MB, and 64 MB for the reader's JSON copy, in any one part).
 
 The adapter does not retain every Excel feature: merged layouts, charts, images,
 comments, themes, protection, external links, named ranges, validation and other
@@ -566,8 +587,11 @@ apply to XLSX. Structure follows Microsoft's
 \subsection{Native files and migration}
 \code{LeanCalc-2} files store all sheet names, raw cell contents, and the active
 sheet as UTF-8 JSON. Existing \code{LeanCalc-1} files open as a workbook containing
-Sheet1. Formatting or expanding a sheet writes version 3. Workbook objects write version 4.
-This build reads versions 1--4; older builds cannot read version 4.
+Sheet1. Version 2 is written only when every sheet has exactly 100 rows and no
+formatting, as in files from 0.7.2 and earlier; any other workbook, including a new
+one, writes version 3. Workbook objects write version 4.
+This build reads versions 1--4 with up to 20,000 rows a sheet. Builds up to 0.7.2 read
+sheets of at most 1,000 rows, and builds before version 4 cannot read version 4.
 Use Save As if a separate old-format original is needed. Undo history, pending
 clipboard moves, and the cell selection are session state.
 
@@ -1249,7 +1273,7 @@ Converters & Do the work behind the \texttt{decodeForeign}, \texttt{encodeForeig
 
 \textbf{On writing to the screen.} The view still sends only the differences
 between the state and what the window was last told to draw, to avoid
-redrawing 26,000 cells on every keystroke. What it sends therefore depends on
+redrawing every cell (26,000 on a new sheet) on every keystroke. What it sends therefore depends on
 the whole state, including the \texttt{screen} field, and on nothing else.
 Nothing is proved about the view yet.
 
@@ -2041,10 +2065,10 @@ done.
 \end{itemize}
 
 \section{Unit tests}\label{sec:unit-tests}
-There are \textbf{700 named automated checks}: the original 61 baseline
-checks, 17 editing-interaction checks, 12 display-cache checks, 92 Phase 2 engine
+There are \textbf{718 named automated checks}: the original 61 baseline
+checks, 17 editing-interaction checks, 12 display-cache checks, 99 Phase 2 engine
 checks, 23 Phase 2 command-handler checks, 31 formula-picking checks, 23 saving/tab
-checks, 83 math checks, 52 Phase 3 checks, 21 ODS checks, 21 Phase 3 interaction checks, 87 Phase 5 checks, and 14 Phase 5
+checks, 83 math checks, 53 Phase 3 checks, 31 ODS checks, 21 Phase 3 interaction checks, 87 Phase 5 checks, and 14 Phase 5
 interaction checks, 18 document-open checks, 34 file/formatting checks, 18 independent XLSX and PDF checks, 15 checked-persistence checks, 34 range/shortcut checks, 5 screenshot-reconstruction round-trip checks, 22 grid-layout checks, and 17 text-rendering and right-click adapter checks. A named check can contain several
 assertions. One differential check compares the new engine with the original
 arithmetic engine across 308 inputs. These are finite tests, not formal proofs.
@@ -2231,29 +2255,36 @@ with headless widget, clipboard, and dialog adapters.
 90 & Workbook enforces its 32-sheet limit.\\
 91 & Workbook undo history remains bounded.\\
 92 & Phase 2 agrees with the Phase 1 arithmetic oracle across 308 cases.\\
-93 & Shift navigation selects a rectangle.\\
-94 & Copy does not alter workbook or undo history.\\
-95 & Clipboard paste shifts relative formulas in the real handler.\\
-96 & UI undo reverses rectangular paste as one action.\\
-97 & UI redo restores the pasted rectangle.\\
-98 & Fill Down handler updates the whole selected rectangle.\\
-99 & New sheet and cross-sheet formula are connected to the UI.\\
-100 & Sheet rename updates live cross-sheet formulas.\\
-101 & Cut leaves source cells intact until Paste.\\
-102 & Cut across sheets moves data and follows incoming references.\\
-103 & UI undo restores a cut across sheets.\\
-104 & Stale Cut is rejected without losing data.\\
-105 & External TSV clipboard pastes as a rectangle.\\
-106 & Row insertion handler shifts pasted data.\\
-107 & Row deletion handler removes the inserted row.\\
-108 & Delete sheet command remains undoable.\\
-109 & Undo restores a deleted sheet and activates it.\\
-110 & Native save and load preserve every sheet and the active tab.\\
-111 & Workbook save still detects external file changes.\\
-112 & CSV import handler replaces only the active sheet.\\
-113 & CSV export writes display text without changing the native path.\\
-114 & Undo reverses CSV import in one step.\\
-115 & Cached results refresh after editing a referenced sheet.\\
+93 & Add rows gives the sheet 1,000 more rows each time, each one Undo step.\\
+94 & Add rows stops at the most rows a sheet can have.\\
+95 & Add rows is refused, with a message, once the sheet has the most rows.\\
+96 & Files from LeanCalc 0.7.2 (versions 1 to 4) open with their 100 rows and save back the same.\\
+97 & Add rows gives a 100-row sheet from LeanCalc 0.7.2 1,000 more rows and keeps its cells.\\
+98 & A file with more than 1,000 rows opens with all its rows.\\
+99 & CSV import gives the sheet the rows the file needs.\\
+100 & Shift navigation selects a rectangle.\\
+101 & Copy does not alter workbook or undo history.\\
+102 & Clipboard paste shifts relative formulas in the real handler.\\
+103 & UI undo reverses rectangular paste as one action.\\
+104 & UI redo restores the pasted rectangle.\\
+105 & Fill Down handler updates the whole selected rectangle.\\
+106 & New sheet and cross-sheet formula are connected to the UI.\\
+107 & Sheet rename updates live cross-sheet formulas.\\
+108 & Cut leaves source cells intact until Paste.\\
+109 & Cut across sheets moves data and follows incoming references.\\
+110 & UI undo restores a cut across sheets.\\
+111 & Stale Cut is rejected without losing data.\\
+112 & External TSV clipboard pastes as a rectangle.\\
+113 & Row insertion handler shifts pasted data.\\
+114 & Row deletion handler removes the inserted row.\\
+115 & Delete sheet command remains undoable.\\
+116 & Undo restores a deleted sheet and activates it.\\
+117 & Native save and load preserve every sheet and the active tab.\\
+118 & Workbook save still detects external file changes.\\
+119 & CSV import handler replaces only the active sheet.\\
+120 & CSV export writes display text without changing the native path.\\
+121 & Undo reverses CSV import in one step.\\
+122 & Cached results refresh after editing a referenced sheet.\\
 % END PHASE2 CATALOGUE
 \bottomrule\end{longtable}
 
@@ -2495,277 +2526,288 @@ also have desktop checks, excluded from the passing count.
 155 & A circle of sixty IFERROR cells ends with \#CYCLE!.\\
 156 & A circle through an IF branch that is not used still calculates.\\
 157 & Results kept for reading are not part of the workbook.\\
-158 & ODS refusal names the objects it cannot keep.\\
-159 & ODS values and formula results round-trip across sheets.\\
-160 & ODS text preserves Unicode XML punctuation and literal leading zeroes.\\
-161 & ODS basic number formats and bold style round-trip.\\
-162 & ODS column widths and alignment round-trip.\\
-163 & OpenFormula conversion preserves string delimiters.\\
-164 & OpenFormula conversion preserves anchored quoted references.\\
-165 & ODS XML parsing resolves namespace URIs rather than literal prefixes.\\
-166 & ODS rejects DTD and external entities.\\
-167 & ODS rejects malformed XML.\\
-168 & ODS rejects merged cells without modifying a workbook.\\
-169 & ODS with empty named-range, validation and database-range lists opens.\\
-170 & ODS with a real named range is refused, in plain words.\\
-171 & ODS refusals name the feature in plain words, never an XML tag.\\
-172 & A LeanCalc ODS edited and saved by LibreOffice opens with its four sheets.\\
-173 & An ODS that LibreOffice converted from XLSX is refused for its fixed cell alignment, not for switched-off text properties.\\
-174 & ODS rejects unsupported formulas rather than importing wrong results.\\
-175 & ODS package has the spreadsheet MIME type.\\
-176 & Packaged ODS opens through the actual ZIP and XML reader.\\
-177 & Apache OpenOffice corpus rejects unsupported content explicitly: sampledata.ods.\\
-178 & Apache OpenOffice corpus rejects unsupported content explicitly: SubtotalsSampleFile.ods.\\
-179 & Format command updates display without changing the formula source.\\
-180 & Font command persists a cell font choice.\\
-181 & Sort command moves selected rows and their formats.\\
-182 & Undo command restores the original row order.\\
-183 & Find command selects matching cell text.\\
-184 & Filter command records a temporary view without changing contents.\\
-185 & Expanded-grid commands edit and calculate cell Z1000.\\
-186 & Expanded-grid navigation stops at the actual sheet boundary.\\
-187 & Validation and conditional-format windows ask a proper question.\\
-188 & Enter after a run of Tabs goes to the next row in the starting column.\\
-189 & Enter with no Tab run, or after a click, goes straight down.\\
-190 & Formatted cells and the editor are given the same default font family as plain cells.\\
-191 & Keys sent to the grid during an edit extend the edit.\\
-192 & The first key on a cell still starts a new entry.\\
-193 & Only a usable window size is ever remembered.\\
-194 & Closing stores the window size and the next start restores it.\\
-195 & The start-up window is a usable size, centred and never larger than the screen.\\
-196 & The file-changed window knows the workbook's file and what each button sends.\\
-197 & The file-changed window offers Save As, Reload and Cancel, and no Reload for a workbook with no file.\\
-198 & The unsaved-changes window reads Don't Save, Cancel, Save and answers as the old one did.\\
-199 & Text counts as several lines only when a line break is inside it.\\
-200 & =COUNTIF(A1:A3,">15") returns 2.\\
-201 & =SUMIF(B1:B3,"apple",A1:A3) returns 40.\\
-202 & =AVERAGEIF(A1:A3,">10") returns 25.\\
-203 & =SUMPRODUCT(A1:A3,A1:A3) returns 1400.\\
-204 & =SUMPRODUCT(A1:A3,A1:A2) returns \#VALUE!.\\
-205 & =INDEX(A1:B3,2,2) returns pear.\\
-206 & =INDEX(A1:B3,0,1) returns \#REF!.\\
-207 & =MATCH("PEAR",B1:B3,0) returns 2.\\
-208 & =MATCH(999,A1:A3,0) returns \#N/A.\\
-209 & =MATCH(10,A1:A3,1) returns \#N/A.\\
-210 & =VLOOKUP(20,A1:B3,2,FALSE) returns pear.\\
-211 & =VLOOKUP(20,A1:B3,3,FALSE) returns \#REF!.\\
-212 & =LEN("$\lambda$x") returns 2.\\
-213 & =LEFT("abcd",2) returns ab.\\
-214 & =RIGHT("abcd",2) returns cd.\\
-215 & =MID("abcd",2,2) returns bc.\\
-216 & =LEFT("abcd",-1) returns \#VALUE!.\\
-217 & =UPPER("apple") returns APPLE.\\
-218 & =LOWER("PEAR") returns pear.\\
-219 & =TRIM("  one   two  ") returns one two.\\
-220 & =CONCATENATE("Total ",A1) returns Total 10.\\
-221 & =SUBSTITUTE("one two one","one","1") returns 1 two 1.\\
-222 & =DATE(1900,1,1) returns 2.\\
-223 & =DATE(1900,2,29) returns \#NUM!.\\
-224 & =YEAR(DATE(2024,2,29)) returns 2024.\\
-225 & =MONTH(DATE(2024,2,29)) returns 2.\\
-226 & =DAY(DATE(2024,2,29)) returns 29.\\
-227 & =YEAR(DATE(9999,12,31)) returns 9999.\\
-228 & =DAY(60) returns 28.\\
-229 & =YEAR(1) returns \#NUM!.\\
-230 & =SUMIF(A1:A3,">99") returns 0.\\
-231 & =AVERAGEIF(A1:A3,">99") returns \#DIV/0!.\\
-232 & =NO\_SUCH\_FUNCTION(1) returns \#NAME?.\\
-233 & =SUM(revenue) returns 60.\\
-234 & =Revenue+1 returns \#VALUE!.\\
-235 & =Rate*2 returns 20.\\
-236 & Named ranges reject case-insensitive duplicates.\\
-237 & Named ranges reject built-in names.\\
-238 & Named-range dependencies invalidate cached sums.\\
-239 & A long sum joined by + is recalculated when its first cell changes.\\
-240 & =SUM(Revenue) returns 60.\\
-241 & Named ranges track inserted rows.\\
-242 & =SUM(Revenue) returns 60.\\
-243 & =DOUBLE(SUM(Revenue)) returns 120.\\
-244 & =DOUBLE(1,2) returns \#VALUE!.\\
-245 & =RECUR(1) returns \#LIMIT!.\\
-246 & =DOUBLE(9) returns 18.\\
-247 & Function packs reject unrelated objects.\\
-248 & Validation accepts in-range values.\\
-249 & Validation rejects out-of-range values.\\
-250 & Validation rejects bad pasted data atomically.\\
-251 & Validation permits blank cells.\\
-252 & Whole-number validation rejects fractions.\\
-253 & List validation accepts choices and rejects other text.\\
-254 & Conditional colors reflect evaluated numeric values.\\
-255 & Conditional formats appear in printable output.\\
-256 & Charts read a live source series.\\
-257 & Chart export escapes labels and creates SVG.\\
-258 & Charts update after source edits.\\
-259 & Native version 4 preserves all workbook objects exactly.\\
-260 & Removing an object is undoable.\\
-261 & ODS refuses to silently drop native workbook objects.\\
-262 & Pivot tables group repeated labels and sum values.\\
-263 & Pivot creation is one undo transaction.\\
-264 & Pivot refresh reads changed source values.\\
-265 & Pivot averages retain exact numeric results.\\
-266 & Pivot definitions survive native reopen and refresh.\\
-267 & A sparse working sheet stores only populated cells.\\
-268 & Clearing a sparse cell releases its entry.\\
-269 & The display cache stores no blank-cell results.\\
-270 & =SUM(Revenue) returns 60.\\
-271 & Cut moves complete named ranges with their cells.\\
-272 & Cut rejects partial named-range moves.\\
-273 & Pivot sources follow sheet renames.\\
-274 & Pivot sources follow inserted source columns.\\
-275 & Deleting a pivot key column is rejected explicitly.\\
-276 & Custom functions recalculate after named inputs change.\\
-277 & CSV replacement obeys validation rules.\\
-278 & Date formatting preserves serial values and displays ISO dates.\\
-279 & Date formatting survives native reopen.\\
-280 & Thirty-two large sparse sheets retain only thirty-two populated entries.\\
-281 & Line charts render a marker for a single data point.\\
-282 & Named-range menu saves the selected rectangle.\\
-283 & Custom-function menu defines a callable function.\\
-284 & Rejected cell validation preserves the workbook and draft.\\
-285 & Conditional-format menu paints matching cells.\\
-286 & Chart menu stores a source range and renders through canvas commands.\\
-287 & Undo removes a newly inserted chart.\\
-288 & Object removal uses one reversible workbook edit.\\
-289 & Function-pack menus round-trip declarative definitions.\\
-290 & PNG preflight accepts a small valid header.\\
-291 & PNG preflight rejects non-image input.\\
-292 & PNG preflight rejects excessive decoded dimensions.\\
-293 & Insert PNG image reads the picture with the app's own file tool.\\
-294 & Pivot menu creates and activates a summary sheet.\\
-295 & An unchanged pivot refresh does not add undo history.\\
-296 & Finder open requests wait until the interface is ready.\\
-297 & Queued Finder requests open a native workbook after startup.\\
-298 & Dropped paths preserve Unicode spaces and Tcl metacharacters.\\
-299 & Cancel keeps pending edits when another file is dropped.\\
-300 & Cancelled drops do not overwrite the original file.\\
-301 & Discard opens a file dropped onto a running app.\\
-302 & Invalid dropped workbooks leave the current workbook intact.\\
-303 & Missing dropped files leave the current workbook intact.\\
-304 & Multiple-file drops are rejected without silently replacing workbooks.\\
-305 & Unsupported file types receive a clear rejection.\\
-306 & Dropped CSV files retain their original path and saved baseline.\\
-307 & Dropped CSV formula-looking fields remain literal text.\\
-308 & Cancelling the save prompt cancels the document switch.\\
-309 & Dropped ODS files retain their path for ordinary Save.\\
-310 & Document events cannot reenter an in-progress open dialog.\\
-311 & Deferred document events resume after the current operation.\\
-312 & Save-before-open persists edits before installing the dropped workbook.\\
-313 & A quoted field with a comma does not make a semicolon file read as comma-separated.\\
-314 & Native v2 checked save preserves Unicode and formulas.\\
-315 & Native v3 checked save preserves styles dimensions and active tab.\\
-316 & Native v4 checked save preserves workbook objects.\\
-317 & Checked native encoding rejects an invalid active sheet.\\
-318 & Checked native encoding rejects an empty workbook.\\
-319 & Checked native encoding rejects data that the serializer would discard.\\
-320 & Native byte decoder rejects malformed UTF-8.\\
-321 & Actual native file write and open recover every persisted field.\\
-322 & Failed round-trip verification leaves an existing file untouched.\\
-323 & Failed round-trip verification cannot create a new file.\\
-324 & CSV is a concrete counterexample to universal workbook recovery.\\
-325 & Checked native round trip accepts the existing Phase2-workbook gallery.\\
-326 & Checked native round trip accepts the existing Features-gallery gallery.\\
-327 & Checked native round trip accepts the existing Pivot-gallery gallery.\\
-328 & Checked native round trip accepts the existing Math-gallery gallery.\\
-329 & Copying one formula fills every selected cell with adjusted mixed references.\\
-330 & Repeated paste carries formatting across the entire destination.\\
-331 & Range paste preserves the destination selection.\\
-332 & Range paste creates exactly one undo step.\\
-333 & Undo restores all values and formatting before range paste.\\
-334 & Redo restores the complete repeated paste.\\
-335 & A two-by-two clipboard tiles a four-by-four selection across sheets.\\
-336 & Tiled paste clears old destination styles where the source is unformatted.\\
-337 & Mismatched selection dimensions reject paste without changing book or history.\\
-338 & Oversized paste at the sheet edge is rejected atomically.\\
-339 & Leftward repeated paste adjusts references once without spurious boundary errors.\\
-340 & External paste writes all six destination cells.\\
-341 & Cut moves the original block once even into a larger selection.\\
-342 & Command-Return fills the selected range from the edited cell with relative adjustment.\\
-343 & Data-edge navigation stops at the end of a contiguous block.\\
-344 & Data-edge navigation crosses gaps to the next occupied cell.\\
-345 & Data-edge navigation stops at sheet boundaries.\\
-346 & Select row includes all columns of every selected row.\\
-347 & Select column includes all rows of every selected column.\\
-348 & Select all covers the whole current sheet.\\
-349 & Page navigation uses the visible page size.\\
-350 & New-sheet shortcut adds and activates a uniquely named sheet.\\
-351 & Sheet shortcuts switch without wrapping past workbook boundaries.\\
-352 & Cancelling Close keeps the workbook and its pending edit.\\
-353 & Confirmed Close clears the document and withdraws its window.\\
-354 & New reopens a window after Close.\\
-355 & Open Close Save and Redo shortcuts are installed on the grid.\\
-356 & Copy from the nonediting cell overlay retains the cell formula and its origin.\\
-357 & Paste while editing is routed to the text widget.\\
-358 & Formula-bar Copy retains normal text-selection semantics.\\
-359 & Control-U edits while Command-U underlines on Mac.\\
-360 & Executing the actual Command-O binding opens the chosen document.\\
-361 & Executing Command-S while editing saves to the opened file.\\
-362 & Executing the actual Command-W binding closes the document.\\
-363 & Screenshot reconstruction retains all cell addresses and formula sources through XLSX Save and Open.\\
-364 & Screenshot reconstruction retains the sum and every chained mathematical result.\\
-365 & Screenshot reconstruction retains bold total and column dimensions.\\
-366 & Reloading XLSX updates the grid with all original table values.\\
-367 & A second XLSX Save and Open does not alter the reconstructed table.\\
-368 & Wrapping expands the row to fit all lines.\\
-369 & Wrapped text uses the cell width and preserves its literal contents.\\
-370 & Wrapped active cell uses its painted selection instead of a one-line editor.\\
-371 & Clip restores the row and removes the wrapping overlay.\\
-372 & Overflow spans empty cells.\\
-373 & Overflow stops at cells with raw content even when displayed text is empty.\\
-374 & Clearing formatting removes stale overlays and heights.\\
-375 & Cell text remains literal Tcl data during painting.\\
-376 & A row grows to fit one line of large text and shrinks back.\\
-377 & CSV detects semicolons outside quoted comma-containing fields.\\
-378 & CSV detects commas outside quoted semicolon-containing fields.\\
-379 & CSV removes a UTF-8 BOM and honors Excel separator directives.\\
-380 & Ambiguous one-column CSV defaults to comma.\\
-381 & Only existing foreign XLSX and Numbers files need the provenance warning.\\
-382 & Excel relationships cannot traverse outside their package.\\
-383 & Opening CSV remembers its delimiter and original filename.\\
-384 & Ordinary Save overwrites semicolon CSV without opening Save As.\\
-385 & CSV Save refuses externally changed files.\\
-386 & Font and character formatting apply across the selected rectangle.\\
-387 & Native JSON retains all new style fields.\\
-388 & Native files with missing optional style fields still decode.\\
-389 & XLSX retains multiple sheets and formula source.\\
-390 & XLSX formulas recalculate after a round trip.\\
-391 & XLSX preserves literal formula-looking text and Unicode.\\
-392 & XLSX preserves fonts emphasis and RGB colors.\\
-393 & General numbers in an XLSX saved by LibreOffice stay General.\\
-394 & XLSX retains column width and alignment.\\
-395 & New XLSX files carry LeanCalc provenance.\\
-396 & Declining the foreign-file warning preserves the original XLSX.\\
-397 & Foreign-file warning recommends a new filename and defaults to No.\\
-398 & Confirmed foreign XLSX Save overwrites its original path.\\
-399 & Overwriting a foreign XLSX does not relabel its origin.\\
-400 & The final post-conversion conflict check prevents replacement.\\
-401 & TSV exports tab-separated displayed values.\\
-402 & ODS round trips the expanded character styles.\\
-403 & Direct PDF export produces a PDF document.\\
-404 & Formatting commands toggle the whole selected range uniformly.\\
-405 & Italic and underline commands preserve bold and cell contents.\\
-406 & Undo restores the preceding formatting in one step.\\
-407 & Redo restores the cell formatting.\\
-408 & Invalid formatting leaves the workbook untouched.\\
-409 & Out-of-range font sizes cannot enter the workbook.\\
-410 & Clear formatting retains cell contents.\\
-411 & Independent XML inspection validates XLSX formulas fonts widths and cell alignment.\\
-412 & XLSX writes no white fill and states the used range.\\
-413 & PDF row numbers are level with the text of their rows.\\
-414 & External rich shared strings preserve Unicode and formula-looking text.\\
-415 & Shared formulas resolve even when the dependent precedes the anchor.\\
-416 & Shared formula relocation preserves absolute references.\\
-417 & Excel formula import never rewrites quoted string contents.\\
-418 & Out-of-bounds data are rejected by the native XLSX reader.\\
-419 & Duplicate cell addresses are rejected by the native XLSX reader.\\
-420 & Missing shared formula anchors are rejected by the native XLSX reader.\\
-421 & Missing shared strings are rejected by the native XLSX reader.\\
-422 & External workbook parts are rejected by the native XLSX reader.\\
-423 & Package traversal are rejected by the native XLSX reader.\\
-424 & DTD/entity declarations are rejected by the native XLSX reader.\\
-425 & Excel early-1900 date serials map to the native calendar.\\
-426 & Excel 1904 date serials map to the native calendar.\\
-427 & Fictitious Excel leap-day cells receive an explicit diagnostic.\\
-428 & Independent XML confirms reconstructed XLSX addresses formulas cached math and bold total.\\
+158 & A cell below row 1,000 and the first cell of the next sheet keep separate results.\\
+159 & ODS refusal names the objects it cannot keep.\\
+160 & ODS values and formula results round-trip across sheets.\\
+161 & ODS text preserves Unicode XML punctuation and literal leading zeroes.\\
+162 & ODS basic number formats and bold style round-trip.\\
+163 & ODS column widths and alignment round-trip.\\
+164 & OpenFormula conversion preserves string delimiters.\\
+165 & OpenFormula conversion preserves anchored quoted references.\\
+166 & ODS XML parsing resolves namespace URIs rather than literal prefixes.\\
+167 & ODS rejects DTD and external entities.\\
+168 & ODS rejects malformed XML.\\
+169 & ODS rejects merged cells without modifying a workbook.\\
+170 & ODS with empty named-range, validation and database-range lists opens.\\
+171 & ODS with a real named range is refused, in plain words.\\
+172 & ODS refusals name the feature in plain words, never an XML tag.\\
+173 & A LeanCalc ODS edited and saved by LibreOffice opens with its four sheets.\\
+174 & An ODS that LibreOffice converted from XLSX is refused for its fixed cell alignment, not for switched-off text properties.\\
+175 & ODS rejects unsupported formulas rather than importing wrong results.\\
+176 & ODS package has the spreadsheet MIME type.\\
+177 & Packaged ODS opens through the actual ZIP and XML reader.\\
+178 & Apache OpenOffice corpus rejects unsupported content explicitly: sampledata.ods.\\
+179 & Apache OpenOffice corpus rejects unsupported content explicitly: SubtotalsSampleFile.ods.\\
+180 & An ODS file with more than 1,000 rows opens with all its rows.\\
+181 & An XLSX file with more than 1,000 rows opens with all its rows.\\
+182 & A semicolon CSV with more than 1,000 rows is read with semicolons.\\
+183 & A sheet saved as .xlsx or .ods opens again with all its rows, up to 20,000, and its formulas still reach them.\\
+184 & An .xlsx dimension gives the rows only in a file LeanCalc wrote, and is not read past row 20,000.\\
+185 & An .ods keeps a formatted empty cell below row 1,000 wherever it comes in the file.\\
+186 & Formatting below the last text gives the sheet its row in an .ods as in an .xlsx.\\
+187 & Formatting or empty rows an .ods repeats to the end of a longer sheet do not make the sheet longer.\\
+188 & The size estimate counts the elements LeanCalc's reader counts, and never fewer bytes.\\
+189 & LeanCalc says a saved .xlsx or .ods is too large to open again just when its reader refuses it.\\
+190 & Format command updates display without changing the formula source.\\
+191 & Font command persists a cell font choice.\\
+192 & Sort command moves selected rows and their formats.\\
+193 & Undo command restores the original row order.\\
+194 & Find command selects matching cell text.\\
+195 & Filter command records a temporary view without changing contents.\\
+196 & Expanded-grid commands edit and calculate cell Z2000.\\
+197 & Expanded-grid navigation stops at the actual sheet boundary.\\
+198 & Validation and conditional-format windows ask a proper question.\\
+199 & Enter after a run of Tabs goes to the next row in the starting column.\\
+200 & Enter with no Tab run, or after a click, goes straight down.\\
+201 & Formatted cells and the editor are given the same default font family as plain cells.\\
+202 & Keys sent to the grid during an edit extend the edit.\\
+203 & The first key on a cell still starts a new entry.\\
+204 & Only a usable window size is ever remembered.\\
+205 & Closing stores the window size and the next start restores it.\\
+206 & The start-up window is a usable size, centred and never larger than the screen.\\
+207 & The file-changed window knows the workbook's file and what each button sends.\\
+208 & The file-changed window offers Save As, Reload and Cancel, and no Reload for a workbook with no file.\\
+209 & The unsaved-changes window reads Don't Save, Cancel, Save and answers as the old one did.\\
+210 & Text counts as several lines only when a line break is inside it.\\
+211 & =COUNTIF(A1:A3,">15") returns 2.\\
+212 & =SUMIF(B1:B3,"apple",A1:A3) returns 40.\\
+213 & =AVERAGEIF(A1:A3,">10") returns 25.\\
+214 & =SUMPRODUCT(A1:A3,A1:A3) returns 1400.\\
+215 & =SUMPRODUCT(A1:A3,A1:A2) returns \#VALUE!.\\
+216 & =INDEX(A1:B3,2,2) returns pear.\\
+217 & =INDEX(A1:B3,0,1) returns \#REF!.\\
+218 & =MATCH("PEAR",B1:B3,0) returns 2.\\
+219 & =MATCH(999,A1:A3,0) returns \#N/A.\\
+220 & =MATCH(10,A1:A3,1) returns \#N/A.\\
+221 & =VLOOKUP(20,A1:B3,2,FALSE) returns pear.\\
+222 & =VLOOKUP(20,A1:B3,3,FALSE) returns \#REF!.\\
+223 & =LEN("$\lambda$x") returns 2.\\
+224 & =LEFT("abcd",2) returns ab.\\
+225 & =RIGHT("abcd",2) returns cd.\\
+226 & =MID("abcd",2,2) returns bc.\\
+227 & =LEFT("abcd",-1) returns \#VALUE!.\\
+228 & =UPPER("apple") returns APPLE.\\
+229 & =LOWER("PEAR") returns pear.\\
+230 & =TRIM("  one   two  ") returns one two.\\
+231 & =CONCATENATE("Total ",A1) returns Total 10.\\
+232 & =SUBSTITUTE("one two one","one","1") returns 1 two 1.\\
+233 & =DATE(1900,1,1) returns 2.\\
+234 & =DATE(1900,2,29) returns \#NUM!.\\
+235 & =YEAR(DATE(2024,2,29)) returns 2024.\\
+236 & =MONTH(DATE(2024,2,29)) returns 2.\\
+237 & =DAY(DATE(2024,2,29)) returns 29.\\
+238 & =YEAR(DATE(9999,12,31)) returns 9999.\\
+239 & =DAY(60) returns 28.\\
+240 & =YEAR(1) returns \#NUM!.\\
+241 & =SUMIF(A1:A3,">99") returns 0.\\
+242 & =AVERAGEIF(A1:A3,">99") returns \#DIV/0!.\\
+243 & =NO\_SUCH\_FUNCTION(1) returns \#NAME?.\\
+244 & =SUM(revenue) returns 60.\\
+245 & =Revenue+1 returns \#VALUE!.\\
+246 & =Rate*2 returns 20.\\
+247 & Named ranges reject case-insensitive duplicates.\\
+248 & Named ranges reject built-in names.\\
+249 & Named-range dependencies invalidate cached sums.\\
+250 & A long sum joined by + is recalculated when its first cell changes.\\
+251 & =SUM(Revenue) returns 60.\\
+252 & Named ranges track inserted rows.\\
+253 & =SUM(Revenue) returns 60.\\
+254 & =DOUBLE(SUM(Revenue)) returns 120.\\
+255 & =DOUBLE(1,2) returns \#VALUE!.\\
+256 & =RECUR(1) returns \#LIMIT!.\\
+257 & =DOUBLE(9) returns 18.\\
+258 & Function packs reject unrelated objects.\\
+259 & Validation accepts in-range values.\\
+260 & Validation rejects out-of-range values.\\
+261 & Validation rejects bad pasted data atomically.\\
+262 & Validation permits blank cells.\\
+263 & Whole-number validation rejects fractions.\\
+264 & List validation accepts choices and rejects other text.\\
+265 & Conditional colors reflect evaluated numeric values.\\
+266 & Conditional formats appear in printable output.\\
+267 & Charts read a live source series.\\
+268 & Chart export escapes labels and creates SVG.\\
+269 & Charts update after source edits.\\
+270 & Native version 4 preserves all workbook objects exactly.\\
+271 & Removing an object is undoable.\\
+272 & ODS refuses to silently drop native workbook objects.\\
+273 & Pivot tables group repeated labels and sum values.\\
+274 & Pivot creation is one undo transaction.\\
+275 & Pivot refresh reads changed source values.\\
+276 & Pivot averages retain exact numeric results.\\
+277 & Pivot definitions survive native reopen and refresh.\\
+278 & A sparse working sheet stores only populated cells.\\
+279 & Clearing a sparse cell releases its entry.\\
+280 & The display cache stores no blank-cell results.\\
+281 & =SUM(Revenue) returns 60.\\
+282 & Cut moves complete named ranges with their cells.\\
+283 & Cut rejects partial named-range moves.\\
+284 & Pivot sources follow sheet renames.\\
+285 & Pivot sources follow inserted source columns.\\
+286 & Deleting a pivot key column is rejected explicitly.\\
+287 & Custom functions recalculate after named inputs change.\\
+288 & CSV replacement obeys validation rules.\\
+289 & Date formatting preserves serial values and displays ISO dates.\\
+290 & Date formatting survives native reopen.\\
+291 & Thirty-two large sparse sheets retain only thirty-two populated entries.\\
+292 & Line charts render a marker for a single data point.\\
+293 & Named-range menu saves the selected rectangle.\\
+294 & Custom-function menu defines a callable function.\\
+295 & Rejected cell validation preserves the workbook and draft.\\
+296 & Conditional-format menu paints matching cells.\\
+297 & Chart menu stores a source range and renders through canvas commands.\\
+298 & Undo removes a newly inserted chart.\\
+299 & Object removal uses one reversible workbook edit.\\
+300 & Function-pack menus round-trip declarative definitions.\\
+301 & PNG preflight accepts a small valid header.\\
+302 & PNG preflight rejects non-image input.\\
+303 & PNG preflight rejects excessive decoded dimensions.\\
+304 & Insert PNG image reads the picture with the app's own file tool.\\
+305 & Pivot menu creates and activates a summary sheet.\\
+306 & An unchanged pivot refresh does not add undo history.\\
+307 & Finder open requests wait until the interface is ready.\\
+308 & Queued Finder requests open a native workbook after startup.\\
+309 & Dropped paths preserve Unicode spaces and Tcl metacharacters.\\
+310 & Cancel keeps pending edits when another file is dropped.\\
+311 & Cancelled drops do not overwrite the original file.\\
+312 & Discard opens a file dropped onto a running app.\\
+313 & Invalid dropped workbooks leave the current workbook intact.\\
+314 & Missing dropped files leave the current workbook intact.\\
+315 & Multiple-file drops are rejected without silently replacing workbooks.\\
+316 & Unsupported file types receive a clear rejection.\\
+317 & Dropped CSV files retain their original path and saved baseline.\\
+318 & Dropped CSV formula-looking fields remain literal text.\\
+319 & Cancelling the save prompt cancels the document switch.\\
+320 & Dropped ODS files retain their path for ordinary Save.\\
+321 & Document events cannot reenter an in-progress open dialog.\\
+322 & Deferred document events resume after the current operation.\\
+323 & Save-before-open persists edits before installing the dropped workbook.\\
+324 & A quoted field with a comma does not make a semicolon file read as comma-separated.\\
+325 & Native v2 checked save preserves Unicode and formulas.\\
+326 & Native v3 checked save preserves styles dimensions and active tab.\\
+327 & Native v4 checked save preserves workbook objects.\\
+328 & Checked native encoding rejects an invalid active sheet.\\
+329 & Checked native encoding rejects an empty workbook.\\
+330 & Checked native encoding rejects data that the serializer would discard.\\
+331 & Native byte decoder rejects malformed UTF-8.\\
+332 & Actual native file write and open recover every persisted field.\\
+333 & Failed round-trip verification leaves an existing file untouched.\\
+334 & Failed round-trip verification cannot create a new file.\\
+335 & CSV is a concrete counterexample to universal workbook recovery.\\
+336 & Checked native round trip accepts the existing Phase2-workbook gallery.\\
+337 & Checked native round trip accepts the existing Features-gallery gallery.\\
+338 & Checked native round trip accepts the existing Pivot-gallery gallery.\\
+339 & Checked native round trip accepts the existing Math-gallery gallery.\\
+340 & Copying one formula fills every selected cell with adjusted mixed references.\\
+341 & Repeated paste carries formatting across the entire destination.\\
+342 & Range paste preserves the destination selection.\\
+343 & Range paste creates exactly one undo step.\\
+344 & Undo restores all values and formatting before range paste.\\
+345 & Redo restores the complete repeated paste.\\
+346 & A two-by-two clipboard tiles a four-by-four selection across sheets.\\
+347 & Tiled paste clears old destination styles where the source is unformatted.\\
+348 & Mismatched selection dimensions reject paste without changing book or history.\\
+349 & Oversized paste at the sheet edge is rejected atomically.\\
+350 & Leftward repeated paste adjusts references once without spurious boundary errors.\\
+351 & External paste writes all six destination cells.\\
+352 & Cut moves the original block once even into a larger selection.\\
+353 & Command-Return fills the selected range from the edited cell with relative adjustment.\\
+354 & Data-edge navigation stops at the end of a contiguous block.\\
+355 & Data-edge navigation crosses gaps to the next occupied cell.\\
+356 & Data-edge navigation stops at sheet boundaries.\\
+357 & Select row includes all columns of every selected row.\\
+358 & Select column includes all rows of every selected column.\\
+359 & Select all covers the whole current sheet.\\
+360 & Page navigation uses the visible page size.\\
+361 & New-sheet shortcut adds and activates a uniquely named sheet.\\
+362 & Sheet shortcuts switch without wrapping past workbook boundaries.\\
+363 & Cancelling Close keeps the workbook and its pending edit.\\
+364 & Confirmed Close clears the document and withdraws its window.\\
+365 & New reopens a window after Close.\\
+366 & Open Close Save and Redo shortcuts are installed on the grid.\\
+367 & Copy from the nonediting cell overlay retains the cell formula and its origin.\\
+368 & Paste while editing is routed to the text widget.\\
+369 & Formula-bar Copy retains normal text-selection semantics.\\
+370 & Control-U edits while Command-U underlines on Mac.\\
+371 & Executing the actual Command-O binding opens the chosen document.\\
+372 & Executing Command-S while editing saves to the opened file.\\
+373 & Executing the actual Command-W binding closes the document.\\
+374 & Screenshot reconstruction retains all cell addresses and formula sources through XLSX Save and Open.\\
+375 & Screenshot reconstruction retains the sum and every chained mathematical result.\\
+376 & Screenshot reconstruction retains bold total and column dimensions.\\
+377 & Reloading XLSX updates the grid with all original table values.\\
+378 & A second XLSX Save and Open does not alter the reconstructed table.\\
+379 & Wrapping expands the row to fit all lines.\\
+380 & Wrapped text uses the cell width and preserves its literal contents.\\
+381 & Wrapped active cell uses its painted selection instead of a one-line editor.\\
+382 & Clip restores the row and removes the wrapping overlay.\\
+383 & Overflow spans empty cells.\\
+384 & Overflow stops at cells with raw content even when displayed text is empty.\\
+385 & Clearing formatting removes stale overlays and heights.\\
+386 & Cell text remains literal Tcl data during painting.\\
+387 & A row grows to fit one line of large text and shrinks back.\\
+388 & CSV detects semicolons outside quoted comma-containing fields.\\
+389 & CSV detects commas outside quoted semicolon-containing fields.\\
+390 & CSV removes a UTF-8 BOM and honors Excel separator directives.\\
+391 & Ambiguous one-column CSV defaults to comma.\\
+392 & Only existing foreign XLSX and Numbers files need the provenance warning.\\
+393 & Excel relationships cannot traverse outside their package.\\
+394 & Opening CSV remembers its delimiter and original filename.\\
+395 & Ordinary Save overwrites semicolon CSV without opening Save As.\\
+396 & CSV Save refuses externally changed files.\\
+397 & Font and character formatting apply across the selected rectangle.\\
+398 & Native JSON retains all new style fields.\\
+399 & Native files with missing optional style fields still decode.\\
+400 & XLSX retains multiple sheets and formula source.\\
+401 & XLSX formulas recalculate after a round trip.\\
+402 & XLSX preserves literal formula-looking text and Unicode.\\
+403 & XLSX preserves fonts emphasis and RGB colors.\\
+404 & General numbers in an XLSX saved by LibreOffice stay General.\\
+405 & XLSX retains column width and alignment.\\
+406 & New XLSX files carry LeanCalc provenance.\\
+407 & Declining the foreign-file warning preserves the original XLSX.\\
+408 & Foreign-file warning recommends a new filename and defaults to No.\\
+409 & Confirmed foreign XLSX Save overwrites its original path.\\
+410 & Overwriting a foreign XLSX does not relabel its origin.\\
+411 & The final post-conversion conflict check prevents replacement.\\
+412 & TSV exports tab-separated displayed values.\\
+413 & ODS round trips the expanded character styles.\\
+414 & Direct PDF export produces a PDF document.\\
+415 & Formatting commands toggle the whole selected range uniformly.\\
+416 & Italic and underline commands preserve bold and cell contents.\\
+417 & Undo restores the preceding formatting in one step.\\
+418 & Redo restores the cell formatting.\\
+419 & Invalid formatting leaves the workbook untouched.\\
+420 & Out-of-range font sizes cannot enter the workbook.\\
+421 & Clear formatting retains cell contents.\\
+422 & Independent XML inspection validates XLSX formulas fonts widths and cell alignment.\\
+423 & XLSX writes no white fill and states the used range.\\
+424 & PDF row numbers are level with the text of their rows.\\
+425 & External rich shared strings preserve Unicode and formula-looking text.\\
+426 & Shared formulas resolve even when the dependent precedes the anchor.\\
+427 & Shared formula relocation preserves absolute references.\\
+428 & Excel formula import never rewrites quoted string contents.\\
+429 & Out-of-bounds data are rejected by the native XLSX reader.\\
+430 & Duplicate cell addresses are rejected by the native XLSX reader.\\
+431 & Missing shared formula anchors are rejected by the native XLSX reader.\\
+432 & Missing shared strings are rejected by the native XLSX reader.\\
+433 & External workbook parts are rejected by the native XLSX reader.\\
+434 & Package traversal are rejected by the native XLSX reader.\\
+435 & DTD/entity declarations are rejected by the native XLSX reader.\\
+436 & Excel early-1900 date serials map to the native calendar.\\
+437 & Excel 1904 date serials map to the native calendar.\\
+438 & Fictitious Excel leap-day cells receive an explicit diagnostic.\\
+439 & Independent XML confirms reconstructed XLSX addresses formulas cached math and bold total.\\
 % END ADVANCED CATALOGUE
 \bottomrule\end{longtable}
 
@@ -2802,7 +2844,7 @@ The list comes from \code{SRC/LEAN/CODE/FileFormats.lean} (\code{readable},
 \toprule\textbf{Format} & \textbf{Open} & \textbf{Save} & \textbf{How LeanCalc handles it, and the limits to test}\\\midrule\endfirsthead
 \toprule\textbf{Format} & \textbf{Open} & \textbf{Save} & \textbf{How LeanCalc handles it}\\\midrule\endhead
 \code{.lcalc} & yes & yes & Native JSON; keeps everything, including objects, exact fractions and text layout.\\
-\code{.xlsx} & yes & yes & Own reader and writer. Multiple sheets, formulas with cached results, number formats, fonts, colours, column widths. Rejects data beyond A1:Z1000, more than 32 sheets, ISO-date cells and Excel's 29 February 1900. Merges, comments, charts and named ranges may be lost.\\
+\code{.xlsx} & yes & yes & Own reader and writer. Multiple sheets, formulas with cached results, number formats, fonts, colours, column widths. Rejects data beyond A1:Z20000, more than 32 sheets, ISO-date cells and Excel's 29 February 1900. Merges, comments, charts and named ranges may be lost.\\
 \code{.numbers} & yes & yes & \textbf{(Numbers)} LeanCalc asks Numbers to convert to or from XLSX in the background, so everything that applies to XLSX applies here too. Folder-style (package) Numbers documents are refused.\\
 \code{.ods} & yes & yes & Own reader and writer for a subset. Rejects merged cells, date-typed cells, date formats on save, validation, named expressions, comments, drawings and unsupported styles, with a message rather than silent loss.\\
 \code{.csv} & yes & yes & UTF-8; comma or semicolon detected and remembered for Save; BOM and \code{sep=} line accepted. Saves only the active sheet's displayed values.\\
@@ -2855,7 +2897,7 @@ test folder so later tests can reuse it.
 W1 Budget & Three sheets: \code{Income}, \code{Costs} and \code{Annual total}. Twelve months in A2:A13 and amounts in B and C. Column D has relative formulas filled down (\code{=B2-C2}); column E uses an anchored rate (\code{=D2*$G$1}); totals use \code{SUM}, \code{AVERAGE}, \code{MAX}, \code{ROUND} and \code{IF}. \code{Annual total} refers to the other sheets (\code{=SUM(Income!B2:B13)}, \code{='Annual total'!B2*2} from Costs) and has mixed anchors (\code{A$1}, \code{$A1}).\\
 W2 Formats & One row per style: two-decimal number, dollar currency, percent, a fraction, a date, bold, italic, underline, strikethrough, red text, yellow fill, Times and Menlo fonts, 18-point text, left, centre and right alignment, a wide column and a narrow one, a wrapped long line.\\
 W3 Awkward & Accented Latin (\AA ngstr\"om, na\"\i ve), Greek, Chinese, Arabic (right-to-left), an emoji, the letter $\lambda$; a field with a comma, one with a semicolon, one with a double quote, one with a line break inside the cell, one with a tab; text that looks like a formula (\code{'=1+1}); leading zeros (\code{007}); leading and trailing spaces; a 2,000-character cell; blank cells in the middle of the data; an empty sheet; sheet names \code{Q1 2026} and \code{Bob's sheet}.\\
-W4 Large & The largest sheet the build allows: today 1,000 rows by 26 columns (A1:Z1000); once the larger-sheets request in Section~\ref{sec:feature-requests} is done, sheets near the new limits (65,535 rows, 65,535 columns, and just under 10,000,000 cells). Numbers in the left half, formulas in the right half referring back across the row and to the row above, and a total in the last cell. A second copy, made in LibreOffice, that goes one row too far, one column too far, and, for the new limits, one cell over 10,000,000.\\
+W4 Large & The largest sheet the build allows: today 20,000 rows by 26 columns (A1:Z20000); once the larger-sheets request in Section~\ref{sec:feature-requests} is done, sheets near the new limits (65,535 rows, 65,535 columns, and just under 10,000,000 cells). Numbers in the left half, formulas in the right half referring back across the row and to the row above, and a total in the last cell. A second copy, made in LibreOffice, that goes one row too far, one column too far, and, for the new limits, one cell over 10,000,000.\\
 W5 Errors & Division by zero, a circular reference, an unknown function name, a reference to a deleted sheet, text in arithmetic.\\
 W6 Objects & A LeanCalc-only workbook with a named range, a validation rule, a conditional format, a chart, a PNG image, a pivot table and a custom function; used to check loss warnings.\\
 W7 Merged & Made in LibreOffice and in Numbers: a title merged across A1:D1, a block merged across B3:C4 with a value, and formulas that refer to the merged cells.\\
@@ -2892,7 +2934,7 @@ Arabic). Save as \code{W3.lcalc}, quit and reopen.
 
 \htest{H-A5}{Large sheet}
 \hsteps Build W4: type the first row and first formula row, then fill to the last row
-with selection and Cmd+D, and expand the sheet to its largest size from the Sheet menu.
+with selection and Cmd+D, and use Sheet $>$ Add 1,000 more rows until the sheet has its largest size.
 Time the save, the reopen and a change to A1 that recalculates the whole sheet; scroll
 to the last cell with Cmd+arrow keys.
 \hexpect No step takes more than a few seconds; the last cell shows the right total; scrolling
@@ -3454,7 +3496,7 @@ Moderate & \textbf{Paste Special}: values only, formats only, transpose. & LO, N
 Moderate & \textbf{Everyday functions still missing}: \code{COUNTIFS}, \code{SUMIFS}, \code{TODAY}, \code{NOW}, \code{TEXT}, \code{XLOOKUP} and the others in subsection~\ref{sec:fn-gaps}. Each is easy on its own; together they are moderate. & LO, Nu, GS, XL\\
 Moderate & \textbf{Sort with several keys} and a ``data has a header row'' option. & LO (Sort dialog), Nu (sort rules), GS, XL\\
 Moderate & \textbf{Merge cells; hide and unhide rows and columns.} & LO, Nu, GS (Option+Cmd+9 and 0 hide), XL\\
-Hard & \textbf{Larger sheets}, up to these hard limits: fewer than 65,536 rows, fewer than 65,536 columns, and rows $\times$ columns below 10,000,000 cells. Today a sheet has at most 1,000 rows and 26 columns (A--Z). & LO, Nu, GS, XL\\
+Hard & \textbf{Larger sheets}, up to these hard limits: fewer than 65,536 rows, fewer than 65,536 columns, and rows $\times$ columns below 10,000,000 cells. Today a new sheet has 1,000 rows, Sheet $>$ Add 1,000 more rows takes it to at most 20,000, and a sheet has 26 columns (A--Z). & LO, Nu, GS, XL\\
 Easy & \textbf{Open Recent} submenu in the File menu. & LO, Nu, XL\\
 Moderate & \textbf{Automatic recovery copy}: after a crash or power cut, offer the unsaved work at the next launch. Recovery copies are made only when Privacy mode is off. Today LeanCalc keeps unsaved work only in memory. & LO, Nu, GS, XL\\
 Hard & \textbf{Several workbooks open at once}, each in its own window. Today LeanCalc holds one workbook: opening another replaces it, after asking about unsaved changes. The request is to change that. & LO, Nu, GS, XL\\
@@ -3548,7 +3590,7 @@ High & Moderate & \textbf{AutoComplete while typing} & Unit test of the suggesti
 High & Moderate & \textbf{Function help while typing a formula} & Unit test of the hint text; desktop suite checks that it appears.\\
 High & Moderate & \textbf{Hide and unhide rows and columns; merge cells} & Unit tests; headless layout test; file round-trip tests.\\
 High & Moderate & \textbf{Automatic recovery copy (only when Privacy mode is off)} & Headless test: stop the app mid-edit, start it, expect the offer.\\
-High & Hard & \textbf{Larger sheets (up to the stated hard limits)} & Unit tests and timing tests. Many proofs mention the 1,000 by 26 size and would need rework.\\
+High & Hard & \textbf{Larger sheets (up to the stated hard limits)} & Unit tests and timing tests. Rows: up to 20,000, set by timing (README); columns are still A to Z.\\
 Medium & Easy & \textbf{Insert the current date or time with one shortcut} & Unit test with a fixed clock; desktop suite sends the shortcut.\\
 Medium & Easy & \textbf{Duplicate sheet, move sheet, sheet tab color} & Unit tests; file round-trip tests; desktop suite reads the tab.\\
 Medium & Easy & \textbf{Show Formulas view and value highlighting} & Headless layout test reads what each cell shows and its color.\\
@@ -3982,7 +4024,7 @@ LeanCalc's custom-function packs contain pure expressions. They do not execute p
 \subsection{Working scale}
 This is a capacity gap, not a performance claim about equal-sized workbooks.
 \begin{itemize}
-\item \textbf{Substantially larger grids.} Both support sheets beyond 1,000 rows and columns beyond Z. Excel specifies 1,048,576 rows by 16,384 columns per worksheet; Sheets permits grids far larger than LeanCalc within its workbook cell quota. LeanCalc is limited to 1,000 rows by 26 columns and 32 sheets. \href{https://support.google.com/drive/answer/37603?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/excel-specifications-and-limits}{Excel}.
+\item \textbf{Substantially larger grids.} Both support sheets beyond 20,000 rows and columns beyond Z. Excel specifies 1,048,576 rows by 16,384 columns per worksheet; Sheets permits grids far larger than LeanCalc within its workbook cell quota. LeanCalc is limited to 20,000 rows by 26 columns and 32 sheets. \href{https://support.google.com/drive/answer/37603?hl=en}{Sheets}; \href{https://support.microsoft.com/en-us/excel/excel-specifications-and-limits}{Excel}.
 \end{itemize}
 
 \textbf{Boundary of this list.} Features belonging only to one product are not

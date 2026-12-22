@@ -10,8 +10,23 @@ that reads or changes them. A new setting becomes a new field here, not a
 variable somewhere else.
 
 The file also lists every `Command` the engine accepts, every `Effect` it can
-ask the outside world to carry out, and every `Answer` it can get back.
+ask the outside world to carry out, and every `Answer` it can get back, and the
+three numbers that fix how many rows a sheet has.
 -/
+
+/-- Rows in a new sheet, as in Google Sheets. A sheet always has the 26 columns A to Z.
+A .lcalc file keeps the rows it was saved with, so one saved by LeanCalc 0.7.2 or
+earlier can have 100. An .xlsx, .ods or .csv file opens with at least this many. -/
+def rowCount : Nat := 1000
+/-- Rows that Sheet > Add 1,000 more rows adds to the sheet each time. -/
+def addedRows : Nat := 1000
+/-- The most rows a sheet can have. Chosen by measurement: with every column filled, a
+sheet this size opens, recalculates, saves and takes an edit in under about two seconds
+(README-app.md). -/
+def maxRows : Nat := 20000
+/-- Cells in a sheet of `maxRows` rows. A cell is known across the workbook by the
+number `sheet * maxCells + cell`, which is different for every cell of every sheet. -/
+def maxCells : Nat := maxRows * 26
 
 /-- What a formula can calculate: an exact number or a text. -/
 inductive Phase2.Value where
@@ -66,11 +81,11 @@ structure SheetObject where
   data : String := ""
   deriving Inhabited, BEq
 
-/-- One sheet with its name, formatting and objects. A new sheet has 100 rows
-of 26 columns. -/
+/-- One sheet with its name, formatting and objects. A new sheet has `rowCount`
+rows of 26 columns. -/
 structure NamedSheet where
   name : String := "Sheet1"
-  cells : Sheet := {size := 2600}
+  cells : Sheet := {size := rowCount * 26}
   styles : Array CellStyle := #[]
   columns : Array ColumnStyle := #[]
   objects : Array SheetObject := #[]

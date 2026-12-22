@@ -244,8 +244,8 @@ When the workbook and all its Undo and Redo versions are valid, most commands ke
 all valid. Valid means passing LeanCalc's full validity check, which includes having 1 to
 32 sheets with distinct names. This holds however the command's questions are answered. It
 does not cover New, Open, Import ODS, Close or starting the app, which replace the
-workbook, nor Add Sheet (including Shift-F11), Fill Down, Fill Right, Paste or Expand to
-1,000 rows.
+workbook, nor Add Sheet (including Shift-F11), Fill Down, Fill Right, Paste or Add 1,000
+more rows.
 -/
 def checked_commands_keep_the_workbook_valid : Prop :=
   ∀ (state : State) (command : _root_.Command) (answers : Array Answer)

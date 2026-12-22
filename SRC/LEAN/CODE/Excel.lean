@@ -94,9 +94,11 @@ def mapFormula (formula : String) (importing : Bool) : String :=
       else if !importing && word.toUpper == "SAVERAGE" then "AVERAGE" else word
     if mapped.toList == words then formula else String.join mapped.toList
 
-def decodeSheet (root styles : Node) (strings : Array String) (name : String) (date1904 : Bool) : Except String NamedSheet := do
+/-- A sheet of an .xlsx file. `ownFile` says that LeanCalc wrote the file, so that the
+dimension at its top gives the sheet's rows (`sheetXML`). -/
+def decodeSheet (root styles : Node) (strings : Array String) (name : String) (date1904 : Bool) (ownFile : Bool := false) : Except String NamedSheet := do
   if root.tag != "x:worksheet" then throw "Unsupported Excel sheet type."
-  let mut cells := Sheet.blank 26000
+  let mut cells := Sheet.blank maxCells
   let mut seen := Std.HashSet.emptyWithCapacity
   let mut formats := #[]
   let mut shared : List (String × Nat × String) := []
@@ -111,7 +113,7 @@ def decodeSheet (root styles : Node) (strings : Array String) (name : String) (d
     let inlineText := textContent ((descendants c "x:is").headD default)
     let meaningful := v != "" || inlineText != "" || !(descendants c "x:f").isEmpty
     let ref := parseRef (localAttr c "r")
-    if ref.isNone && meaningful then throw "This workbook contains data beyond column Z or row 1000."
+    if ref.isNone && meaningful then throw s!"This workbook contains data beyond column Z or row {countText maxRows}."
     if let some r := ref then
       let i := r.row*26+r.col
       if seen.contains i then throw "Duplicate Excel cell address."
@@ -151,7 +153,17 @@ def decodeSheet (root styles : Node) (strings : Array String) (name : String) (d
     let alignment := localAttr ((descendants xf "x:alignment").headD default) "horizontal"
     for col in [first-1:min last 26] do
       columns := columns.push {column:=col,width:=max 35 (min 600 width),alignment:=if alignment == "center" then "center" else if alignment == "right" then "e" else "w"}
-  return {name:=name,cells:=cells,styles:=formats,columns:=columns}
+  -- The sheet has the rows its cells and formats need, and at least `rowCount`. In a file
+  -- LeanCalc wrote, it also has the rows the dimension gives; a dimension past row `maxRows`
+  -- is not read. Other programs' dimensions are not read either.
+  let dimension := localAttr ((root.children.find? (·.tag == "x:dimension")).getD default) "ref"
+  let saved := if ownFile then (((dimension.splitOn ":").getLast?.bind parseRef).map (·.row+1)).getD 0 else 0
+  let used := formats.foldl (fun n st => max n (st.cell/26+1)) (cells.entries.foldl (fun n i _ => max n (i/26+1)) saved)
+  return {name:=name,cells:=cells.extract 0 ((max rowCount used)*26),styles:=formats,columns:=columns}
+
+/-- The part that marks a file LeanCalc wrote: "LeanCalc-1" when the workbook began in
+LeanCalc, "Foreign-original" when it was opened from another program's file. -/
+def marker := "LeanCalc/creator.txt"
 
 def read (path : String) : IO (Book × Nat) := do
   let package ← xml path "_rels/.rels"
@@ -169,11 +181,12 @@ def read (path : String) : IO (Book × Nat) := do
       pure (((descendants tree "x:si").map textContent).toArray)
     | none => pure #[]
   let date1904 := ["1","true"].contains (localAttr ((descendants root "x:workbookPr").headD default) "date1904")
+  let own ← try zipHas path marker catch _ => pure false
   let mut book := #[]
   for s in descendants root "x:sheet" do
     let some rel := (descendants rels "rel:Relationship").find? (fun r => localAttr r "Id" == attr s "r:id") | throw <| IO.userError "Missing worksheet relationship."
     let sheet ← xml path (← IO.ofExcept (target part rel))
-    book := book.push (← IO.ofExcept (decodeSheet sheet styles strings (localAttr s "name") date1904))
+    book := book.push (← IO.ofExcept (decodeSheet sheet styles strings (localAttr s "name") date1904 own))
   discard <| IO.ofExcept (validateBook book)
   let active := (localAttr ((descendants root "x:workbookView").headD default) "activeTab" "0").toNat?.getD 0
   return (book,min active (book.size-1))
@@ -210,7 +223,11 @@ def sheetXML (book : Book) (si : Nat) (styles : Array CellStyle) : Except String
   let s := book[si]!
   let values := Incremental.forValues book
   let rect := s.styles.foldl (fun r st => {r with bottom:=max r.bottom (st.cell/26),right:=max r.right (st.cell%26)}) (Presentation.usedRect s.cells)
-  let mut out := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><dimension ref=\"A1:"++address (rect.bottom*26+rect.right)++"\"/>"
+  -- A sheet of more than `rowCount` rows records all its rows in the dimension, so that
+  -- LeanCalc opens the file again with them (`decodeSheet`).
+  let rows := s.cells.size/26
+  let last := if rows > rowCount then max rect.bottom (rows-1) else rect.bottom
+  let mut out := "<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><dimension ref=\"A1:"++address (last*26+rect.right)++"\"/>"
   if !s.columns.isEmpty then out := out ++ "<cols>"
   for c in s.columns do
     out := out ++ "<col min=\""++toString (c.column+1)++"\" max=\""++toString (c.column+1)++"\" width=\""++MathFunctions.floatText (MathFunctions.asFloat (mkRat (Int.ofNat (c.width-5)) 7))++"\" customWidth=\"1\" style=\""++toString (styles.size*3+(if c.alignment == "center" then 1 else if c.alignment == "e" then 2 else 0))++"\"/>"
@@ -242,7 +259,6 @@ def sheetXML (book : Book) (si : Nat) (styles : Array CellStyle) : Except String
     out := out ++ "</row>"
   return out ++ "</sheetData></worksheet>"
 
-def marker := "LeanCalc/creator.txt"
 def createdHere (path : String) : IO Bool := do
   if ← zipHas path marker then return (← zipText path marker) == "LeanCalc-1"
   return false

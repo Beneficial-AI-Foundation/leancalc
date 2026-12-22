@@ -175,7 +175,9 @@ def check (name : String) (ok : Bool) : IO Unit := do
     passed.modify (·+1)
     note ("PASS: " ++ name)
 def calculate (formula : String) : Except String Rat := value (put emptySheet 0 ("="++formula)) 0
-def sample : Sheet := put (put (put (put emptySheet 0 "1") 1 "2") 26 "3") 27 "4"
+/-- A LeanCalc-1 file holds exactly 100 rows, so the tests of that format use a sheet this size. -/
+def legacySheet : Sheet := Sheet.blank 2600
+def sample : Sheet := put (put (put (put legacySheet 0 "1") 1 "2") 26 "3") 27 "4"
 
 def selfTests : IO Unit := do
   check "First cell address" (parseAddress "A1" == some 0)
@@ -183,11 +185,11 @@ def selfTests : IO Unit := do
   check "Lowercase addresses" (parseAddress "b2" == some 27)
   check "Whitespace around addresses" (parseAddress " A1 " == some 0)
   check "Reject row zero" ((parseAddress "A0").isNone)
-  check "Reject row beyond sheet" ((parseAddress "A101").isNone)
+  check "Reject row beyond sheet" ((parseAddress ("A" ++ toString (rowCount+1))).isNone)
   check "Reject column beyond sheet" ((parseAddress "AA1").isNone)
   check "Reject missing row" ((parseAddress "A").isNone)
   check "Address round-trip across all 2600 cells" ((List.range 2600).all (fun i => parseAddress (address i) == some i))
-  check "Empty sheet dimensions and contents" (emptySheet.size == 2600 && emptySheet.all (· == ""))
+  check "Empty sheet dimensions and contents" (emptySheet.size == rowCount*26 && emptySheet.all (· == ""))
   check "Parse positive integer" (decimal "42" == some 42)
   check "Parse negative decimal" (decimal "-1.25" == some (mkRat (-5) 4))
   check "Parse leading decimal point" (decimal ".5" == some (mkRat 1 2))
@@ -215,7 +217,7 @@ def selfTests : IO Unit := do
   check "Division by zero error" (calculate "1/0" == .error "#DIV/0!")
   check "Direct circular reference" (calculate "A1" == .error "#CYCLE!")
   check "Indirect circular reference" (value (put (put emptySheet 0 "=B1") 1 "=A1") 0 == .error "#CYCLE!")
-  check "Out-of-range reference error" (calculate "A101" == .error "#REF!")
+  check "Out-of-range reference error" (calculate ("A" ++ toString (rowCount+1)) == .error "#REF!")
   check "Unknown function error" (calculate "AVG(B1:B2)" == .error "#NAME?")
   check "Reject trailing expression tokens" (calculate "2 3" == .error "#PARSE!")
   check "Reject unmatched parentheses" (calculate "(2+3" == .error "#PARSE!")
@@ -235,7 +237,7 @@ def selfTests : IO Unit := do
   check "Reject malformed file" ((decode "not JSON").isError)
   check "Reject unsupported file version" ((decode ((encode sample).replace "LeanCalc-1" "LeanCalc-2")).isError)
   check "Reject incorrect sheet dimensions" ((decode (encode #["one cell"])).isError)
-  check "Reject oversized or NUL-containing cells" ((decode (encode (put emptySheet 0 (String.ofList (List.replicate 4097 'x'))))).isError && (decode (encode (put emptySheet 0 "\u0000"))).isError)
+  check "Reject oversized or NUL-containing cells" ((decode (encode (put legacySheet 0 (String.ofList (List.replicate 4097 'x'))))).isError && (decode (encode (put legacySheet 0 "\u0000"))).isError)
   tkInit false
   check "Native main thread and noninteractive startup" ((← isMainThread) && (← startupConfigured))
   let literal := "λ [error injection] {$name}; \"quotes\""
@@ -516,7 +518,7 @@ def guiTests : IO Unit := do
   dispatch #["setcolumnwidth","0","105"]
   script "update; lassign [.grid bbox 0 B] x y w h; event generate .grid <Button-1> -x [expr {$x+20}] -y 10; event generate .grid <ButtonRelease-1> -x [expr {$x+20}] -y 10; update"
   let rect ← currentRect
-  check "GUI column margin selects the whole column without scrolling to the bottom" (rect.top == 0 && rect.bottom == 99 && rect.left == 1 && rect.right == 1 && (← tk #["lindex",← tk #[".grid","yview"],"0"]) == "0.0")
+  check "GUI column margin selects the whole column without scrolling to the bottom" (rect.top == 0 && rect.bottom == rowCount-1 && rect.left == 1 && rect.right == 1 && (← tk #["lindex",← tk #[".grid","yview"],"0"]) == "0.0")
   script "lassign [.grid bbox 2 #0] x y w h; event generate .grid <Button-1> -x [expr {$x+20}] -y [expr {$y+8}]; event generate .grid <ButtonRelease-1> -x [expr {$x+20}] -y [expr {$y+8}]; update"
   let rect ← currentRect
   check "GUI row margin selects the whole row" (rect.top == 2 && rect.bottom == 2 && rect.left == 0 && rect.right == 25)
@@ -624,16 +626,16 @@ def gridLayoutTests : IO Unit := do
   dispatch #["redo"]
   check "Auto-fit is redoable" ((← model.get).book[0]!.columns[0]!.width == 396)
   dispatch #["headerselect","column","2"]
-  check "Column header selects every row" ((← currentRect) == {top:=0,bottom:=99,left:=2,right:=2})
+  check "Column header selects every row" ((← currentRect) == {top:=0,bottom:=rowCount-1,left:=2,right:=2})
   dispatch #["headerselect","column","4","1"]
-  check "Shift column header extends whole columns" ((← currentRect) == {top:=0,bottom:=99,left:=2,right:=4})
+  check "Shift column header extends whole columns" ((← currentRect) == {top:=0,bottom:=rowCount-1,left:=2,right:=4})
   dispatch #["headerselect","row","3"]
   check "Row header selects every column" ((← currentRect) == {top:=3,bottom:=3,left:=0,right:=25})
   dispatch #["headerselect","row","1","1"]
   check "Shift row header extends whole rows in reverse" ((← currentRect) == {top:=1,bottom:=3,left:=0,right:=25})
   dispatch #["expand"]
   dispatch #["headerselect","column","1"]
-  check "Column header selection includes expanded sheets" ((← currentRect).bottom == 999)
+  check "Column header selection includes expanded sheets" ((← currentRect).bottom == rowCount+addedRows-1)
   dispatch #["goto","A1:B2"]
   for mode in ["wrap","clip","overflow"] do
     dispatch #["format",mode]
@@ -683,7 +685,7 @@ def navigationBenchmark : IO Unit := do
 def performanceTests : IO Unit := do
   setupPerformanceTest
   refresh
-  check "Initial refresh populates all grid rows" ((← tk #["set", "::rowWrites"]) == "100")
+  check "Initial refresh populates all grid rows" ((← tk #["set", "::rowWrites"]) == toString rowCount)
   cmd #["set", "::rowWrites", "0"]
   dispatch #["right"]
   dispatch #["left"]
@@ -1094,12 +1096,12 @@ def stage3InteractionTests : IO Unit := do
   check "Filter command records a temporary view without changing contents" ((← filterText.get) == "first" && (← model.get).sheet[1]! == "second")
   dispatch #["clearfilter"]
   dispatch #["expand"]
-  dispatch #["select","999","26"]
+  dispatch #["select",toString (rowCount+addedRows-1),"26"]
   dispatch #["type","=SUM(A1:A2)"]
   dispatch #["apply"]
-  check "Expanded-grid commands edit and calculate cell Z1000" ((← model.get).sheet.size == 26000 && (← tk #["set","::calcDisplay"]) == "3" && (← selected.get) == 25999)
+  check "Expanded-grid commands edit and calculate cell Z2000" ((← model.get).sheet.size == (rowCount+addedRows)*26 && (← tk #["set","::calcDisplay"]) == "3" && (← selected.get) == (rowCount+addedRows)*26-1)
   dispatch #["down"]
-  check "Expanded-grid navigation stops at the actual sheet boundary" ((← selected.get) == 25999 && (← filterText.get) == "")
+  check "Expanded-grid navigation stops at the actual sheet boundary" ((← selected.get) == (rowCount+addedRows)*26-1 && (← filterText.get) == "")
   -- Bug fixes of 13 December 2026.
   check "Validation and conditional-format windows ask a proper question" (objectPrompt "validation" == "Name for this validation rule" &&
     objectPrompt "condition" == "Name for this conditional format" && ["name","validation","condition","chart","pivot","image"].all fun kind => objectPrompt kind != kind ++ " title")
@@ -1532,13 +1534,13 @@ def rangeShortcutTests : IO Unit := do
   let data := put (put (put emptySheet 0 "1") 26 "2") 104 "5"
   check "Data-edge navigation stops at the end of a contiguous block" (jumpCell data 0 "down" == 26)
   check "Data-edge navigation crosses gaps to the next occupied cell" (jumpCell data 26 "down" == 104 && jumpCell data 104 "up" == 26)
-  check "Data-edge navigation stops at sheet boundaries" (jumpCell emptySheet 0 "left" == 0 && jumpCell emptySheet 0 "down" == 2574)
+  check "Data-edge navigation stops at sheet boundaries" (jumpCell emptySheet 0 "left" == 0 && jumpCell emptySheet 0 "down" == (rowCount-1)*26)
   dispatch #["goto","B2:C4"]; dispatch #["selectrow"]
   check "Select row includes all columns of every selected row" ((← currentRect) == Phase2.rectangle 26 103)
   dispatch #["goto","B2:C4"]; dispatch #["selectcolumn"]
-  check "Select column includes all rows of every selected column" ((← currentRect) == Phase2.rectangle 1 2576)
+  check "Select column includes all rows of every selected column" ((← currentRect) == Phase2.rectangle 1 ((rowCount-1)*26+2))
   dispatch #["selectall"]
-  check "Select all covers the whole current sheet" ((← currentRect) == Phase2.rectangle 0 2599)
+  check "Select all covers the whole current sheet" ((← currentRect) == Phase2.rectangle 0 (rowCount*26-1))
   dispatch #["goto","A1"]; dispatch #["jump","pagedown"]
   check "Page navigation uses the visible page size" ((← selected.get) == 520)
   dispatch #["quicksheet"]

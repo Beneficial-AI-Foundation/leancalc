@@ -2387,7 +2387,7 @@ theorem reused_results_match_full_recalculation : LeanCalcSpec.reused_results_ma
       · rename_i value found
         refine ⟨?_, rfl, fresh⟩
         apply fresh sheet cell value inSheet
-        cases look : cache.values[sheet*26000+cell]? with
+        cases look : cache.values[sheet*maxCells+cell]? with
         | none => simp [look] at found
         | some inner => simp [look] at found; simp [found]
       · refine ⟨rfl, rfl, ?_⟩
@@ -2396,7 +2396,8 @@ theorem reused_results_match_full_recalculation : LeanCalcSpec.reused_results_ma
         rw [Std.HashMap.getElem?_insert] at hit
         split at hit
         · rename_i same
-          have key : sheet*26000+cell = s*26000+c := by simpa using same
+          have key : sheet*maxCells+cell = s*maxCells+c := by simpa using same
+          simp only [maxCells, maxRows] at key hc inSheet
           have hs : s = sheet := by omega
           have hcell : c = cell := by omega
           subst hs; subst hcell
@@ -2930,6 +2931,16 @@ local macro_rules | `(tactic| step_goal) => `(tactic| first
   | exact transferStyles_step _ _ _ _ _ _ _
   | exact transferRepeatedStyles_step _ _ _ _ _ _
   | (exfalso; simp_all; done))
+/-- Sheet > Add 1,000 more rows is a recorded step: refused, or one `updateBook`. -/
+private theorem addRows_step {m v : Phase2.Model} (h : Phase2.addRows m = .ok v) : LeanCalcSpec.WorkbookStep m v := by
+  unfold Phase2.addRows at h
+  by_cases full : m.sheet.size ≥ maxCells
+  · simp only [full] at h
+    cases h
+  · simp only [full] at h
+    cases h
+    exact updateBook_step _ _ _
+local macro_rules | `(tactic| step_goal) => `(tactic| exact addRows_step (by assumption))
 local macro "tracks_step2" : tactic => `(tactic| first
   | with_reducible intro _
   | (with_reducible apply Tracks.mk)
